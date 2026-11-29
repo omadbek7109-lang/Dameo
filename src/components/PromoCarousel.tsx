@@ -5,7 +5,7 @@ import { appActive, openTelegramUrl } from '../services/telegram.ts';
 import { FlectBanner } from './FlectBanner.tsx';
 
 const BOOKLY_URL = 'https://t.me/Booklym_app_Bot';
-const SLIDES = 2;
+const SLIDES = 3;
 const EVERY_MS = 5000;
 // auto-advance about a minute, then rest (a swipe still works) — endless sliding keeps the phone drawing
 const MAX_AUTO = 12;
@@ -66,6 +66,20 @@ function BooklyBanner() {
   );
 }
 
+/** Premium Pass ad (first slide): the art is one picture; a tap opens the Pass page. No href, so a long press
+ *  doesn't pop Telegram's link menu. */
+function PassBanner() {
+  const open = (e: MouseEvent) => {
+    e.preventDefault();
+    window.location.hash = '/pass';
+  };
+  return (
+    <a className="pass-banner" role="link" tabIndex={0} onClick={open} onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && open(e as unknown as MouseEvent)} aria-label="Premium Pass — 50 Stars">
+      <img src="promo/pass-50.webp" alt="" width={1080} height={608} decoding="async" draggable={false} />
+    </a>
+  );
+}
+
 /** Top-of-Arena ads: swipeable, auto-advances every few seconds, pauses while touched. */
 export function PromoCarousel() {
   const { t } = useI18n();
@@ -107,10 +121,13 @@ export function PromoCarousel() {
   return (
     <section className="promo" aria-roledescription="carousel" aria-label={t('home.promo')}>
       <div className="promo-track" ref={track} onPointerDown={hold} onPointerUp={release} onPointerCancel={release} onTouchStart={hold} onTouchEnd={release}>
-        <div className="promo-slide" aria-roledescription="slide" aria-label="1 / 2">
+        <div className="promo-slide" aria-roledescription="slide" aria-label="1 / 3">
+          <PassBanner />
+        </div>
+        <div className="promo-slide" aria-roledescription="slide" aria-label="2 / 3">
           <FlectBanner />
         </div>
-        <div className="promo-slide" aria-roledescription="slide" aria-label="2 / 2">
+        <div className="promo-slide" aria-roledescription="slide" aria-label="3 / 3">
           <BooklyBanner />
         </div>
       </div>
