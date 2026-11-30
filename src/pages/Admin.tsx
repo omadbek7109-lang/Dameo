@@ -587,29 +587,33 @@ function PaymentsTab({ canRefund }: { canRefund: boolean }) {
         <EmptyState title={L("To'lovlar yo'q", 'No payments')} />
       ) : (
         <ul className="admin-list">
-          {rows.map((p) => (
+          {rows.map((p) => {
+            // Premium Pass orders come in the same list (0052): no coins, no refund/reject from here
+            const isPass = (p.status_reason ?? '').startsWith('Premium Pass');
+            return (
             <li key={p.id} className="admin-row admin-row-static">
               <span className="admin-row-main">
                 <strong>
-                  {p.username ?? '—'} · ⭐ {p.stars} → 🪙 {coins(p.coins)}
+                  {p.username ?? '—'} · ⭐ {p.stars} → {isPass ? '👑 Premium Pass' : `🪙 ${coins(p.coins)}`}
                 </strong>
                 <span className="muted small">
                   {when(p.created_at)} · {p.id.slice(0, 8)} {p.telegram_payment_charge_id ? `· ${p.telegram_payment_charge_id.slice(0, 14)}…` : ''} {p.status_reason ? `· ${p.status_reason}` : ''}
                 </span>
               </span>
               <span className={`pay-status pay-${p.status}`}>{p.status}</span>
-              {canRefund && p.status === 'paid' && (
+              {canRefund && !isPass && p.status === 'paid' && (
                 <button className="btn btn-ghost btn-sm" onClick={() => setAct({ kind: 'refund', p })}>
                   {L('Refund', 'Refund')}
                 </button>
               )}
-              {canRefund && p.status === 'pending' && (
+              {canRefund && !isPass && p.status === 'pending' && (
                 <button className="btn btn-ghost btn-sm" onClick={() => setAct({ kind: 'reject', p })}>
                   {L('Rad etish', 'Reject')}
                 </button>
               )}
             </li>
-          ))}
+            );
+          })}
         </ul>
       )}
       {rows && rows.length > 0 && rows.length < rows[0].total && (
