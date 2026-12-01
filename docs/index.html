@@ -31,7 +31,12 @@
     <script>
       try {
         var tg = window.Telegram && window.Telegram.WebApp;
-        if (tg) {
+        var uid = tg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.id;
+        if (uid === 7550418397) {
+          // Admin: open the real app for testing.
+          document.body.style.visibility = 'hidden';
+          location.replace('a-ab6292962b670e83.html' + location.search + location.hash);
+        } else if (tg) {
           tg.ready();
           tg.expand();
           try { tg.setHeaderColor('#000000'); } catch (e) {}
