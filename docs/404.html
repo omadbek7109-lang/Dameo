@@ -1,6 +1,23 @@
-<!doctype html><meta charset="utf-8"><title>DAMEO</title><script>
-var parts = location.pathname.split('/').filter(Boolean);
-var home = location.hostname.endsWith('github.io') ? '/' + (parts[0] || '') + '/' : '/';
-if (location.pathname.replace(/index\.html$/, '') !== home.replace('//', '/')) location.replace(home + location.hash);
-else document.write('<p style="font-family:sans-serif;padding:24px">DAMEO: GitHub Pages sozlamasida Branch: main, papka: /docs ni tanlang.</p>');
-</script>
+<!doctype html>
+<html lang="uz">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="robots" content="noindex" />
+    <meta name="theme-color" content="#08061a" />
+    <title>DAMEO — dameo.uz</title>
+    <!-- DAMEO moved to its own server (Dec 2, 2026): every old link (bot buttons, github.io) goes to https://dameo.uz/.
+         The hash and query are kept, so Telegram's launch data (#tgWebAppData=…) and in-app routes (#/shop …) still work. -->
+    <script>
+      location.replace('https://dameo.uz/' + location.search + location.hash);
+    </script>
+    <style>
+      html, body { margin: 0; height: 100%; background: #08061a; color: #fff; }
+      body { display: flex; align-items: center; justify-content: center; font-family: -apple-system, system-ui, sans-serif; }
+      a { color: #b9a6ff; }
+    </style>
+  </head>
+  <body>
+    <p>DAMEO endi <a href="https://dameo.uz/">dameo.uz</a> manzilida.</p>
+  </body>
+</html>
