@@ -67,6 +67,14 @@ function useLoop(ms: number, on: boolean) {
 /** Small 4×4 board with one white and one black piece (cards). */
 export function MiniPreview({ item }: { item: Pick<ShopItem, 'slug' | 'slot' | 'style'> & { image_url?: string | null } }) {
   const cls = usePreviewClass(item);
+  // profile backgrounds (shop): the artwork itself
+  if ((item.slot as string) === 'background') {
+    return item.image_url ? (
+      <img className="bg-art mini-bg-art" src={boardArt(item.image_url)} alt="" loading="lazy" decoding="async" />
+    ) : (
+      <span className="bg-art mini-bg-art bg-art-empty" aria-hidden="true" />
+    );
+  }
   // boards with their own artwork (Limited Collection) are shown as the artwork, not as a generic 4×4 sample
   if (item.slot === 'board' && item.image_url) {
     const full = boardArt(item.image_url);
@@ -148,8 +156,33 @@ function stoneScene(start: readonly Cell[], step: number) {
   return { board, ids, last, sel: SCRIPT[step].sel ?? null };
 }
 
-/** Full 8×8 board in the starting position with the item applied (detail view, "try before you buy"). */
-export function FullPreview({ item }: { item: Pick<ShopItem, 'slug' | 'slot' | 'style'> }) {
+/** Detail view ("try before you buy"): a profile background is shown on a profile card, everything else on a board. */
+export function FullPreview({ item }: { item: Pick<ShopItem, 'slug' | 'slot' | 'style'> & { image_url?: string | null } }) {
+  if ((item.slot as string) === 'background') return <BackgroundPreview url={item.image_url ?? null} />;
+  return <BoardPreview item={item} />;
+}
+/** A profile background on a sample profile card (the same layers the profile page uses). */
+function BackgroundPreview({ url }: { url: string | null }) {
+  const { t } = useI18n();
+  return (
+    <div className="bg-full-preview">
+      <div className="card profile-head has-pbg">
+        <span className="pbg pbg-img pbg-url" aria-hidden>
+          {url && <img src={boardArt(url)} alt="" decoding="async" />}
+          <span className="pbg-stars" />
+        </span>
+        <div className="profile-avatar">
+          <span className="bg-preview-avatar" aria-hidden="true">♟</span>
+        </div>
+        <div className="profile-id">
+          <h1 className="h1">{t('slot.background')}</h1>
+        </div>
+      </div>
+    </div>
+  );
+}
+/** Full 8×8 board in the starting position with the item applied. */
+function BoardPreview({ item }: { item: Pick<ShopItem, 'slug' | 'slot' | 'style'> }) {
   const cls = usePreviewClass(item);
   const st = useMemo(() => initialState(), []);
   const ids = useMemo(() => st.board.map((c, i) => (c !== 0 ? i : -1)), [st]);

@@ -17,6 +17,7 @@ import { boardStock, limitedStock, coins, equipItem, itemDesc, itemName, newKey,
 import { registerSkins } from '../services/skins.ts';
 import { SbError } from '../services/supabase.ts';
 import { haptic } from '../services/telegram.ts';
+import { PASS_EVENT } from '../services/pass/index.ts';
 
 const COLLECTION_ORDER = ['football', 'signature', 'classic', 'girls', 'boys', 'chess', 'trend', 'premium', 'fx'];
 
@@ -230,7 +231,9 @@ function ItemModal({ item, equipped, onClose, onChanged }: { item: ShopItem; equ
     setBusy('equip');
     try {
       await equipItem(item.slot, on ? item.slug : null);
-      cos?.setEquipped(item.slot, on ? { slug: item.slug, style: item.style } : null);
+      // a profile background is not a board/piece skin: the profile reloads what is worn instead
+      if ((item.slot as string) === 'background') window.dispatchEvent(new Event(PASS_EVENT));
+      else cos?.setEquipped(item.slot, on ? { slug: item.slug, style: item.style } : null);
       haptic('move');
       toast('success', t(on ? 'shop.equippedOk' : 'shop.unequippedOk'));
       await onChanged();

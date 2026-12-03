@@ -30,6 +30,8 @@ type Tab = Slot | PassTab;
 const PASS_TABS: PassTab[] = ['frame', 'boost', 'combo', 'victory'];
 
 const SLOTS: Slot[] = ['piece', 'board', 'effect'];
+/** profile backgrounds bought in the shop (shown as a tab only once the player owns one) */
+const BG = 'background' as Slot;
 
 /** Everything the player owns, by slot; one active piece set, board and move effect at a time. */
 export function Inventory() {
@@ -132,7 +134,8 @@ export function Inventory() {
     setBusy(i.slug);
     try {
       await equipItem(i.slot, on ? i.slug : null);
-      cos?.setEquipped(i.slot, on ? { slug: i.slug, style: i.style } : null);
+      if (i.slot === BG) window.dispatchEvent(new Event(PASS_EVENT));
+      else cos?.setEquipped(i.slot, on ? { slug: i.slug, style: i.style } : null);
       haptic('move');
       await load();
     } catch {
@@ -156,7 +159,7 @@ export function Inventory() {
         </Link>
       </div>
       <div className="chip-tabs" role="tablist">
-        {SLOTS.map((s) => (
+        {[...SLOTS, ...((data?.items ?? []).some((i) => i.owned && i.slot === BG) ? [BG] : [])].map((s) => (
           <button key={s} role="tab" aria-selected={tab === s} className={`chip-tab ${tab === s ? 'chip-tab-on' : ''}`} onClick={() => setTab(s)}>
             {t(`slot.${s}s` as TKey)} <span className="tab-count">{(data?.items ?? []).filter((i) => i.owned && i.slot === s).length}</span>
           </button>
@@ -278,7 +281,7 @@ export function Inventory() {
       ) : !data ? (
         <Spinner />
       ) : owned.length === 0 ? (
-        <EmptyState title={t('inv.empty')} action={<Link to={`/shop?cat=${slot === 'piece' ? 'pieces' : slot === 'board' ? 'boards' : 'animations'}`} className="btn btn-primary">{t('shop.title')}</Link>} />
+        <EmptyState title={t('inv.empty')} action={<Link to={`/shop?cat=${slot === 'piece' ? 'pieces' : slot === 'board' ? 'boards' : slot === BG ? 'backgrounds' : 'animations'}`} className="btn btn-primary">{t('shop.title')}</Link>} />
       ) : (
         <div className="shop-grid">
           {owned.map((i) => (

@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { backendConfigured } from '../services/config.ts';
 import { BadgeArt, NameEmoji, ProfileBg, TitleTag, useWorn } from '../components/PassArt.tsx';
-import { LuCamera, LuLoader, LuPencil, LuSearch, LuUserPlus, LuUsers } from 'react-icons/lu';
+import { LuLoader, LuPencil, LuSearch, LuUserPlus, LuUsers } from 'react-icons/lu';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { Avatar, LevelBadge, isPhoto } from '../components/Avatar.tsx';
 import { Modal } from '../components/Modal.tsx';
@@ -260,10 +260,7 @@ function EditProfile({ open, onClose, player }: { open: boolean; onClose: () => 
         <div className="edit-photo">
           <Avatar name={name || '?'} seed={shown} size={88} />
           <div className="edit-photo-actions">
-            <label className="btn btn-secondary btn-sm file-btn">
-              <LuCamera /> {t('profile.uploadPhoto')}
-              <input type="file" accept="image/*" onChange={(e) => pick(e.target.files?.[0])} />
-            </label>
+            {/* Own photo upload was removed (Dec 2026): Telegram photo or a colour; photos uploaded earlier stay. */}
             {tgPhoto && /^https:\/\/t\.me\/i\/userpic\//.test(tgPhoto) && (
               <button type="button" className="btn btn-ghost btn-sm" onClick={() => (setFile(null), setPreview(null), setAvatar(tgPhoto))}>
                 {t('profile.useTelegramPhoto')}

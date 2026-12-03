@@ -311,6 +311,14 @@ function FrameArt({ id }: { id: string }) {
 /* ================================================================ backgrounds */
 export function ProfileBg({ id, className = '' }: { id: string | null | undefined; className?: string }) {
   if (!id) return null;
+  // a background bought in the shop: the server sends its artwork address as 'url:<address>'
+  if (id.startsWith('url:'))
+    return (
+      <span className={`pbg pbg-img pbg-url ${className}`} aria-hidden>
+        <img src={id.slice(4)} alt="" loading="lazy" decoding="async" />
+        <span className="pbg-stars" />
+      </span>
+    );
   if (COSMETIC_ART[id] && id.startsWith('bg-'))
     return (
       <span className={`pbg pbg-img ${className}`} aria-hidden>

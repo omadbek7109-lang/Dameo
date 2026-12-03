@@ -643,7 +643,7 @@ function PaymentsTab({ canRefund }: { canRefund: boolean }) {
 }
 
 /* ------------------------------------------------------------------ shop */
-const SLOT_LABEL: Record<string, [string, string]> = { piece: ['Donacha', 'Pieces'], board: ['Doska', 'Board'], effect: ['Animatsiya', 'Animation'] };
+const SLOT_LABEL: Record<string, [string, string]> = { piece: ['Donacha', 'Pieces'], board: ['Doska', 'Board'], effect: ['Animatsiya', 'Animation'], background: ['Profil foni', 'Profile background'] };
 function ShopTab() {
   const L = useL();
   const { lang } = useI18n();
@@ -667,6 +667,9 @@ function ShopTab() {
       <div className="row-actions">
         <button className="btn btn-primary btn-sm" onClick={() => setEdit({ slot: 'piece', category_id: 'pieces', collection: 'classic', rarity: 'common', price: 6000, discount_percent: 0, active: true, style: {}, sort: 100 } as any)}>
           <LuPlus /> {L('Yangi skin', 'New skin')}
+        </button>
+        <button className="btn btn-secondary btn-sm" onClick={() => setEdit({ slot: 'background', category_id: 'backgrounds', collection: 'backgrounds', rarity: 'rare', price: 5000, discount_percent: 0, active: true, style: {}, sort: 100 } as any)}>
+          <LuPlus /> {L('Yangi fon', 'New background')}
         </button>
         <button className="btn btn-secondary btn-sm" onClick={() => setCatEdit({ id: '', name_uz: '', name_en: '', sort: 10, visible: true })}>
           <LuPlus /> {L('Yangi kategoriya', 'New category')}

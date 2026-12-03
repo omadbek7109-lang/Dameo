@@ -8114,3 +8114,15 @@ html.calm .pf-f-crown-wings::before, html.calm .pf-f-crown-wings .pf-art { anima
 .promo-slide > a.pass-banner { min-height: 0; }
 .pass-banner img { display: block; width: 100%; height: 100%; aspect-ratio: 1080 / 608; object-fit: cover; pointer-events: none; -webkit-user-select: none; user-select: none; }
 .pass-banner:active { transform: scale(0.985); }
+
+/* ---------------------------------------------------------- shop profile backgrounds */
+/* the artist's own picture: shown whole (no zoom) so nothing important is cut off */
+.pbg-url img, .pbg-img.pbg-url img { transform: none !important; object-position: center; }
+.bg-art { display: block; width: 100%; aspect-ratio: 1 / 1; border-radius: 10px; object-fit: cover; background: #1b1233; }
+.bg-art-empty { background: linear-gradient(135deg, #2a1a55, #120a2a); }
+.bg-full-preview { width: 100%; max-width: 420px; margin: 0 auto; }
+.bg-full-preview .profile-head { position: relative; overflow: hidden; min-height: 168px; }
+.bg-preview-avatar {
+  display: grid; place-items: center; width: 100%; height: 100%;
+  font-size: 34px; color: #fff; background: rgba(255, 255, 255, 0.12); border-radius: 50%;
+}

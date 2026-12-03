@@ -40,6 +40,8 @@ export interface Equipped {
   piece: string | null;
   board: string | null;
   effect: string | null;
+  /** shop profile background (slug) */
+  background?: string | null;
 }
 export interface Catalog {
   categories: ShopCategory[];
@@ -73,7 +75,7 @@ export const shopCatalog = () => db.rpc<Catalog>('shop_catalog');
 /** a fresh idempotency key per purchase attempt (retries of the same attempt reuse it) */
 export const newKey = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`);
 export const shopBuy = (slug: string, key: string) => db.rpc<{ ok: boolean; balance: number; duplicate?: boolean }>('shop_buy', { p_slug: slug, p_key: key });
-export const equipItem = (slot: Slot, slug: string | null) => db.rpc<{ ok: boolean }>('equip_item', { p_slot: slot, p_slug: slug });
+export const equipItem = (slot: Slot | 'background', slug: string | null) => db.rpc<{ ok: boolean }>('equip_item', { p_slot: slot, p_slug: slug });
 export const cosmeticsOf = (userId: string) => db.rpc<{ piece: Cosmetic | null; board: Cosmetic | null; effect: Cosmetic | null } | null>('cosmetics_of', { p_user: userId });
 export const walletMe = () => db.rpc<{ balance: number; updated_at: string | null }>('wallet_me');
 export const walletHistory = (before?: number) => db.rpc<LedgerRow[]>('wallet_history', before ? { p_limit: 30, p_before: before } : { p_limit: 30 });
