@@ -45,9 +45,9 @@ export function VirtualProfile() {
       </section>
       <section className="stats-grid" aria-label={t('profile.stats')}>
         <Stat label={t('common.games')} value={num(games)} />
-        <Stat label={t('common.wins')} value={num(v.wins)} tone="win" />
-        <Stat label={t('common.losses')} value={num(v.losses)} tone="loss" />
-        <Stat label={t('common.draws')} value={num(v.draws)} />
+        <Stat label={t('stats.wins')} value={num(v.wins)} tone="win" />
+        <Stat label={t('stats.losses')} value={num(v.losses)} tone="loss" />
+        <Stat label={t('stats.draws')} value={num(v.draws)} />
         <Stat label={t('common.winRate')} value={`${winRate(v.wins, v.losses, v.draws)}%`} tone="gold" />
       </section>
       <h2 className="h2">{t('virtual.recent')}</h2>

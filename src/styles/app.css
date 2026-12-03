@@ -8136,3 +8136,7 @@ html.calm .pf-f-crown-wings::before, html.calm .pf-f-crown-wings .pf-art { anima
 .pa-big.pa-common::before, .pa-big.pa-rare::before { background: radial-gradient(closest-side, rgba(167,139,250,.32), transparent); }
 .pa-big.pa-epic:not(.pa-prem)::before { background: radial-gradient(closest-side, rgba(192,132,252,.4), transparent); }
 .pa-big .pa-shine, .pa-big .pa-bolts { display: none; }
+
+/* Profile stat tiles: labels never break inside a word; the text shrinks a little to fit narrow phones */
+.stats-grid .stat { padding: 12px 3px !important; container-type: inline-size; }
+.stats-grid .stat-label { overflow-wrap: normal; word-break: normal; hyphens: none; letter-spacing: -0.01em; font-size: min(0.64rem, 15.5cqi) !important; }

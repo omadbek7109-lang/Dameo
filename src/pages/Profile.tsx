@@ -138,9 +138,9 @@ function ProfileView({ view }: { view: View }) {
 
       <section className="stats-grid" aria-label={t('profile.stats')}>
         <Stat label={t('common.games')} value={num(games)} />
-        <Stat label={t('common.wins')} value={num(p.wins)} tone="win" />
-        <Stat label={t('common.losses')} value={num(p.losses)} tone="loss" />
-        <Stat label={t('common.draws')} value={num(p.draws)} />
+        <Stat label={t('stats.wins')} value={num(p.wins)} tone="win" />
+        <Stat label={t('stats.losses')} value={num(p.losses)} tone="loss" />
+        <Stat label={t('stats.draws')} value={num(p.draws)} />
         <Stat label={t('common.winRate')} value={`${winRate(p.wins, p.losses, p.draws)}%`} tone="gold" />
       </section>
 

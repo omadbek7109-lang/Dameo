@@ -45,6 +45,9 @@ export const en: Record<TKey, string> = {
   'common.losses': 'Losses',
   'common.draws': 'Draws',
   'common.winRate': 'Win rate',
+  'stats.wins': 'Wins',
+  'stats.losses': 'Losses',
+  'stats.draws': 'Draws',
 
   'time.justNow': 'just now',
   'time.minutesAgo': '{n} min ago',
