@@ -395,11 +395,12 @@ export const DEFAULT_REWARDS: Reward[] = [
  * The avatar is fitted exactly into this hole, so every frame looks the same size around it.
  */
 export const FRAME_FIT: Record<string, { x: number; y: number; w: number; h: number }> = {
-  'f-laurel': { x: 0.1406, y: 0.1938, w: 0.7219, h: 0.6219 },
-  'f-wings': { x: 0.2437, y: 0.2, w: 0.5219, h: 0.5687 },
-  'f-royal-wings': { x: 0.175, y: 0.2062, w: 0.5687, h: 0.5094 },
-  'f-gold-wings': { x: 0.2522, y: 0.2727, w: 0.5015, h: 0.5015 },
-  'f-crown-wings': { x: 0.2533, y: 0.3093, w: 0.4853, h: 0.4373 },
+  // the hole of each frame picture, measured from its transparency: the avatar fills it and the rim covers the edges
+  'f-laurel': { x: 0.1313, y: 0.1906, w: 0.7406, h: 0.6469 },
+  'f-wings': { x: 0.2031, y: 0.2, w: 0.6062, h: 0.575 },
+  'f-royal-wings': { x: 0.1688, y: 0.1875, w: 0.5844, h: 0.5437 },
+  'f-gold-wings': { x: 0.2094, y: 0.2406, w: 0.5875, h: 0.575 },
+  'f-crown-wings': { x: 0.2375, y: 0.2906, w: 0.5219, h: 0.4875 },
 };
 
 /** picture of a cosmetic by id */
