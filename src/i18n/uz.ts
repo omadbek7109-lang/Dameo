@@ -43,9 +43,6 @@ export const uz = {
   'common.losses': "Mag'lubiyatlar",
   'common.draws': 'Duranglar',
   'common.winRate': "G'alaba foizi",
-  'stats.wins': "G'alaba",
-  'stats.losses': "Mag'lubiyat",
-  'stats.draws': 'Durang',
 
   'time.justNow': 'hozirgina',
   'time.minutesAgo': '{n} daqiqa oldin',
