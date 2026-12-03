@@ -8136,3 +8136,12 @@ html.calm .pf-f-crown-wings::before, html.calm .pf-f-crown-wings .pf-art { anima
 .pa-big.pa-common::before, .pa-big.pa-rare::before { background: radial-gradient(closest-side, rgba(167,139,250,.32), transparent); }
 .pa-big.pa-epic:not(.pa-prem)::before { background: radial-gradient(closest-side, rgba(192,132,252,.4), transparent); }
 .pa-big .pa-shine, .pa-big .pa-bolts { display: none; }
+
+/* Phone heat (Dec 2026): the Pass road shows ~40 reward tiles, and each premium/legendary one ran 3–4 endless
+   animations (spinning rays under a mask, floating art with a drop-shadow filter, a shine sweep, lightning with
+   two drop-shadows) — the GPU repainted them all every frame. Small tiles are now still; the movement stays only
+   in the single big view (reward window / preview). */
+.pa:not(.pa-big) .pa-rays,
+.pa:not(.pa-big) .pa-body { animation: none !important; }
+.pa:not(.pa-big) .pa-shine,
+.pa:not(.pa-big) .pa-bolts { display: none !important; }
