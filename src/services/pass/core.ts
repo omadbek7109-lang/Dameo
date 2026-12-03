@@ -387,7 +387,7 @@ export const DEFAULT_REWARDS: Reward[] = [
   P(17, { kind: 'title', value: 't-royal', days: 30, rarity: 'legendary', label_uz: 'Royal Player', label_en: 'Royal Player', note_uz: '30 kunlik maxsus unvon', note_en: '30-day special title', art: 'pass/prem-09.webp' }),
   P(18, { kind: 'combo', value: 'cb-triple', rarity: 'mythic', label_uz: 'Triple Strike', label_en: 'Triple Strike', note_uz: "Combo effekti · bir yurishda 3 va undan ko'p toshni ursangiz", note_en: 'Combo effect · capture 3 or more pieces in one move', art: 'pass/combo-triple.webp' }),
   P(19, { kind: 'frame', value: 'f-crown-wings', rarity: 'mythic', label_uz: 'Royal Crown Frame', label_en: 'Royal Crown Frame', note_uz: 'Animatsiyali eng oliy avatar ramkasi: binafsha qanotlar va toj', note_en: 'The top animated avatar frame: purple wings and a crown', art: 'pass/frame-prem-crownwings.webp' }),
-  P(20, { kind: 'badge', value: 'b-s1-gold', rarity: 'mythic', label_uz: 'Season 01 Premium', label_en: 'Season 01 Premium', note_uz: 'Eksklyuziv doimiy belgi', note_en: 'Exclusive permanent badge', art: 'pass/prem-17.webp' }),
+  P(20, { kind: 'badge', value: 'b-s1-gold', rarity: 'mythic', label_uz: 'Season 01 Premium', label_en: 'Season 01 Premium', note_uz: 'Eksklyuziv doimiy belgi', note_en: 'Exclusive permanent badge', art: 'pass/prem-17-v2.webp' }),
 ];
 
 /**
@@ -411,7 +411,7 @@ export const COSMETIC_ART: Record<string, string> = {
   'f-crown-wings': 'pass/frame-prem-crownwings.webp',
   'b-rookie': 'pass/free-14.webp',
   'b-s1': 'pass/free-20.webp',
-  'b-s1-gold': 'pass/prem-17.webp',
+  'b-s1-gold': 'pass/prem-17-v2.webp',
   'b-legend': 'pass/prem-18.webp',
   'cb-double': 'pass/combo-double.webp',
   'cb-triple': 'pass/combo-triple.webp',
