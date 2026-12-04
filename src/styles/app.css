@@ -1937,6 +1937,20 @@ a.row:hover,
   gap: 10px;
   min-width: 0;
 }
+/* long names: one line, cut with "..." so the page never gets wider than the screen */
+.profile-name-row {
+  flex-wrap: nowrap;
+  min-width: 0;
+  max-width: 100%;
+}
+.profile-name-row > * { flex: none; }
+.profile-name-row > .profile-name {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .profile-rating {
   display: flex;
   gap: 26px;

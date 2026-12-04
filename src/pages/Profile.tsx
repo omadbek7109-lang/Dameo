@@ -86,8 +86,8 @@ function ProfileView({ view }: { view: View }) {
           <Avatar name={p.username} seed={p.avatar} size={96} online={online} ring={rank === 1 ? 'gold' : undefined} userId={p.id} frame={worn.frame ?? undefined} />
         </div>
         <div className="profile-id">
-          <h1 className="h1">
-            {p.username}
+          <h1 className="h1 profile-name-row">
+            <span className="profile-name" title={p.username}>{p.username}</span>
             <NameEmoji worn={worn} size={24} />
             {p.demo && !own && <span className="badge badge-demo">{t('demo.badge')}</span>}
           </h1>
