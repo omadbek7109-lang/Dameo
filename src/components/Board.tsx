@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Crown } from './Crown.tsx';
 import { FxCanvas } from './FxCanvas.tsx';
 import { ComboFx, type ComboTier } from './ComboFx.tsx';
@@ -16,7 +16,8 @@ interface Props {
   pathMarks: number[];
   mustMove: number[];
   hint: { from: number; to: number } | null;
-  lastMove: { from: number; to: number } | null;
+  /** `path` (all landing squares) lets a capture play hop by hop: the stone lands on each square in turn */
+  lastMove: { from: number; to: number; path?: number[] } | null;
   showLegal: boolean;
   disabled: boolean;
   shake: number;
@@ -30,6 +31,38 @@ interface Props {
 }
 
 const FILES = 'abcdefgh';
+/** one hop of a capture: slide (CSS 0.3 s) + a short stop on the landing square */
+const HOP_MS = 360;
+
+type Piece = { id: number; cell: Cell; i: number };
+/** a capture being shown hop by hop (purely visual: the game state is already final) */
+interface HopAnim {
+  key: string;
+  id: number; // the moving stone
+  from: number;
+  stops: number[]; // landing squares in order
+  step: number; // stop the stone is heading to (-1 = still on `from`)
+  done: number; // hops finished
+  caps: Array<Piece & { hop: number }>; // captured stones, removed when the hop over them finishes
+  crownStep: number | null; // hop on which a man reaches the last row and gets its crown
+  manCell: Cell;
+}
+
+/** which hop (from → path[0] → path[1] …) jumps over square `sq`; -1 if none */
+function hopOver(from: number, path: number[], sq: number): number {
+  const [sr, sc] = rc(sq);
+  const hops = [from, ...path];
+  for (let k = 0; k + 1 < hops.length; k++) {
+    const [ar, ac] = rc(hops[k]);
+    const [br, bc] = rc(hops[k + 1]);
+    const n = Math.abs(br - ar);
+    if (n === 0 || n !== Math.abs(bc - ac)) continue;
+    const dr = Math.sign(br - ar);
+    const dc = Math.sign(bc - ac);
+    for (let t = 1; t < n; t++) if (ar + dr * t === sr && ac + dc * t === sc) return k;
+  }
+  return -1;
+}
 
 function BoardImpl({ board, ids, flipped, selected, targets, pathMarks, mustMove, hint, lastMove, showLegal, disabled, shake, onSquare, skin, fx, combo }: Props) {
   const t = useT();
@@ -54,7 +87,7 @@ function BoardImpl({ board, ids, flipped, selected, targets, pathMarks, mustMove
   }, [flipped]);
 
   const pieces = useMemo(() => {
-    const out: Array<{ id: number; cell: Cell; i: number }> = [];
+    const out: Piece[] = [];
     for (let i = 0; i < 64; i++) if (board[i] !== 0 && ids[i] >= 0) out.push({ id: ids[i], cell: board[i], i });
     return out.sort((a, b) => a.id - b.id); // stable DOM order keeps CSS transitions attached to the right piece
   }, [board, ids]);
@@ -69,7 +102,7 @@ function BoardImpl({ board, ids, flipped, selected, targets, pathMarks, mustMove
     const now = new Map(pieces.map((p) => [p.id, p]));
     const old = prevPieces.current;
     prevPieces.current = now;
-    if (!lastMove || old.size === 0) return;
+    if (!lastMove || old.size === 0 || animRef.current) return; // a hop-by-hop capture removes its stones itself
     const lost = [...old.values()].filter((p) => !now.has(p.id));
     if (lost.length === 0 || lost.length > 12 || now.size !== old.size - lost.length) return;
     const k = Date.now();
@@ -91,12 +124,88 @@ function BoardImpl({ board, ids, flipped, selected, targets, pathMarks, mustMove
     prevKings.current = now;
     if (!lastMove || before.size === 0) return;
     const fresh = pieces.find((p) => Math.abs(p.cell) === 2 && before.get(p.id) === false);
-    if (!fresh) return;
+    if (!fresh || (animRef.current?.id === fresh.id && animRef.current.crownStep !== null)) return; // crowned on its hop
     setCrowned(fresh.id);
     const id = window.setTimeout(() => setCrowned((c) => (c === fresh.id ? null : c)), 1300);
     timers.current.push(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pieces]);
+
+  // Captures play hop by hop: the stone lands on every square of its path in turn, each jumped stone disappears when the
+  // stone lands behind it, and a man gets its crown only on the hop that reaches the last row (so a multi-capture never
+  // looks like a jump straight to the end). Quiet moves keep the normal single slide.
+  const [anim, setAnim] = useState<HopAnim | null>(null);
+  const animRef = useRef<HopAnim | null>(null);
+  const animPrev = useRef<Map<number, Piece>>(new Map());
+  useLayoutEffect(() => {
+    const old = animPrev.current;
+    const now = new Map(pieces.map((p) => [p.id, p]));
+    animPrev.current = now;
+    const stop = () => {
+      animRef.current = null;
+      setAnim(null);
+    };
+    const path = lastMove?.path;
+    if (!lastMove || !path || path.length === 0 || old.size === 0) return stop();
+    const moverId = ids[lastMove.to];
+    const before = old.get(moverId);
+    const after = now.get(moverId);
+    if (moverId < 0 || !before || !after || before.i !== lastMove.from) return stop();
+    const lost = [...old.values()].filter((p) => !now.has(p.id));
+    if (lost.length === 0 || now.size !== old.size - lost.length) return stop();
+    const caps = lost.map((p) => ({ ...p, hop: hopOver(lastMove.from, path, p.i) }));
+    if (caps.some((c) => c.hop < 0)) return stop();
+    let crownStep: number | null = null;
+    if (Math.abs(before.cell) === 1 && Math.abs(after.cell) === 2) {
+      const lastRow = before.cell > 0 ? 0 : 7;
+      const k = path.findIndex((sq) => rc(sq)[0] === lastRow);
+      crownStep = k >= 0 ? k : null;
+    }
+    const a: HopAnim = { key: `${lastMove.from}-${path.join('.')}-${moverId}`, id: moverId, from: lastMove.from, stops: path, step: -1, done: 0, caps, crownStep, manCell: before.cell };
+    animRef.current = a;
+    setAnim(a);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pieces]);
+  useEffect(() => {
+    if (!anim) return;
+    if (anim.step < 0) {
+      const id = window.setTimeout(() => setAnim((a) => (a && a.key === anim.key ? { ...a, step: 0 } : a)), 30);
+      return () => clearTimeout(id);
+    }
+    const id = window.setTimeout(() => {
+      const k = Date.now();
+      const off = anim.caps.filter((c) => c.hop === anim.done);
+      if (off.length > 0) {
+        setGone((g) => [...g, ...off.map(({ id: pid, cell, i }) => ({ id: pid, cell, i, k }))]);
+        const gid = window.setTimeout(() => setGone((g) => g.filter((x) => x.k !== k)), 720);
+        timers.current.push(gid);
+      }
+      if (anim.crownStep === anim.done) {
+        setCrowned(anim.id);
+        const cid = window.setTimeout(() => setCrowned((c) => (c === anim.id ? null : c)), 1300);
+        timers.current.push(cid);
+      }
+      const done = anim.done + 1;
+      if (done >= anim.stops.length) {
+        animRef.current = null;
+        setAnim((a) => (a && a.key === anim.key ? null : a));
+      } else setAnim((a) => (a && a.key === anim.key ? { ...a, done, step: done } : a));
+    }, HOP_MS);
+    return () => clearTimeout(id);
+  }, [anim]);
+
+  // what is drawn: the real position, except the stone being animated and the stones it has not jumped yet
+  const shown = useMemo<Array<Piece & { moving?: boolean }>>(() => {
+    if (!anim) return pieces;
+    const out: Array<Piece & { moving?: boolean }> = pieces.map((p) => {
+      if (p.id !== anim.id) return p;
+      const i = anim.step < 0 ? anim.from : anim.stops[anim.step];
+      const cell = anim.crownStep !== null && anim.done <= anim.crownStep ? anim.manCell : p.cell;
+      return { ...p, i, cell, moving: true };
+    });
+    for (const c of anim.caps) if (c.hop >= anim.done) out.push({ id: c.id, cell: c.cell, i: c.i });
+    return out.sort((a, b) => a.id - b.id);
+  }, [pieces, anim]);
 
   // Premium Stones idle shine runs in short bursts, not non-stop: ~5 s after every move and ~4 s every 20 s.
   // In between the stones rest (no animation → the GPU draws nothing), so long sessions do not drain the battery.
@@ -204,12 +313,12 @@ function BoardImpl({ board, ids, flipped, selected, targets, pathMarks, mustMove
               </div>
             );
           })}
-          {pieces.map(({ id, cell, i }) => {
+          {shown.map(({ id, cell, i, moving }: Piece & { moving?: boolean }) => {
             const p = pos(i);
             const white = cell > 0;
             const king = cell === 2 || cell === -2;
             return (
-              <div key={id} className={`piece ${white ? 'piece-w' : 'piece-b'} ${king ? 'piece-king' : ''} ${selected === i ? 'piece-selected' : ''} ${crowned === id ? 'piece-crowned' : ''}`} style={{ ['--x' as string]: p.x, ['--y' as string]: p.y }}>
+              <div key={id} className={`piece ${white ? 'piece-w' : 'piece-b'} ${king ? 'piece-king' : ''} ${selected === i ? 'piece-selected' : ''} ${crowned === id ? 'piece-crowned' : ''} ${moving ? 'piece-moving' : ''}`} style={{ ['--x' as string]: p.x, ['--y' as string]: p.y }}>
                 <span className="piece-edge" />
                 <span className="piece-disc">
                   <i className="pfx" />

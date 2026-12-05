@@ -176,7 +176,7 @@ export function Watch() {
         <div className="game-main">
           {bar('b')}
           <Board board={st.board} ids={ids} flipped={false} selected={null} targets={[]} pathMarks={[]} mustMove={[]} hint={null}
-            lastMove={last ? { from: last.from, to: last.path[last.path.length - 1] } : null} showLegal={false} disabled shake={0} onSquare={noop} skin={skin?.cls} fx={skin?.fx} />
+            lastMove={last ? { from: last.from, to: last.path[last.path.length - 1], path: last.path } : null} showLegal={false} disabled shake={0} onSquare={noop} skin={skin?.cls} fx={skin?.fx} />
           {bar('w')}
           {resultText && <p className="watch-result">{resultText}</p>}
           <div className="watch-steps" role="group" aria-label={t('watch.steps')}>

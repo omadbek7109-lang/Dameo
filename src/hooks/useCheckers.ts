@@ -39,9 +39,9 @@ export function useCheckers(cfg: GameConfig, hooks: { onHumanMove?: (m: Move) =>
   const [prefix, setPrefix] = useState<number[]>([]);
   const [message, setMessage] = useState<UiMessage | null>(null);
   const [thinking, setThinking] = useState(false);
-  const [hint, setHint] = useState<{ from: number; to: number } | null>(null);
+  const [hint, setHint] = useState<{ from: number; to: number; path: number[] } | null>(null);
   const [shake, setShake] = useState(0);
-  const [lastMove, setLastMove] = useState<{ from: number; to: number } | null>(null);
+  const [lastMove, setLastMove] = useState<{ from: number; to: number; path: number[] } | null>(null);
   const undoStack = useRef<Snapshot[]>([]);
   const token = useRef(0); // invalidates in-flight bot moves on restart / unmount
   const gameRef = useRef(game);
@@ -77,7 +77,7 @@ export function useCheckers(cfg: GameConfig, hooks: { onHumanMove?: (m: Move) =>
     setSelected(null);
     setPrefix([]);
     setHint(null);
-    setLastMove({ from, to: out.move.to });
+    setLastMove({ from, to: out.move.to, path: out.move.path });
     setMessage(null);
     haptic(out.move.captures.length > 0 ? 'capture' : 'move');
     return true;
@@ -90,7 +90,9 @@ export function useCheckers(cfg: GameConfig, hooks: { onHumanMove?: (m: Move) =>
     setThinking(true);
     const started = Date.now();
     requestBotMove(game, cfg.difficulty ?? 'medium').then((m) => {
-      const wait = Math.max(0, 520 - (Date.now() - started)); // never instant: lets the player see the move
+      // never instant: lets the player see the move (a capture plays hop by hop on the board, ~0.36 s per hop)
+      const hops = game.history.length ? game.history[game.history.length - 1].path.length : 1;
+      const wait = Math.max(0, 520 + 360 * (hops - 1) - (Date.now() - started));
       window.setTimeout(() => {
         if (token.current !== my) return;
         setThinking(false);

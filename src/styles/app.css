@@ -2491,6 +2491,8 @@ button.sq:focus-visible {
   transition: transform 0.3s var(--ease);
   will-change: transform;
 }
+/* the stone that is capturing hop by hop passes over the stones it takes */
+.piece.piece-moving { z-index: 3; }
 .piece-disc {
   position: relative;
   display: grid;
