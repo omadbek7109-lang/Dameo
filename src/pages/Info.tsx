@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { LuBan, LuCircleHelp, LuInfo, LuLoader, LuMessageSquareWarning, LuSend } from 'react-icons/lu';
+import { LuBan, LuCircleHelp, LuInfo, LuLoader, LuMessageSquareWarning, LuSend, LuShieldAlert } from 'react-icons/lu';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { Avatar } from '../components/Avatar.tsx';
 import { EmptyState, Spinner } from '../components/States.tsx';
@@ -10,6 +10,12 @@ import { Link } from '../router.tsx';
 import { blockedUsers, blockUser } from '../services/live.ts';
 import { reportCreate } from '../services/shop.ts';
 import { db, SbError } from '../services/supabase.ts';
+import { openTelegramUrl } from '../services/telegram.ts';
+
+const MODERATOR_URL = 'https://t.me/dameo_moderator';
+const openModerator = () => {
+  if (!openTelegramUrl(MODERATOR_URL)) window.open(MODERATOR_URL, '_blank', 'noopener');
+};
 
 const FAQ: Array<[TKey, TKey]> = [
   ['help.q.rules', 'help.a.rules'],
@@ -118,7 +124,14 @@ export function Feedback() {
         <button className="btn btn-primary" onClick={send} disabled={busy || body.trim().length < 3}>
           {busy ? <LuLoader className="spin" /> : <LuSend />} {t('feedback.send')}
         </button>
-        <p className="muted small">{t('feedback.modHint')}</p>
+      </div>
+      <div className="card admin-form">
+        <p className="small">
+          <LuShieldAlert /> {t('feedback.modHint')}
+        </p>
+        <button className="btn btn-secondary" onClick={openModerator}>
+          <LuSend /> @dameo_moderator
+        </button>
       </div>
       <h2 className="h2">{t('feedback.mine')}</h2>
       {!mine ? (

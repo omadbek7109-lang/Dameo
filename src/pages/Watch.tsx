@@ -223,7 +223,7 @@ export function Watch() {
                 onClick={async () => {
                   try {
                     await reportCreate('chat', `Live chat report for game ${id}`, null, id);
-                    toast('success', t('report.chatSent'));
+                    toast('success', t('report.sent'));
                   } catch {
                     toast('error', t('report.failed'));
                   }
