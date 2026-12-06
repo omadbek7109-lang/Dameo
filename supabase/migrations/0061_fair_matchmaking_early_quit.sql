@@ -1,6 +1,6 @@
 -- DAMEO 0061 (Dec 7, 2026): fair matchmaking + no free early quits.
--- 1) quick_match: for the first 10 seconds of a search, a top-30 player and a player rated under 1000 are not paired
---    (either way). After 10 s of both searching the limit opens, so nobody waits forever (bots still come at ~18 s).
+-- 1) quick_match: a top-30 player and a player rated under 1000 are never paired (either way). Nobody waits forever:
+--    with no fitting live opponent a virtual player comes after 20-35 s as before.
 -- 2) apply_match_result: a live game that ended by resign or timeout before move 12 used to change nothing, so a weaker
 --    player could start, not move and let the clock run out to dodge a loss against a strong one. Now the side that
 --    resigned / timed out loses 10–25 (floor 100); the winner gets nothing; noted 'early-quit' (not counted in the
@@ -10,7 +10,7 @@
 create or replace function public.quick_match(p_time integer) returns json
 language plpgsql security definer set search_path = public as $$
 declare uid uuid := auth.uid(); me public.profiles; other public.matchmaking_queue; m public.matches; flip boolean; since timestamptz; blk timestamptz;
-        top30 int; my_since timestamptz;
+        top30 int;
 begin
   if uid is null then raise exception 'not authenticated' using errcode = '28000'; end if;
   if p_time is null or p_time not in (180, 300, 480) then raise exception 'bad time control'; end if;
@@ -20,16 +20,12 @@ begin
     return json_build_object('match_id', null, 'blocked_until', blk, 'reason', 'early-quit', 'server_now', clock_timestamp(), 'time_control', p_time);
   end if;
   select * into me from public.profiles where id = uid;
-  -- 0061: for the first 10 s of a search a top-30 player and a player under 1000 are not paired (either way)
+  -- 0061: a top-30 player and a player under 1000 are not paired (either way); a virtual player comes instead
   select p.rating into top30 from public.profiles p order by p.rating desc offset 29 limit 1;
-  select case when q.last_seen > now() - interval '15 seconds' and q.time_control = p_time then q.created_at end into my_since
-    from public.matchmaking_queue q where q.user_id = uid;
   select q.* into other from public.matchmaking_queue q
    where q.user_id <> uid and q.last_seen > now() - interval '15 seconds' and q.time_control = p_time
      and public._playban_until(q.user_id) is null
-     and (top30 is null
-          or not ((me.rating >= top30 and q.rating < 1000) or (me.rating < 1000 and q.rating >= top30))
-          or (q.created_at < now() - interval '10 seconds' and my_since < now() - interval '10 seconds'))
+     and (top30 is null or not ((me.rating >= top30 and q.rating < 1000) or (me.rating < 1000 and q.rating >= top30)))
    order by abs(q.rating - me.rating), q.created_at limit 1 for update skip locked;
   if found then
     update public.matchmaking_queue set last_seen = '-infinity' where user_id in (uid, other.user_id);
