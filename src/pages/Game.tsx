@@ -583,7 +583,7 @@ function OnlineGame({ matchId }: { matchId: string }) {
         !virtualOpp && pvp && match.status === 'finished'
           ? () =>
               offerRematch(matchId)
-                .then(() => toast('success', t('chat.rematchSent')))
+                .then((r) => (r?.match_id ? navigate(`/game?online=${r.match_id}`) : toast('success', t('chat.rematchSent'))))
                 .catch((e) => toast('error', t(chatErrorKey(e instanceof SbError ? e.message : ''))))
           : undefined
       }

@@ -83,7 +83,7 @@ export const matchChatHistory = (matchId: string) =>
   db.select<ChatMsg & { match_id: string }>('match_chat_messages', { filter: { match_id: `eq.${matchId}` }, order: 'id.asc', limit: 200 });
 export const offerDraw = (matchId: string) => db.rpc('match_offer_draw', { p_match: matchId });
 export const respondDraw = (matchId: string, accept: boolean) => db.rpc('match_respond_draw', { p_match: matchId, p_accept: accept });
-export const offerRematch = (matchId: string) => db.rpc('match_offer_rematch', { p_match: matchId });
+export const offerRematch = (matchId: string) => db.rpc<{ ok: boolean; match_id: string | null } | null>('match_offer_rematch', { p_match: matchId });
 export const respondRematch = (matchId: string, accept: boolean) => db.rpc<{ match_id: string | null }>('match_respond_rematch', { p_match: matchId, p_accept: accept });
 export const setMatchVisibility = (matchId: string, pub: boolean) => db.rpc('match_set_visibility', { p_match: matchId, p_public: pub });
 export const blockUser = (userId: string, block: boolean) => db.rpc('block_user', { p_user: userId, p_block: block });

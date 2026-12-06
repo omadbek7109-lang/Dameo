@@ -130,6 +130,13 @@ const mapMatch = (r: MatchRow, receivedAt = Date.now()): OnlineMatch => {
 };
 
 export const createRoom = () => db.rpc<{ match_id: string; code: string }>('create_room');
+/** 0062: my live game (last 30 min) or my waiting room, to get back in after leaving the app */
+export interface OpenGame {
+  match_id: string;
+  status: 'active' | 'waiting';
+  code?: string;
+}
+export const myOpenGame = () => db.rpc<OpenGame | null>('my_open_game');
 export const joinRoom = (code: string) => db.rpc<{ match_id: string }>('join_room', { p_code: code.trim().toUpperCase() });
 /** match_id when paired; otherwise the server-side search start + server clock (for a server-anchored countdown). */
 export const quickMatch = (timeControl: TimeControl) =>

@@ -10,7 +10,7 @@ import { useI18n, type TKey } from '../i18n/index.tsx';
 import { navigate, useRoute } from '../router.tsx';
 import { backendConfigured } from '../services/config.ts';
 import { DEMO_PLAYERS } from '../services/demoData.ts';
-import { cancelQuickMatch, createRoom, joinRoom, quickMatch, startBotMatch, watchPairing } from '../services/online.ts';
+import { cancelQuickMatch, createRoom, joinRoom, myOpenGame, quickMatch, startBotMatch, watchPairing } from '../services/online.ts';
 import { inTelegram, roomInviteLink, shareRoomInTelegram } from '../services/telegram.ts';
 import { LiveQuickPanel } from '../components/Lobby.tsx';
 import type { Player } from '../types/models.ts';
@@ -213,6 +213,28 @@ function FriendsPanel() {
   const stop = useRef<() => void>(() => {});
 
   useEffect(() => () => stop.current(), []);
+
+  // 0062: back after leaving the app (sharing the link in Telegram closes it) — show my waiting room again,
+  // or go into the game if the friend has already joined
+  useEffect(() => {
+    if (mode !== 'live' || !signedIn || !me || route.query.get('join')) return;
+    let alive = true;
+    myOpenGame()
+      .then((g) => {
+        if (!alive || !g) return;
+        if (g.status === 'active') return navigate(`/game?online=${g.match_id}`);
+        if (g.code) {
+          setCode(g.code);
+          stop.current();
+          stop.current = watchPairing(me.id, (id) => navigate(`/game?online=${id}`));
+        }
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode, signedIn, me?.id]);
 
   // Opened from an invitation link (?join=CODE or Telegram startapp): join automatically once signed in.
   const autoJoined = useRef(false);

@@ -3,6 +3,7 @@ import { useAuth } from './auth/AuthProvider.tsx';
 import { Header, BottomNav } from './components/Header.tsx';
 import { SplashLoader } from './components/States.tsx';
 import { ChallengeInbox } from './components/Lobby.tsx';
+import { ResumeGame } from './components/ResumeGame.tsx';
 import { useI18n } from './i18n/index.tsx';
 import { Friends } from './pages/Friends.tsx';
 import { Game } from './pages/Game.tsx';
@@ -143,6 +144,7 @@ export function App() {
           </div>
         </div>
       )}
+      <ResumeGame />
       <main id="main" tabIndex={-1} key={route.path} className="main page-enter">
         {page}
       </main>
