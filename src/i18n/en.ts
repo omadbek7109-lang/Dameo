@@ -322,7 +322,7 @@ export const en: Record<TKey, string> = {
   'level.expert': 'Expert',
   'level.master': 'Master',
   'rating.how': 'How is the rating calculated?',
-  'rating.explain': "Everyone starts at 1200 (Level 1). After every rated game the server draws a random number from 10 to 25: the winner gains it and the loser loses exactly the same, whatever the ratings. A draw changes nothing. The rating never goes below 100. A game that ends before 12 moves changes nobody's rating. Only 5 games per day against the same opponent count. Practice-bot games are unrated. Levels: a new level every 100 points from 1300, 2200 is Level 11, 4100 is Level 30, … 11100+ is the top, Level 100. The badge gets richer as you climb.",
+  'rating.explain': "Everyone starts at 1200 (Level 1). After every rated game the server draws a random number from 10 to 25: the winner gains it and the loser loses exactly the same, whatever the ratings. A draw changes nothing. The rating never goes below 100. A game that ends before 12 moves gives the winner nothing, but a player who resigned or let the clock run out by then loses 10–25. Only 5 games per day against the same opponent count. Practice-bot games are unrated. Levels: a new level every 100 points from 1300, 2200 is Level 11, 4100 is Level 30, … 11100+ is the top, Level 100. The badge gets richer as you climb.",
   'chart.summary': 'Rating over {n} points: from {from} to {to}',
 
   'ach.firstWin': 'First win',
@@ -814,7 +814,7 @@ export const en: Record<TKey, string> = {
   'help.q.rules': "What are the rules?",
   'help.a.rules': "Russian draughts: men move forward, capturing is compulsory and also backwards; a man reaching the last row becomes a flying king.",
   'help.q.rating': "How does the rating work?",
-  'help.a.rating': "Every game the server draws a random number from 10 to 25: the winner gains it, the loser loses exactly the same. A draw changes nothing. Only the server calculates it. A game ending before 12 moves doesn't change the rating; more than 5 games a day against the same opponent don't count.",
+  'help.a.rating': "Every game the server draws a random number from 10 to 25: the winner gains it, the loser loses exactly the same. A draw changes nothing. Only the server calculates it. A game ending before 12 moves gives the winner nothing, but whoever resigned or ran out of time by then loses 10–25; more than 5 games a day against the same opponent don't count.",
   'help.q.clock': "How does the clock work?",
   'help.a.clock': "Pick 3, 5 or 8 minutes; each player has their own clock, at most 30 seconds per move. Run out of time and your opponent wins.",
   'help.q.weekly': "What is the daily rating?",

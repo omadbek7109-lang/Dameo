@@ -320,7 +320,7 @@ export const uz = {
   'level.expert': 'Ekspert',
   'level.master': 'Usta',
   'rating.how': 'Reyting qanday hisoblanadi?',
-  'rating.explain': "Boshlang'ich reyting 1200 (Level 1). Har bir reytingli o'yindan keyin server tasodifiy son tanlaydi — 10 dan 25 gacha: g'olib shuncha ball oladi, yutqazgan aynan shuncha yo'qotadi (reytingingiz qancha bo'lishidan qat'i nazar). Durangda reyting o'zgarmaydi. Reyting 100 dan pastga tushmaydi. 12 yurishdan oldin tugagan o'yin hech kimning reytingini o'zgartirmaydi. Bir raqib bilan kuniga faqat 5 ta o'yin reytingga ta'sir qiladi. Mashq botidagi o'yinlar reytingsiz. Darajalar: 1300 dan har 100 ochkoda yangi Level, 2200 — Level 11, 4100 — Level 30, … 11100+ — eng yuqori Level 100. Level oshgani sari belgi ham boyib boradi.",
+  'rating.explain': "Boshlang'ich reyting 1200 (Level 1). Har bir reytingli o'yindan keyin server tasodifiy son tanlaydi — 10 dan 25 gacha: g'olib shuncha ball oladi, yutqazgan aynan shuncha yo'qotadi (reytingingiz qancha bo'lishidan qat'i nazar). Durangda reyting o'zgarmaydi. Reyting 100 dan pastga tushmaydi. 12 yurishdan oldin tugagan o'yin g'olibga ball bermaydi, lekin shu paytgacha taslim bo'lgan yoki yurmay vaqtni tugatgan o'yinchi 10–25 ball yo'qotadi. Bir raqib bilan kuniga faqat 5 ta o'yin reytingga ta'sir qiladi. Mashq botidagi o'yinlar reytingsiz. Darajalar: 1300 dan har 100 ochkoda yangi Level, 2200 — Level 11, 4100 — Level 30, … 11100+ — eng yuqori Level 100. Level oshgani sari belgi ham boyib boradi.",
   'chart.summary': "Reyting {n} nuqta: {from} dan {to} gacha",
 
   'ach.firstWin': "Birinchi g'alaba",
@@ -812,7 +812,7 @@ export const uz = {
   'help.q.rules': "Qoidalar qanday?",
   'help.a.rules': "Rus shashkasi: oddiy donacha oldinga yuradi, urish majburiy, orqaga ham uriladi; oxirgi qatorga yetgan donacha dama bo'ladi va uzoq yuradi.",
   'help.q.rating': "Reyting qanday hisoblanadi?",
-  'help.a.rating': "Har o'yinda server 10 dan 25 gacha tasodifiy son tanlaydi: g'olib shuncha oladi, yutqazgan aynan shuncha yo'qotadi. Durangda o'zgarmaydi. Hisobni faqat server qiladi. 12 yurishdan oldin tugagan o'yin reytingga ta'sir qilmaydi; bir raqib bilan kuniga 5 tadan ortiq o'yin reytingga ta'sir qilmaydi.",
+  'help.a.rating': "Har o'yinda server 10 dan 25 gacha tasodifiy son tanlaydi: g'olib shuncha oladi, yutqazgan aynan shuncha yo'qotadi. Durangda o'zgarmaydi. Hisobni faqat server qiladi. 12 yurishdan oldin tugagan o'yin g'olibga ball bermaydi, ammo shu paytgacha taslim bo'lgan yoki yurmay vaqtni tugatgan o'yinchi 10–25 ball yo'qotadi; bir raqib bilan kuniga 5 tadan ortiq o'yin reytingga ta'sir qilmaydi.",
   'help.q.clock': "O'yin vaqti qanday ishlaydi?",
   'help.a.clock': "3, 5 yoki 8 daqiqa tanlanadi; har bir o'yinchining o'z soati bor, har yurishga ko'pi bilan 30 soniya. Vaqt tugasa raqib yutadi.",
   'help.q.weekly': "Kunlik reyting nima?",
