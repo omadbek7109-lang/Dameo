@@ -140,7 +140,7 @@ export function MatchChat({ matchId, myId, opponentId, names, active }: Props) {
                 onClick={async () => {
                   try {
                     await reportCreate('chat', `In-game chat report (game ${matchId})`, opponentId, matchId);
-                    toast('success', t('report.sent'));
+                    toast('success', t('report.chatSent'));
                   } catch {
                     toast('error', t('report.failed'));
                   }

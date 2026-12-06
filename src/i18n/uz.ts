@@ -798,6 +798,8 @@ export const uz = {
   'game.hideGame': "O'yinni yashirish",
   'game.showGame': "Ochiq qilish",
   'report.sent': "Yuborildi. Rahmat!",
+  'feedback.modHint': "O'yinchi ustidan shikoyatingiz bo'lsa, skrinshotlar bilan @dameo_moderator akkauntiga murojaat qiling.",
+  'report.chatSent': "Shikoyat yuborildi, rahmat! Skrinshotlaringiz bo'lsa, @dameo_moderator ga yuboring.",
   'report.failed': "Yuborib bo'lmadi.",
   'settings.sound': "Ovoz",
   'settings.soundOn': "Ovoz effektlari",

@@ -22,7 +22,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     (kind: ToastKind, text: string) => {
       const id = ++seq.current;
       setItems((l) => [...l.slice(-3), { id, kind, text }]);
-      window.setTimeout(() => dismiss(id), kind === 'error' ? 6000 : 4000);
+      window.setTimeout(() => dismiss(id), Math.min(10000, Math.max(kind === 'error' ? 6000 : 4000, text.length * 70))); // long texts stay longer
     },
     [dismiss],
   );

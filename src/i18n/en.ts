@@ -800,6 +800,8 @@ export const en: Record<TKey, string> = {
   'game.hideGame': "Hide game",
   'game.showGame': "Make public",
   'report.sent': "Sent. Thank you!",
+  'feedback.modHint': "Complaint about a player? Send screenshots to @dameo_moderator.",
+  'report.chatSent': "Report sent, thank you! If you have screenshots, send them to @dameo_moderator.",
   'report.failed': "Could not send.",
   'settings.sound': "Sound",
   'settings.soundOn': "Sound effects",

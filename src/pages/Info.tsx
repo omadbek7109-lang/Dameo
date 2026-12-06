@@ -118,6 +118,7 @@ export function Feedback() {
         <button className="btn btn-primary" onClick={send} disabled={busy || body.trim().length < 3}>
           {busy ? <LuLoader className="spin" /> : <LuSend />} {t('feedback.send')}
         </button>
+        <p className="muted small">{t('feedback.modHint')}</p>
       </div>
       <h2 className="h2">{t('feedback.mine')}</h2>
       {!mine ? (
