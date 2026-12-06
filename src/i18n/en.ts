@@ -795,6 +795,7 @@ export const en: Record<TKey, string> = {
   'chat.err.dup': "Please don't repeat the same message.",
   'chat.err.restricted': "Your account is temporarily restricted.",
   'chat.err.closed': "This chat is closed.",
+  'chat.err.card': "Card numbers can't be sent in chat.",
   'chat.err.generic': "Could not send.",
   'game.hideGame': "Hide game",
   'game.showGame': "Make public",

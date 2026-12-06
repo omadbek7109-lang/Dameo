@@ -793,6 +793,7 @@ export const uz = {
   'chat.err.dup': "Bir xil xabarni qayta yubormang.",
   'chat.err.restricted': "Akkauntingiz vaqtincha cheklangan.",
   'chat.err.closed': "Bu chat yopiq.",
+  'chat.err.card': "Chatda karta raqamini yuborish mumkin emas.",
   'chat.err.generic': "Yuborib bo'lmadi.",
   'game.hideGame': "O'yinni yashirish",
   'game.showGame': "Ochiq qilish",

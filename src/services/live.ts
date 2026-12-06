@@ -141,7 +141,8 @@ export function watchMatchChat(matchId: string, cb: (m: ChatMsg) => void): () =>
 }
 
 /** server error → short user message key */
-export function chatErrorKey(msg: string): 'chat.err.slow' | 'chat.err.muted' | 'chat.err.dup' | 'chat.err.restricted' | 'chat.err.closed' | 'chat.err.generic' {
+export function chatErrorKey(msg: string): 'chat.err.slow' | 'chat.err.muted' | 'chat.err.dup' | 'chat.err.restricted' | 'chat.err.closed' | 'chat.err.card' | 'chat.err.generic' {
+  if (/card number/.test(msg)) return 'chat.err.card';
   if (/slow down|too many/.test(msg)) return 'chat.err.slow';
   if (/muted/.test(msg)) return 'chat.err.muted';
   if (/duplicate/.test(msg)) return 'chat.err.dup';
