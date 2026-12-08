@@ -66,16 +66,62 @@ function BooklyBanner() {
   );
 }
 
-/** Premium Pass ad (first slide): the art is one picture; a tap opens the Pass page. No href, so a long press
- *  doesn't pop Telegram's link menu. */
-function PassBanner() {
+const CHANNEL_URL = 'https://t.me/Dameo_channel';
+
+/** First slide: invite to the DAMEO news channel ("we're preparing great news"). Art is CSS/SVG, no image download.
+ *  No href, so a long press doesn't pop Telegram's link menu; a tap opens the channel. (Replaced the 50-Stars Pass ad.) */
+function ChannelBanner() {
+  const { t } = useI18n();
   const open = (e: MouseEvent) => {
     e.preventDefault();
-    window.location.hash = '/pass';
+    if (!openTelegramUrl(CHANNEL_URL)) window.open(CHANNEL_URL, '_blank', 'noopener,noreferrer');
   };
   return (
-    <a className="pass-banner" role="link" tabIndex={0} onClick={open} onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && open(e as unknown as MouseEvent)} aria-label="Premium Pass — 50 Stars">
-      <img src="promo/pass-50.webp" alt="" width={1080} height={608} decoding="async" draggable={false} />
+    <a
+      className="chan-banner"
+      role="link"
+      tabIndex={0}
+      onClick={open}
+      onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && open(e as unknown as MouseEvent)}
+      aria-label={t('channel.aria')}
+    >
+      <span className="chan-art" aria-hidden="true">
+        <svg viewBox="0 0 120 100" className="chan-icon">
+          <defs>
+            <linearGradient id="chM" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stopColor="#c4a5ff" />
+              <stop offset="1" stopColor="#6d3df0" />
+            </linearGradient>
+            <linearGradient id="chB" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stopColor="#ffe27a" />
+              <stop offset="1" stopColor="#f5a524" />
+            </linearGradient>
+          </defs>
+          {/* megaphone */}
+          <path d="M18 42 L64 22 L64 78 L18 60 Z" fill="url(#chM)" />
+          <rect x="8" y="40" width="14" height="22" rx="5" fill="#8b5cf6" />
+          <path d="M26 60 L32 84 Q33 88 37 88 L42 88 Q46 88 45 84 L40 64 Z" fill="#7c4dff" />
+          <ellipse cx="66" cy="50" rx="7" ry="29" fill="#ede4ff" />
+          {/* sound waves */}
+          <g stroke="url(#chB)" strokeWidth="4" strokeLinecap="round" fill="none">
+            <path d="M82 38 Q88 50 82 62" />
+            <path d="M92 30 Q102 50 92 70" />
+          </g>
+          {/* sparkles */}
+          <path d="M100 8 L103 16 L111 18 L103 21 L100 29 L97 21 L89 18 L97 16 Z" fill="#fde047" />
+          <path d="M108 74 L110 79 L115 80 L110 82 L108 87 L106 82 L101 80 L106 79 Z" fill="#fff" opacity="0.85" />
+        </svg>
+      </span>
+      <span className="chan-copy">
+        <span className="chan-name">{t('channel.tag')}</span>
+        <span className="chan-title">{t('channel.title')}</span>
+        <span className="chan-foot">
+          <span className="chan-sub">{t('channel.sub')}</span>
+          <span className="flect-go chan-go" aria-hidden="true">
+            <LuArrowRight />
+          </span>
+        </span>
+      </span>
     </a>
   );
 }
@@ -122,7 +168,7 @@ export function PromoCarousel() {
     <section className="promo" aria-roledescription="carousel" aria-label={t('home.promo')}>
       <div className="promo-track" ref={track} onPointerDown={hold} onPointerUp={release} onPointerCancel={release} onTouchStart={hold} onTouchEnd={release}>
         <div className="promo-slide" aria-roledescription="slide" aria-label="1 / 3">
-          <PassBanner />
+          <ChannelBanner />
         </div>
         <div className="promo-slide" aria-roledescription="slide" aria-label="2 / 3">
           <FlectBanner />
