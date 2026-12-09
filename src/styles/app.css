@@ -8181,3 +8181,10 @@ html.calm .pf-f-crown-wings::before, html.calm .pf-f-crown-wings .pf-art { anima
 .pa-big.pa-common::before, .pa-big.pa-rare::before { background: radial-gradient(closest-side, rgba(167,139,250,.32), transparent); }
 .pa-big.pa-epic:not(.pa-prem)::before { background: radial-gradient(closest-side, rgba(192,132,252,.4), transparent); }
 .pa-big .pa-shine, .pa-big .pa-bolts { display: none; }
+
+/* 0065: "Mening murojaatlarim" — whole text, and adding details to an open report */
+.ledger-main .fb-body { white-space: pre-wrap; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+.fb-add { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+.fb-add textarea { width: 100%; }
+.fb-add-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.fb-add-btn { align-self: flex-start; margin-top: 4px; }

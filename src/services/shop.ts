@@ -84,6 +84,8 @@ export const myPayments = () => db.rpc<Array<{ id: string; coins: number; stars:
 /** asks the server for a Telegram Stars invoice link for a package (coins are credited only after Telegram confirms) */
 export const createInvoice = (packageId: string, lang: 'uz' | 'en') =>
   db.invokeFunction<{ ok: boolean; link?: string; order_id?: string; error?: string }>('payments', { action: 'create', package_id: packageId, lang });
+/** 0065: add details to my own open report */
+export const reportAdd = (id: string, text: string) => db.rpc<{ ok: boolean }>('report_add', { p_id: id, p_text: text });
 export const reportCreate = (kind: string, body: string, target?: string | null, match?: string | null) =>
   db.rpc<{ id: string }>('report_create', { p_kind: kind, p_body: body, p_target: target ?? null, p_match: match ?? null });
 export interface ServerNotification {

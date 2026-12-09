@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { LuBan, LuCircleHelp, LuInfo, LuLoader, LuMessageSquareWarning, LuSend, LuShieldAlert } from 'react-icons/lu';
+import { LuBan, LuCircleHelp, LuInfo, LuLoader, LuPlus, LuMessageSquareWarning, LuSend, LuShieldAlert } from 'react-icons/lu';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { Avatar } from '../components/Avatar.tsx';
 import { EmptyState, Spinner } from '../components/States.tsx';
@@ -8,7 +8,7 @@ import { SignInPrompt } from '../components/ui.tsx';
 import { useI18n, type TKey } from '../i18n/index.tsx';
 import { Link } from '../router.tsx';
 import { blockedUsers, blockUser } from '../services/live.ts';
-import { reportCreate } from '../services/shop.ts';
+import { reportAdd, reportCreate } from '../services/shop.ts';
 import { db, SbError } from '../services/supabase.ts';
 import { openTelegramUrl } from '../services/telegram.ts';
 
@@ -83,6 +83,8 @@ export function Feedback() {
   const [kind, setKind] = useState<(typeof KINDS)[number]>('suggestion');
   const [body, setBody] = useState('');
   const [busy, setBusy] = useState(false);
+  const [addFor, setAddFor] = useState<string | null>(null);
+  const [addText, setAddText] = useState('');
   const [mine, setMine] = useState<Array<{ id: string; kind: string; body: string; status: string; admin_note: string | null; created_at: string }> | null>(null);
   const load = () =>
     me && db.select<any>('reports', { select: 'id,kind,body,status,admin_note,created_at', filter: { reporter_id: `eq.${me.id}` }, order: 'created_at.desc', limit: 20 }).then(setMine, () => setMine([]));
@@ -100,6 +102,20 @@ export function Feedback() {
       void load();
     } catch (e) {
       toast('error', t(e instanceof SbError && /too many/.test(e.message) ? 'feedback.tooMany' : 'report.failed'));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const sendAdd = async (id: string) => {
+    setBusy(true);
+    try {
+      await reportAdd(id, addText.trim());
+      setAddFor(null);
+      setAddText('');
+      toast('success', t('report.sent'));
+      void load();
+    } catch (e) {
+      toast('error', t(e instanceof SbError && /too long/.test(e.message) ? 'feedback.addTooLong' : 'report.failed'));
     } finally {
       setBusy(false);
     }
@@ -144,9 +160,27 @@ export function Feedback() {
             <li key={r.id}>
               <span className="ledger-main">
                 <strong>{t(`feedback.k.${r.kind}` as TKey)}</strong>
-                <span className="muted small">{r.body}</span>
-                {r.admin_note && <span className="small">↳ {r.admin_note}</span>}
+                <span className="muted small fb-body">{r.body}</span>
+                {r.admin_note && <span className="small fb-body">↳ {r.admin_note}</span>}
                 <span className="muted small">{dateTime(Date.parse(r.created_at))}</span>
+                {(r.status === 'open' || r.status === 'in_review') &&
+                  (addFor === r.id ? (
+                    <span className="fb-add">
+                      <textarea rows={3} maxLength={500} value={addText} placeholder={t('feedback.addHint')} onChange={(e: any) => setAddText(e.target.value)} />
+                      <span className="fb-add-actions">
+                        <button className="btn btn-primary btn-sm" onClick={() => sendAdd(r.id)} disabled={busy || addText.trim().length < 3}>
+                          {busy ? <LuLoader className="spin" /> : <LuSend />} {t('feedback.send')}
+                        </button>
+                        <button className="btn btn-ghost btn-sm" onClick={() => setAddFor(null)}>
+                          {t('common.cancel')}
+                        </button>
+                      </span>
+                    </span>
+                  ) : (
+                    <button className="btn btn-ghost btn-sm fb-add-btn" onClick={() => { setAddFor(r.id); setAddText(''); }}>
+                      <LuPlus /> {t('feedback.add')}
+                    </button>
+                  ))}
               </span>
               <span className={`pay-status ${r.status === 'resolved' ? 'pay-paid' : ''}`}>{t(`feedback.s.${r.status}` as TKey)}</span>
             </li>
