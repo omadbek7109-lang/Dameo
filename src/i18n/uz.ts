@@ -802,6 +802,7 @@ export const uz = {
   'game.hideGame': "O'yinni yashirish",
   'game.showGame': "Ochiq qilish",
   'feedback.modHint': "O'yinchi ustidan shikoyatingiz bo'lsa, skrinshotlar bilan @dameo_moderator akkauntiga murojaat qiling.",
+  'room.pickTime': "O'yin vaqtini tanlang:",
   'resume.active': "Sizning o'yiningiz davom etmoqda!",
   'resume.back': "O'yinga qaytish",
   'resume.waiting': "Xonangiz ({code}) do'stingizni kutmoqda.",

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { LuBot, LuCheck, LuCopy, LuSend, LuGraduationCap, LuLoader, LuLink, LuSwords, LuUsers, LuWifiOff, LuBookOpen } from 'react-icons/lu';
+import { LuBot, LuCheck, LuClock, LuCopy, LuSend, LuGraduationCap, LuLoader, LuLink, LuSwords, LuUsers, LuWifiOff, LuBookOpen } from 'react-icons/lu';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import type { Difficulty } from '../bot/ai.ts';
 import { Avatar } from '../components/Avatar.tsx';
@@ -12,6 +12,7 @@ import { backendConfigured } from '../services/config.ts';
 import { DEMO_PLAYERS } from '../services/demoData.ts';
 import { cancelQuickMatch, createRoom, joinRoom, myOpenGame, quickMatch, startBotMatch, watchPairing } from '../services/online.ts';
 import { inTelegram, roomInviteLink, shareRoomInTelegram } from '../services/telegram.ts';
+import { DEFAULT_TIME_CONTROL, TIME_CONTROLS, type TimeControl } from '../services/clock.ts';
 import { LiveQuickPanel } from '../components/Lobby.tsx';
 import type { Player } from '../types/models.ts';
 
@@ -210,6 +211,7 @@ function FriendsPanel() {
   const [join, setJoin] = useState(route.query.get('join') ?? '');
   const [busy, setBusy] = useState<'create' | 'join' | null>(null);
   const [copied, setCopied] = useState(false);
+  const [tc, setTc] = useState<TimeControl>(DEFAULT_TIME_CONTROL);
   const stop = useRef<() => void>(() => {});
 
   useEffect(() => () => stop.current(), []);
@@ -268,7 +270,7 @@ function FriendsPanel() {
   const create = async () => {
     setBusy('create');
     try {
-      const r = await createRoom();
+      const r = await createRoom(tc);
       setCode(r.code);
       stop.current = watchPairing(me!.id, (id) => navigate(`/game?online=${id}`));
     } catch {
@@ -325,9 +327,21 @@ function FriendsPanel() {
               )}
             </>
           ) : (
-            <button className="btn btn-primary" onClick={create} disabled={busy !== null}>
-              {busy === 'create' ? <LuLoader className="spin" /> : <LuLink />} {t('room.create')}
-            </button>
+            <>
+              <p className="muted small">{t('room.pickTime')}</p>
+              <div className="tc-options" role="group" aria-label={t('room.pickTime')}>
+                {TIME_CONTROLS.map((n) => (
+                  <button key={n} className={`tc-option ${n === tc ? 'tc-last' : ''}`} aria-pressed={n === tc} onClick={() => setTc(n)}>
+                    <LuClock />
+                    <strong>{n / 60}</strong>
+                    <span>{t('tc.minLabel')}</span>
+                  </button>
+                ))}
+              </div>
+              <button className="btn btn-primary" onClick={create} disabled={busy !== null}>
+                {busy === 'create' ? <LuLoader className="spin" /> : <LuLink />} {t('room.create')}
+              </button>
+            </>
           )}
         </div>
         <div className="option-card">

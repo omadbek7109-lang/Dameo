@@ -129,7 +129,8 @@ const mapMatch = (r: MatchRow, receivedAt = Date.now()): OnlineMatch => {
   };
 };
 
-export const createRoom = () => db.rpc<{ match_id: string; code: string }>('create_room');
+export const createRoom = (timeControl: number = 180) =>
+  db.rpc<{ match_id: string; code: string; time_control?: number }>('create_room', { p_time: timeControl });
 /** 0062: my live game (last 30 min) or my waiting room, to get back in after leaving the app */
 export interface OpenGame {
   match_id: string;

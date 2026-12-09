@@ -804,6 +804,7 @@ export const en: Record<TKey, string> = {
   'game.hideGame': "Hide game",
   'game.showGame': "Make public",
   'feedback.modHint': "Complaint about a player? Send screenshots to @dameo_moderator.",
+  'room.pickTime': "Pick the game time:",
   'resume.active': "Your game is still on!",
   'resume.back': "Back to the game",
   'resume.waiting': "Your room ({code}) is waiting for your friend.",
