@@ -78,3 +78,45 @@ describe('virtual opponents', () => {
     console.log(`balance sim: bot ${botWins} · player ${humanWins} · draw/long ${draws}`);
   }, 120_000);
 });
+
+describe('endgame knowledge and opening book (Dec 2026)', () => {
+  const empty = (): import('../engine/types.ts').Cell[] => Array(64).fill(0);
+  test('known kings-only results', async () => {
+    const { evaluate } = await import('./ai.ts');
+    const b = empty();
+    b[7 * 8 + 2] = 2; // white king c1 (off the main diagonal)
+    b[0 * 8 + 5] = -2; // black king f8
+    expect(evaluate(b, 'w')).toBe(0); // 1 v 1
+    b[5 * 8 + 0] = 2;
+    expect(evaluate(b, 'w')).toBe(0); // 2 v 1
+    b[3 * 8 + 6] = 2;
+    expect(evaluate(b, 'w')).toBeGreaterThan(800); // 3 v 1, lone king off the main diagonal: a win
+    expect(evaluate(b, 'b')).toBeLessThan(-800);
+    b[0 * 8 + 5] = 0;
+    b[4 * 8 + 3] = -2; // lone king on the main diagonal (row + col = 7): a draw
+    expect(evaluate(b, 'w')).toBe(0);
+  });
+  test('every book move is legal in its position', async () => {
+    const { BOOK } = await import('./book.ts');
+    const { legalMovesFor } = await import('../engine/rules.ts');
+    const decode = (key: string) => {
+      const turn = key[0] as 'w' | 'b';
+      const map: Record<string, number> = { '.': 0, w: 1, W: 2, b: -1, B: -2 };
+      return { turn, board: [...key.slice(1)].map((ch) => map[ch]) as import('../engine/types.ts').Cell[] };
+    };
+    for (const [key, moves] of Object.entries(BOOK)) {
+      const { turn, board } = decode(key);
+      const legal = new Set(legalMovesFor(board, turn).map((m) => `${m.from}:${m.path.join('-')}`));
+      for (const mv of moves) expect(legal.has(mv)).toBe(true);
+    }
+  });
+  test('hard bot plays the book move in the opening', async () => {
+    const { BOOK } = await import('./book.ts');
+    const { positionKey } = await import('../engine/rules.ts');
+    const s = initialState();
+    const entry = BOOK[positionKey(s.board, s.turn)];
+    if (!entry) return; // book not built yet
+    const m = chooseMove(s, 'hard', { random: () => 0.99 })!; // 0.99: no variety roll → the best book move
+    expect(`${m.from}:${m.path.join('-')}`).toBe(entry[0]);
+  });
+});
