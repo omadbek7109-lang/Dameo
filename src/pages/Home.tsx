@@ -1,8 +1,10 @@
 import { LuArrowRight, LuBot, LuChartColumn, LuFlame, LuGift, LuGraduationCap, LuStar, LuTrophy, LuUsers, LuZap } from 'react-icons/lu';
+import { useToast } from '../components/Toast.tsx';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { Avatar } from '../components/Avatar.tsx';
 import { levelOf } from '../services/levels.ts';
 import { PromoCarousel } from '../components/PromoCarousel.tsx';
+import { WinterHero } from '../components/WinterHero.tsx';
 import { Spinner } from '../components/States.tsx';
 import { Delta, winRate } from '../components/ui.tsx';
 import { useAsync } from '../hooks/useAsync.ts';
@@ -14,6 +16,7 @@ import { Link } from '../router.tsx';
 import { MissionsHomeCard } from './Missions.tsx';
 import { PassHomeCard } from './Pass.tsx';
 import { db } from '../services/supabase.ts';
+import { isWinter } from '../services/season.ts';
 import type { LiveMatch } from '../types/models.ts';
 
 async function loadLive(): Promise<LiveMatch[]> {
@@ -36,6 +39,97 @@ export function Home() {
   const myRank = rank ?? top.data?.me?.rank ?? null;
   const lv = levelOf(me?.rating ?? 1200);
   const firstLive = (live.data ?? [])[0];
+
+  const { toast } = useToast();
+  const soon = () => toast('info', t('menu.soonToast'));
+  if (isWinter()) {
+    // Winter Season 02 Arena — the realistic winter mockup: banner, search plate, 4 tiles, player row, level row
+    return (
+      <div className="page page-home wn-home">
+        <WinterHero />
+
+        <Link to="/play?mode=quick&go=1" className="wn-find">
+          <span className="wn-find-text">
+            <span className="wn-find-title">{t('mode.quick')}</span>
+            <span className="wn-find-sub">
+              <span className="dot dot-on" /> {t('wn.findSub')}
+            </span>
+          </span>
+          <img className="wn-find-go" src="winter/play.webp" alt="" width={56} height={57} />
+        </Link>
+
+        <nav className="wn-tiles" aria-label={t('home.modes')}>
+          {/* Arena chat and Event come with the next update */}
+          <button type="button" className="wn-tile is-soon" onClick={soon}>
+            <span className="wn-tile-soon">{t('menu.soon')}</span>
+            <img src="winter/ic-chat.webp" alt="" width={44} height={38} />
+            <span>{t('wn.chat')}</span>
+          </button>
+          <Link to="/pass" className="wn-tile">
+            <img src="winter/ic-pass.webp" alt="" width={48} height={30} />
+            <span>Pass</span>
+          </Link>
+          <Link to="/missions" className="wn-tile">
+            <img src="winter/ic-tasks.webp" alt="" width={38} height={40} />
+            <span>{t('wn.tasks')}</span>
+          </Link>
+          <Link to="/shop" className="wn-tile">
+            <img src="winter/ic-shop.webp" alt="" width={40} height={39} />
+            <span>{t('wn.shop')}</span>
+          </Link>
+          <button type="button" className="wn-tile wn-tile-event is-soon" onClick={soon}>
+            <span className="wn-tile-soon">{t('menu.soon')}</span>
+            <img src="winter/gift.webp" alt="" width={40} height={39} />
+            <span>{t('ev.menu')}</span>
+          </button>
+        </nav>
+
+        {signedIn && me && (
+          <section className="wn-me" aria-label={t('common.rating')}>
+            <Link to="/profile" className="wn-me-who">
+              <span className="wn-wreath">
+                <Avatar name={me.username} seed={me.avatar} size={40} userId={me.id} />
+              </span>
+              <span className="wn-me-text">
+                {mode === 'demo' && <span className="badge badge-demo">{t('demo.badge')}</span>}
+                <span className="wn-me-name">{me.username}</span>
+                <span className="wn-me-sub">
+                  {t('common.rating')}: {num(me.rating)} {lastDelta !== null && lastDelta !== 0 && <Delta value={lastDelta} />}
+                </span>
+              </span>
+            </Link>
+            <Link to="/leaderboard" className="wn-me-cell wn-me-rank">
+              <b>{myRank ? `#${num(myRank)}` : '—'}</b>
+              <span>{t('common.rank')}</span>
+            </Link>
+            <Link to="/profile" className="wn-me-cell wn-me-wr">
+              <img src="winter/target.webp" alt="" width={30} height={29} />
+              <span>
+                <b>{wr}%</b>
+                <span>{t('common.winRate')}</span>
+              </span>
+            </Link>
+          </section>
+        )}
+
+        {me && (
+          <Link to="/profile" className="wn-level">
+            <span className="wn-hex">
+              <b>{lv.level}</b>
+              <span>Level</span>
+            </span>
+            <span className="wn-level-main">
+              <span className="wn-level-num">{lv.next === null ? t('level.max') : `${num(me.rating - (lv.level === 1 ? 1000 : lv.min))} / ${num(lv.next - (lv.level === 1 ? 1000 : lv.min))}`}</span>
+              <span className="wn-level-bar" aria-hidden="true">
+                <span style={{ width: `${Math.round(lv.progress * 100)}%` }} />
+              </span>
+            </span>
+            <img className="wn-gift" src="winter/gift.webp" alt="" width={64} height={63} />
+          </Link>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className="page page-home">
@@ -110,6 +204,7 @@ export function Home() {
           <span>{t('home.qPractice')}</span>
         </Link>
       </nav>
+
 
       <PassHomeCard />
       <MissionsHomeCard />

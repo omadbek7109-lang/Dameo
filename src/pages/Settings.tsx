@@ -47,19 +47,6 @@ export function Settings() {
             ))}
           </div>
         </div>
-        <div className="setting">
-          <div>
-            <strong>{t('settings.theme')}</strong>
-          </div>
-          <div className="seg" role="radiogroup" aria-label={t('settings.theme')}>
-            <button role="radio" aria-checked={theme === 'light'} className={`seg-btn ${theme === 'light' ? 'seg-on' : ''}`} onClick={() => setTheme('light')}>
-              <LuSun /> {t('settings.light')}
-            </button>
-            <button role="radio" aria-checked={theme === 'dark'} className={`seg-btn ${theme === 'dark' ? 'seg-on' : ''}`} onClick={() => setTheme('dark')}>
-              <LuMoon /> {t('settings.dark')}
-            </button>
-          </div>
-        </div>
       </section>
 
       <section className="card settings-section">

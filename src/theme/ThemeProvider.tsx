@@ -10,10 +10,11 @@ interface ThemeCtx {
 }
 const Ctx = createContext<ThemeCtx | null>(null);
 
+/** DAMEO is night-only now: the winter / night interface is drawn for a dark page, a light one looked broken.
+ * The old 'light' choice saved on a phone is ignored (and overwritten). */
 function initialTheme(): Theme {
-  const saved = readString('dameo.theme');
-  if (saved === 'light' || saved === 'dark') return saved;
-  return window.matchMedia?.('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+  if (readString('dameo.theme') !== 'dark') writeString('dameo.theme', 'dark');
+  return 'dark';
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
@@ -26,14 +27,9 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#08061a' : '#f4f1fc');
   }, [theme]);
 
-  const setTheme = useCallback((t: Theme) => {
-    const root = document.documentElement;
-    root.classList.add('theme-anim'); // CSS transition only while switching
-    setThemeState(t);
-    writeString('dameo.theme', t);
-    window.setTimeout(() => root.classList.remove('theme-anim'), 450);
-  }, []);
-  const toggle = useCallback(() => setTheme(theme === 'dark' ? 'light' : 'dark'), [theme, setTheme]);
+  // kept for old callers: always night
+  const setTheme = useCallback((_t: Theme) => setThemeState('dark'), []);
+  const toggle = useCallback(() => setThemeState('dark'), []);
   const value = useMemo(() => ({ theme, setTheme, toggle }), [theme, setTheme, toggle]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

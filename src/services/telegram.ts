@@ -53,6 +53,9 @@ export function initTelegram(theme: 'light' | 'dark') {
     const root = document.documentElement.style;
     root.setProperty('--tg-top', `${(s.top ?? 0) + (c.top ?? 0)}px`);
     root.setProperty('--tg-bottom', `${(s.bottom ?? 0) + (c.bottom ?? 0)}px`);
+    // separately: the phone's status bar and Telegram's own button row (the winter logo sits in that row)
+    root.setProperty('--tg-safe-top', `${s.top ?? 0}px`);
+    root.setProperty('--tg-content-top', `${c.top ?? 0}px`);
   };
   applyInsets();
   tg.onEvent('safeAreaChanged', applyInsets);
@@ -85,7 +88,8 @@ export function everyActive(fn: () => void, ms: number): () => void {
 
 export function setTelegramColors(theme: 'light' | 'dark') {
   if (!tg) return;
-  const bg = theme === 'dark' ? '#08061a' : '#f4f1fc';
+  // winter season: the navy of the winter background, so Telegram's own bar blends in
+  const bg = document.documentElement.classList.contains('theme-winter') ? '#0b1024' : theme === 'dark' ? '#08061a' : '#f4f1fc';
   try {
     tg.setHeaderColor?.(bg);
     tg.setBackgroundColor?.(bg);

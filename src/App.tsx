@@ -1,3 +1,4 @@
+import { isWinter } from './services/season.ts';
 import { useEffect } from 'react';
 import { useAuth } from './auth/AuthProvider.tsx';
 import { Header, BottomNav } from './components/Header.tsx';
@@ -42,6 +43,11 @@ function NotFound() {
 }
 
 export function App() {
+  // Winter Season 02 look (1 Dec – 10 Jan); outside the dates the usual purple DAMEO
+  useEffect(() => {
+    document.documentElement.classList.toggle('theme-winter', isWinter());
+  }, []);
+
   const route = useRoute();
   const { ready, tgError } = useAuth();
   const { t } = useI18n();

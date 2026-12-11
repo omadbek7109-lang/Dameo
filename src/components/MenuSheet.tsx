@@ -5,7 +5,7 @@ import { NameEmoji, useWorn } from './PassArt.tsx';
 import {
   LuArchive, LuBackpack, LuBan, LuChevronRight, LuCircleHelp, LuFrame, LuInfo, LuLogIn, LuLogOut,
   LuMessageSquareWarning, LuMoon, LuPlus, LuRadio, LuSettings, LuShieldCheck, LuSun, LuUsers, LuX,
-  LuGift, LuListChecks, LuCrown } from 'react-icons/lu';
+  LuGift, LuListChecks, LuCrown, LuMessagesSquare, LuPartyPopper } from 'react-icons/lu';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { useCosmetics } from '../cosmetics/CosmeticsProvider.tsx';
 import { LANGS, useI18n, type TKey } from '../i18n/index.tsx';
@@ -16,21 +16,38 @@ import { inTelegram } from '../services/telegram.ts';
 import { useTheme } from '../theme/ThemeProvider.tsx';
 import { useAuthDialog } from './AuthDialog.tsx';
 import { Avatar, LevelBadge } from './Avatar.tsx';
+import { isWinter } from '../services/season.ts';
 import { closeMainMenu, useMainMenuOpen } from './menuStore.ts';
+import { useToast } from './Toast.tsx';
 
 interface Item {
   to: string;
   key: TKey;
   icon: IconType;
+  /** not in the app yet — shown with a "Tez kunda" badge */
+  soon?: boolean;
 }
 
 /**
  * Main menu (header avatar or the "Profil" tab): who I am + my coins on top, the game places as a tile grid,
  * then account and help lists, language / theme at the bottom. Full-width on phones, a side panel on desktop.
  */
+/** Winter Season: drawn gold icons for the round tiles (public/winter/menu) */
+const ART: Record<string, string> = {
+  '/pass': 'pass',
+  '/missions': 'tasks',
+  '/chat': 'chat',
+  '/event': 'event',
+  '/referral': 'invite',
+  '/inventory': 'inventory',
+  '/live': 'live',
+  '/archive': 'archive',
+};
+
 export function MenuSheet() {
   const open = useMainMenuOpen();
   const { t, lang, setLang } = useI18n();
+  const { toast } = useToast();
   const { theme, toggle } = useTheme();
   const { me, mode, signedIn, signOut } = useAuth();
   const worn = useWorn(me?.id);
@@ -60,15 +77,17 @@ export function MenuSheet() {
   const live = mode === 'live';
   const account = (live && signedIn) || mode === 'demo';
   // quick places — round tiles (8 = two rows; training lives on Home's quick row); the shop, rating and play live in the bottom bar, so they are not repeated here
+  const winter = isWinter();
   const tiles: Item[] = [
     { to: '/pass', key: 'menu.pass', icon: LuCrown },
     { to: '/missions', key: 'menu.missions', icon: LuListChecks },
+    // Arena chat and Event come with the next update: shown now as "Tez kunda"
+    { to: '/chat', key: 'menu.chat', icon: LuMessagesSquare, soon: true },
+    { to: '/event', key: 'ev.menu' as TKey, icon: LuPartyPopper, soon: true },
     { to: '/referral', key: 'menu.referral', icon: LuGift },
-    { to: '/friends', key: 'nav.friends', icon: LuUsers },
     { to: '/inventory', key: 'inv.title', icon: LuBackpack },
     { to: '/live', key: 'menu.live', icon: LuRadio },
     { to: '/archive', key: 'menu.archive', icon: LuArchive },
-    { to: '/profile?section=frames', key: 'menu.frames', icon: LuFrame },
   ];
   const mine: Item[] = [
     { to: '/settings', key: 'nav.settings', icon: LuSettings },
@@ -152,10 +171,18 @@ export function MenuSheet() {
               <ul className="menu-tiles menu-tiles-round">
                 {tiles.map((i) => (
                   <li key={i.to}>
-                    <Link to={i.to} className="menu-tile" onClick={onClose}>
-                      <i.icon />
-                      <span>{t(i.key)}</span>
-                    </Link>
+                    {i.soon ? (
+                      <button type="button" className={`menu-tile menu-tile-soon ${winter && ART[i.to] ? 'menu-tile-art' : ''}`} onClick={() => toast('info', t('menu.soonToast'))}>
+                        {winter && ART[i.to] ? <img src={`winter/menu/${ART[i.to]}.webp`} alt="" width={52} height={52} decoding="async" /> : <i.icon />}
+                        <span>{t(i.key)}</span>
+                        <em className="menu-soon">{t('menu.soon')}</em>
+                      </button>
+                    ) : (
+                      <Link to={i.to} className={`menu-tile ${winter && ART[i.to] ? 'menu-tile-art' : ''}`} onClick={onClose}>
+                        {winter && ART[i.to] ? <img src={`winter/menu/${ART[i.to]}.webp`} alt="" width={52} height={52} decoding="async" /> : <i.icon />}
+                        <span>{t(i.key)}</span>
+                      </Link>
+                    )}
                   </li>
                 ))}
               </ul>
@@ -175,9 +202,7 @@ export function MenuSheet() {
                 </button>
               ))}
             </div>
-            <button className="btn btn-ghost btn-sm" onClick={toggle} aria-label={t('settings.theme')}>
-              {theme === 'dark' ? <LuSun /> : <LuMoon />} {t(theme === 'dark' ? 'settings.light' : 'settings.dark')}
-            </button>
+
           </div>
 
           {account && !inTelegram && (

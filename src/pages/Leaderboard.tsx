@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { everyActive } from '../services/telegram.ts';
-import { LuChevronLeft, LuChevronRight, LuCrown, LuSearch, LuTrendingUp, LuTrophy } from 'react-icons/lu';
-import { levelOf } from '../services/levels.ts';
+import { LuChartNoAxesColumnIncreasing, LuChevronLeft, LuChevronRight, LuCrown, LuSearch, LuTrendingUp, LuTrophy } from 'react-icons/lu';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { Avatar, LevelBadge } from '../components/Avatar.tsx';
 import { EmptyState, ErrorState, Spinner } from '../components/States.tsx';
@@ -12,6 +12,8 @@ import { Tournaments } from './Tournaments.tsx';
 import { isOnline } from '../services/demoData.ts';
 import { fetchLeaderboard, subscribeLeaderboard, type LeaderboardPage, type RankedPlayer, type Scope } from '../services/leaderboard.ts';
 import type { ConnectionState } from '../services/supabase.ts';
+import { WinterPodium } from '../components/WinterPodium.tsx';
+import { isWinter } from '../services/season.ts';
 
 const PAGE_SIZE = 10;
 
@@ -22,7 +24,8 @@ export function Leaderboard({ initialTab }: { initialTab?: View } = {}) {
   const { me, mode, signedIn, friendIds } = useAuth();
   const { query } = useRoute();
   const qTab = query.get('tab');
-  const view: View = initialTab ?? (qTab === 'tournaments' || qTab === 'top100' ? qTab : 'all');
+  const winter = isWinter();
+  const view: View = initialTab ?? (qTab === 'tournaments' || qTab === 'top100' ? (qTab as View) : 'all');
   const scope: Scope = view === 'top100' ? 'top100' : 'all';
   const setView = (v: View) => navigate(v === 'all' ? '/leaderboard' : `/leaderboard?tab=${v}`);
   const [input, setInput] = useState('');
@@ -125,7 +128,11 @@ export function Leaderboard({ initialTab }: { initialTab?: View } = {}) {
     <span className="live-pill live-pill-off"><span className="dot dot-off" /> {t('lb.reconnecting')}</span>
   );
 
-  const tabs: Array<{ id: View; label: string }> = [
+  const tabs: Array<{ id: View; label: string; Icon?: typeof LuTrophy }> = winter ? [
+    { id: 'all', label: t('wlb.tabAll'), Icon: LuChartNoAxesColumnIncreasing },
+    { id: 'top100', label: t('lb.top100'), Icon: LuCrown },
+    { id: 'tournaments', label: t('wlb.tabTours'), Icon: LuTrophy },
+  ] : [
     { id: 'all', label: t('common.seeAll') },
     { id: 'top100', label: t('lb.top100') },
     { id: 'tournaments', label: t('daily.tab') },
@@ -135,13 +142,13 @@ export function Leaderboard({ initialTab }: { initialTab?: View } = {}) {
   const meRow = data?.me ?? data?.rows.find((r) => r.id === me?.id) ?? null;
   const topPct = meRow && data?.total ? Math.max(1, Math.ceil((meRow.rank / data.total) * 100)) : null;
   return (
-    <div className="page lb-page">
+    <div className={`page lb-page ${winter ? 'wlb-page' : ''}`}>
       <div className="lb-top">
         <h1 className="h1">{t('nav.leaderboard')}</h1>
         {status}
       </div>
 
-      {meRow && signedIn && view !== 'tournaments' && (
+      {!winter && meRow && signedIn && view !== 'tournaments' && (
         <div ref={meCardRef}>
           <MeCard p={meRow} total={data?.total ?? 0} topPct={topPct} ctxMe={me} friendIds={friendIds} />
         </div>
@@ -150,16 +157,19 @@ export function Leaderboard({ initialTab }: { initialTab?: View } = {}) {
       <div className="tabs lb-tabs" role="tablist">
         {tabs.map((x) => (
           <button key={x.id} role="tab" aria-selected={view === x.id} className={`tab ${view === x.id ? 'tab-active' : ''}`} onClick={() => (setView(x.id), setPage(0))}>
+            {x.Icon && <x.Icon className="lb-tab-ico" aria-hidden="true" />}
             {x.label}
           </button>
         ))}
       </div>
 
+
       {view === 'tournaments' ? (
         <Tournaments embedded />
       ) : (
         <>
-          {podium.length > 0 && !search && page === 0 && (
+          {winter && podium.length === 3 && !search && page === 0 && <WinterPodium top={podium.map((p) => ({ ...p, value: num(p.rating) }))} />}
+          {!winter && podium.length > 0 && !search && page === 0 && (
             <section className="lb-podium" aria-label={t('lb.podium')}>
               {order.map((p) => (
                 <Link key={p.id} to={`/profile/${p.id}`} className={`lb-pod lb-pod-${p.rank}`}>
@@ -214,7 +224,9 @@ export function Leaderboard({ initialTab }: { initialTab?: View } = {}) {
         </>
       )}
 
-      {meRow && signedIn && view !== 'tournaments' && !meCardVisible && (
+      {winter && meRow && signedIn && view === 'all' && <WinterMeBar p={meRow} topPct={topPct} ctxMe={me} friendIds={friendIds} />}
+
+      {!winter && meRow && signedIn && view !== 'tournaments' && !meCardVisible && (
         <button type="button" className="lb-mebar" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>
           <span className="lb-mebar-rank">#{num(meRow.rank)}</span>
           <Avatar userId={meRow.id} name={meRow.username} seed={meRow.avatar} size={30} />
@@ -227,8 +239,8 @@ export function Leaderboard({ initialTab }: { initialTab?: View } = {}) {
 }
 
 /** "Where am I" card: rank, rating, top-%, and how many points to climb one place. */
-function MeCard({ p, total, topPct, ctxMe, friendIds }: { p: RankedPlayer; total: number; topPct: number | null; ctxMe: any; friendIds: string[] }) {
-  const { t, num } = useI18n();
+/** points needed to pass the player one place above */
+function useClimbGap(p: RankedPlayer, ctxMe: any, friendIds: string[]) {
   const [gap, setGap] = useState<number | null>(null);
   useEffect(() => {
     let on = true;
@@ -241,7 +253,36 @@ function MeCard({ p, total, topPct, ctxMe, friendIds }: { p: RankedPlayer; total
       on = false;
     };
   }, [p.rank, p.rating]);
-  const lv = levelOf(p.rating);
+  return gap;
+}
+
+/** Winter: your place always sits in a thin gold bar right above the bottom menu (like most game leaderboards). */
+function WinterMeBar({ p, topPct, ctxMe, friendIds }: { p: RankedPlayer; topPct: number | null; ctxMe: any; friendIds: string[] }) {
+  const { t, num } = useI18n();
+  const gap = useClimbGap(p, ctxMe, friendIds);
+  const go = () => {
+    const row = document.querySelector('.lb-card-me');
+    if (row) row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  };
+  // portal: the page wrapper is animated (transform), which would pin a fixed child to the page instead of the screen
+  return createPortal(
+    <button type="button" className="wlb-mebar" onClick={go} aria-label={t('lb.yourPosition')}>
+      <span className="wlb-mebar-top">
+        <span className="wlb-mebar-rank">#{num(p.rank)}</span>
+        <Avatar userId={p.id} name={p.username} seed={p.avatar} size={30} />
+        <span className="wlb-mebar-name">{t('common.you')}</span>
+        <strong className="wlb-mebar-rating">{num(p.rating)}</strong>
+        {topPct !== null && <span className="wlb-mebar-pct">{t('lb.topPct', { n: topPct })}</span>}
+      </span>
+      <span className="wlb-mebar-hint">{p.rank <= 1 ? t('lb.isFirst') : gap !== null ? t('lb.toClimb', { n: gap, rank: p.rank - 1 }) : '…'}</span>
+    </button>,
+    document.body,
+  );
+}
+
+function MeCard({ p, total, topPct, ctxMe, friendIds }: { p: RankedPlayer; total: number; topPct: number | null; ctxMe: any; friendIds: string[] }) {
+  const { t, num } = useI18n();
+  const gap = useClimbGap(p, ctxMe, friendIds);
   return (
     <section className="lb-me" aria-label={t('lb.yourPosition')}>
       <div className="lb-me-left">

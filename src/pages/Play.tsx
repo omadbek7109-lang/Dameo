@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { LuBot, LuCheck, LuClock, LuCopy, LuSend, LuGraduationCap, LuLoader, LuLink, LuSwords, LuUsers, LuWifiOff, LuBookOpen } from 'react-icons/lu';
+import { LuBot, LuCheck, LuClock, LuCopy, LuSend, LuGraduationCap, LuLoader, LuLink, LuSwords, LuUsers, LuWifiOff, LuBookOpen, LuGamepad2, LuSnowflake, LuTimer } from 'react-icons/lu';
+import { isWinter } from '../services/season.ts';
+import { DEFAULT_TIME_CONTROL, TIME_CONTROLS, type TimeControl } from '../services/clock.ts';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import type { Difficulty } from '../bot/ai.ts';
 import { Avatar } from '../components/Avatar.tsx';
@@ -12,11 +14,10 @@ import { backendConfigured } from '../services/config.ts';
 import { DEMO_PLAYERS } from '../services/demoData.ts';
 import { cancelQuickMatch, createRoom, joinRoom, myOpenGame, quickMatch, startBotMatch, watchPairing } from '../services/online.ts';
 import { inTelegram, roomInviteLink, shareRoomInTelegram } from '../services/telegram.ts';
-import { DEFAULT_TIME_CONTROL, TIME_CONTROLS, type TimeControl } from '../services/clock.ts';
 import { LiveQuickPanel } from '../components/Lobby.tsx';
 import type { Player } from '../types/models.ts';
 
-type PanelId = 'quick' | 'friends' | 'bot' | 'practice';
+type PanelId = 'quick' | 'friends' | 'bot' | 'practice' | 'offline';
 
 const MODES: Array<{ id: PanelId; icon: typeof LuSwords; title: TKey; desc: TKey }> = [
   { id: 'quick', icon: LuSwords, title: 'mode.quick', desc: 'mode.quickDesc' },
@@ -25,7 +26,95 @@ const MODES: Array<{ id: PanelId; icon: typeof LuSwords; title: TKey; desc: TKey
   { id: 'practice', icon: LuGraduationCap, title: 'mode.practice', desc: 'mode.practiceDesc' },
 ];
 
+/** Winter Season 02 tiles (the winter mockup): find opponent, friend online, bot, friend offline (one phone) */
+const WINTER_MODES: Array<{ id: PanelId; icon: typeof LuSwords; title: TKey; desc: TKey }> = [
+  { id: 'quick', icon: LuSwords, title: 'mode.quick', desc: 'wplay.quickDesc' },
+  { id: 'friends', icon: LuUsers, title: 'wplay.friends', desc: 'mode.friendsDesc' },
+  { id: 'bot', icon: LuBot, title: 'wplay.bot', desc: 'mode.botDesc' },
+  { id: 'offline', icon: LuGamepad2, title: 'wplay.offline', desc: 'friendsPlay.localDesc' },
+];
+
 export function Play() {
+  if (isWinter()) return <WinterPlay />;
+  return <PlayDefault />;
+}
+
+function WinterPlay() {
+  const { t } = useI18n();
+  const route = useRoute();
+  const initial = (route.query.get('mode') as PanelId) ?? 'quick';
+  const [panel, setPanel] = useState<PanelId>(WINTER_MODES.some((m) => m.id === initial) ? initial : initial === 'practice' ? 'bot' : 'quick');
+  const [rules, setRules] = useState(false);
+  const [quickStart, setQuickStart] = useState(() => (route.query.get('go') === '1' && route.query.get('mode') === 'quick' ? 1 : 0));
+  const panelRef = useRef<HTMLDivElement>(null);
+  const picked = useRef(false);
+  useEffect(() => {
+    if (route.query.get('go') === '1') history.replaceState(null, '', `${location.pathname}${location.search}#/play?mode=quick`);
+  }, [route.query]);
+  useEffect(() => {
+    if (picked.current) panelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [panel]);
+  const cur = WINTER_MODES.find((m) => m.id === panel) ?? WINTER_MODES[0];
+
+  return (
+    <div className="page wp-page">
+      <div className="wp-head">
+        <h1 className="wp-title">{t('wplay.title')}</h1>
+        <span className="wp-rule" aria-hidden="true" />
+        <button className="wp-book" onClick={() => setRules(true)} aria-label={t('rules.button')} title={t('rules.button')}>
+          <LuBookOpen />
+        </button>
+      </div>
+
+      <div className="wp-tiles" role="tablist" aria-label={t('home.modes')}>
+        {WINTER_MODES.map((m) => {
+          const Icon = m.icon;
+          return (
+            <button key={m.id} role="tab" aria-selected={panel === m.id} className={`wp-tile ${panel === m.id ? 'is-on' : ''} ${m.id === 'quick' ? 'wp-tile-main' : ''}`} onClick={() => {
+                picked.current = true;
+                setPanel(m.id);
+                if (m.id === 'quick') setQuickStart((n) => n + 1);
+              }}>
+              <span className="wp-tile-ico">
+                <Icon />
+              </span>
+              <span className="wp-tile-name">{t(m.title)}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      <section className="wp-info" ref={panelRef} role="tabpanel">
+        <div className="wp-info-head">
+          <h2>{t(cur.title)}</h2>
+          <LuSnowflake className="wp-flake" aria-hidden="true" />
+        </div>
+        <p className="wp-info-desc">{t(cur.desc)}</p>
+        <div className="wp-panel">
+          {panel === 'quick' && <QuickPanel autoStart={quickStart} winter />}
+          {panel === 'friends' && <FriendsPanel />}
+          {panel === 'bot' && <BotPanel practice={false} />}
+          {panel === 'offline' && <OfflinePanel />}
+        </div>
+      </section>
+      <RulesDialog open={rules} onClose={() => setRules(false)} />
+    </div>
+  );
+}
+
+/** Two friends on one phone (no internet needed) */
+function OfflinePanel() {
+  const { t } = useI18n();
+  return (
+    <div className="pp">
+      <button className="btn btn-primary btn-lg btn-block" onClick={() => navigate('/game?mode=local')}>
+        <LuGamepad2 /> {t('friendsPlay.localStart')}
+      </button>
+    </div>
+  );
+}
+
+function PlayDefault() {
   const { t } = useI18n();
   const route = useRoute();
   const initial = (route.query.get('mode') as PanelId) ?? 'quick';
@@ -99,7 +188,7 @@ function pickDemoOpponent(me: Player): Player {
 }
 export const botLevelFor = (r: number): Difficulty => (r < 1250 ? 'easy' : r < 1600 ? 'medium' : 'hard');
 
-function QuickPanel({ autoStart = 0 }: { autoStart?: number }) {
+function QuickPanel({ autoStart = 0, winter = false }: { autoStart?: number; winter?: boolean }) {
   const { t, num } = useI18n();
   const { me, mode, signedIn } = useAuth();
   const { toast } = useToast();
@@ -146,18 +235,35 @@ function QuickPanel({ autoStart = 0 }: { autoStart?: number }) {
 
   return (
     <div className="pp">
-      <p className="pp-desc">{t('mode.quickDesc')}</p>
-      {mode === 'demo' && (
+      {!winter && <p className="pp-desc">{t('mode.quickDesc')}</p>}
+      {mode === 'demo' && !winter && (
         <span className="pp-chip">
           <LuWifiOff /> {t('quick.demoChip')}
         </span>
       )}
       <div className="match-stage" aria-live="polite">
-        {state === 'idle' && (
-          <button className="btn btn-primary btn-lg btn-block" onClick={startDemo}>
-            <LuSwords /> {t('quick.startDemo')}
-          </button>
-        )}
+        {state === 'idle' &&
+          (winter ? (
+            // winter mockup: pick the game time; tapping one starts the search (demo: test opponent)
+            <div className="wp-tc">
+              <div className="wp-tc-title">
+                <span aria-hidden="true" /> {t('wplay.pickTime')} <span aria-hidden="true" />
+              </div>
+              <div className="wp-tc-row">
+                {[3, 5, 8].map((n, i) => (
+                  <button key={n} className={`wp-tc-opt ${i === 0 ? 'is-on' : ''}`} onClick={startDemo}>
+                    <LuTimer aria-hidden="true" />
+                    <b>{n}</b>
+                    <span>{t('wplay.min')}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <button className="btn btn-primary btn-lg btn-block" onClick={startDemo}>
+              <LuSwords /> {t('quick.startDemo')}
+            </button>
+          ))}
         {state === 'searching' && (
           <div className="searching">
             <div className="radar" aria-hidden="true">
@@ -210,8 +316,8 @@ function FriendsPanel() {
   const [code, setCode] = useState<string | null>(null);
   const [join, setJoin] = useState(route.query.get('join') ?? '');
   const [busy, setBusy] = useState<'create' | 'join' | null>(null);
-  const [copied, setCopied] = useState(false);
   const [tc, setTc] = useState<TimeControl>(DEFAULT_TIME_CONTROL);
+  const [copied, setCopied] = useState(false);
   const stop = useRef<() => void>(() => {});
 
   useEffect(() => () => stop.current(), []);

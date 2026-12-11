@@ -24,10 +24,8 @@
       // Apply the saved theme + language before first paint (no flash).
       (function () {
         try {
-          var t = localStorage.getItem('dameo.theme');
-          if (t !== 'light' && t !== 'dark') t = document.documentElement.getAttribute('data-theme');
-          if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
-          document.documentElement.setAttribute('data-theme', t);
+          // night-only DAMEO
+          document.documentElement.setAttribute('data-theme', 'dark');
           var l = localStorage.getItem('dameo.lang');
           document.documentElement.lang = l === 'en' ? 'en' : 'uz';
         } catch (e) {}

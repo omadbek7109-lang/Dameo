@@ -89,6 +89,48 @@ export function AchievementStrip({ player, matches, history, own }: { player: Pl
   );
 }
 
+// medal pictures for the profile card, in order
+const MEDAL_ART = ['trophy', 'shield-laurel', 'crown', 'coin-star'];
+
+/** Profile v5 card: "Achievements (n/total)", the unlocked ones first and the next one to aim for (locked). */
+export function ProfileAchievements({ player, matches, history, own }: { player: Player; matches: MatchSummary[]; history: RatingPoint[]; own: boolean }) {
+  const { t } = useI18n();
+  const { mode } = useAuth();
+  const [server, setServer] = useState<MyAchievements | null>(null);
+  useEffect(() => {
+    if (own && mode === 'live') achievementsMine().then(setServer, () => setServer(null));
+  }, [own, mode, player.wins, player.losses]);
+  const badges = useBadges(player, matches, history, server);
+  const on = badges.filter((b) => b.on);
+  const next = badges.filter((b) => !b.on).sort((a, b) => b.progress - a.progress);
+  const shown = [...on.slice(-3), ...next].slice(0, 4);
+  return (
+    <section className="card pf2-card pf2-ach" aria-label={t('profile.achievements')}>
+      <div className="pf2-card-head">
+        <LuTrophy className="pf2-card-ico pf2-gold" />
+        <h2 className="pf2-card-title">
+          {t('profile.achievements')} <span className="pf2-card-count">({on.length}/{badges.length})</span>
+        </h2>
+        {own && (
+          <Link to="/achievements" className="pf2-more">
+            {t('pf.all')} <LuChevronRight />
+          </Link>
+        )}
+      </div>
+      <ul className="pf2-ach-row">
+        {shown.map((b, i) => (
+          <li key={b.key} className={`pf2-medal ${b.on ? 'is-on' : 'is-off'}`} title={b.desc}>
+            <span className="pf2-medal-disc" style={{ backgroundImage: `url('boards/v6/${MEDAL_ART[i % MEDAL_ART.length]}.webp')` }}>
+              {!b.on && <LuLock className="pf2-medal-lock" />}
+            </span>
+            <span className="pf2-medal-name">{b.name}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 /** All achievements: streak card, then every badge with progress and reward. */
 export function AchievementsPage() {
   const { t, dateTime } = useI18n();
