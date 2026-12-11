@@ -28,6 +28,10 @@ interface Props {
   fx?: { w?: string; b?: string };
   /** DAMEO Pass combo effect for the last move (several captures in one move) */
   combo?: { from: number; path: number[]; captures: number[]; tier: ComboTier; key: string } | null;
+  /** Event "Tumanli o'yin": squares hidden in fog (true = hidden) */
+  fog?: boolean[];
+  /** Event "Bomba": squares that are bomb targets right now */
+  bombTargets?: number[];
 }
 
 const FILES = 'abcdefgh';
@@ -64,7 +68,7 @@ function hopOver(from: number, path: number[], sq: number): number {
   return -1;
 }
 
-function BoardImpl({ board, ids, flipped, selected, targets, pathMarks, mustMove, hint, lastMove, showLegal, disabled, shake, onSquare, skin, fx, combo }: Props) {
+function BoardImpl({ board, ids, flipped, selected, targets, pathMarks, mustMove, hint, lastMove, showLegal, disabled, shake, onSquare, skin, fx, combo, fog, bombTargets }: Props) {
   const t = useT();
   const cosmetics = useCosmetics();
   const skinClass = skin ?? cosmetics?.boardClass ?? '';
@@ -272,6 +276,8 @@ function BoardImpl({ board, ids, flipped, selected, targets, pathMarks, mustMove
             hint && (hint.from === i || hint.to === i) ? 'sq-hint' : '',
             isTarget ? 'sq-target' : '',
             isPath ? 'sq-path' : '',
+            fog?.[i] ? 'sq-fog' : '',
+            bombTargets?.includes(i) ? 'sq-bomb' : '',
           ].join(' ');
           const style = { gridColumn: p.x + 1, gridRow: p.y + 1 };
           if (!dark) return <div key={i} className={cls} style={style} aria-hidden="true" />;

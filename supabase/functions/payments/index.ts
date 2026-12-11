@@ -88,6 +88,31 @@ Deno.serve(async (req) => {
     return json({ ok: true, order_id: order.order_id, link: link.result, stars: order.stars });
   }
 
+  // Event tickets 🎟 (migration 0069): a Stars invoice per pack; tickets are added only on successful_payment (telegram-bot)
+  if (body?.action === 'tickets') {
+    const pack = String(body.pack ?? '');
+    if (!/^p(50|100|250)$/.test(pack)) return json({ ok: false, error: 'bad-package' }, 400);
+    const { data: order, error } = await admin.rpc('ticket_order_create', { p_user: uid, p_pack: pack });
+    if (error || !order) {
+      const msg = error?.message ?? '';
+      return json({ ok: false, error: /restricted/.test(msg) ? 'restricted' : /too many/.test(msg) ? 'too-many' : /not found/.test(msg) ? 'bad-package' : 'server' }, 400);
+    }
+    const en = body.lang === 'en';
+    const title = en ? `${order.tickets} Event tickets 🎟` : `${order.tickets} ta Event chipta 🎟`;
+    const description = en
+      ? 'Tickets for DAMEO Event games: All Kings, Reverse, Bomb, Fog, Quiz Checkers, "How well do you know me?"'
+      : "DAMEO Event o'yinlari uchun chipta: Hamma damka, Teskari, Bomb, Fog, Savolli shashka, \"Meni qanchalar bilasan?\"";
+    const link = await botApi(token, 'createInvoiceLink', {
+      title,
+      description,
+      payload: `tk:${order.order_id}`,
+      currency: 'XTR',
+      prices: [{ label: title, amount: order.stars }],
+    });
+    if (!link?.ok) return json({ ok: false, error: 'telegram', detail: link?.description ?? null }, 502);
+    return json({ ok: true, order_id: order.order_id, link: link.result, stars: order.stars, tickets: order.tickets });
+  }
+
   if (body?.action === 'refund') {
     const orderId = String(body.order_id ?? '');
     const reason = String(body.reason ?? '').trim();

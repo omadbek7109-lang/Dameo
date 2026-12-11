@@ -1,4 +1,6 @@
 import { LuArrowRight, LuBot, LuChartColumn, LuFlame, LuGift, LuGraduationCap, LuStar, LuTrophy, LuUsers, LuZap } from 'react-icons/lu';
+import { useEffect, useState } from 'react';
+import { onlineCount } from '../services/arenaChat.ts';
 import { useToast } from '../components/Toast.tsx';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { Avatar } from '../components/Avatar.tsx';
@@ -41,7 +43,15 @@ export function Home() {
   const firstLive = (live.data ?? [])[0];
 
   const { toast } = useToast();
-  const soon = () => toast('info', t('menu.soonToast'));
+  const [chatOnline, setChatOnline] = useState(0);
+  useEffect(() => {
+    if (mode !== 'live') return;
+    let alive = true;
+    void onlineCount().then((n) => alive && setChatOnline(n));
+    return () => {
+      alive = false;
+    };
+  }, [mode]);
   if (isWinter()) {
     // Winter Season 02 Arena — the realistic winter mockup: banner, search plate, 4 tiles, player row, level row
     return (
@@ -107,18 +117,22 @@ export function Home() {
           </section>
         )}
 
-        {/* Arena chat at the end of the page (replaces the level row) — comes with the next update */}
-        <button type="button" className="wn-chat is-soon" onClick={soon}>
+        {/* Arena chat at the end of the page (replaces the level row) */}
+        <Link to="/chat" className="wn-chat">
           <img className="wn-chat-ico" src="winter/ic-chat.webp" alt="" width={46} height={40} />
           <span className="wn-chat-text">
             <span className="wn-chat-title">
               {t('home.chatTitle')}
-              <span className="wn-chat-soon">{t('menu.soon')}</span>
+              {chatOnline > 0 && (
+                <span className="wn-chat-on">
+                  <span className="dot dot-on" /> {t('achat.online', { n: chatOnline })}
+                </span>
+              )}
             </span>
             <span className="wn-chat-sub">{t('home.chatSub')}</span>
           </span>
           <LuArrowRight className="wn-chat-go" aria-hidden="true" />
-        </button>
+        </Link>
       </div>
     );
   }

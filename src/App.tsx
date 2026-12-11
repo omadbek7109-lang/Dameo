@@ -6,6 +6,8 @@ import { SplashLoader } from './components/States.tsx';
 import { ChallengeInbox } from './components/Lobby.tsx';
 import { ResumeGame } from './components/ResumeGame.tsx';
 import { useI18n } from './i18n/index.tsx';
+import { ArenaChat } from './pages/ArenaChat.tsx';
+import { Events } from './pages/Events.tsx';
 import { Friends } from './pages/Friends.tsx';
 import { Game } from './pages/Game.tsx';
 import { Home } from './pages/Home.tsx';
@@ -103,6 +105,12 @@ export function App() {
     case 'missions':
       page = <Missions />;
       break;
+    case 'chat':
+      page = <ArenaChat />;
+      break;
+    case 'event':
+      page = <Events />;
+      break;
     case 'pass':
       page = <Pass />;
       break;
@@ -159,7 +167,7 @@ export function App() {
         <span className="muted">{t('footer.free')}</span>
       </footer>
       <ChallengeInbox />
-      {!route.path.startsWith('/game') && <BottomNav />}
+      {!route.path.startsWith('/game') && !route.path.startsWith('/chat') && !route.path.startsWith('/event/') && <BottomNav />}
     </div>
   );
 }

@@ -161,3 +161,79 @@ export function playSound(kind: SoundKind) {
 /** sound for a played move, from the engine's move record */
 export const moveSound = (rec: { captures: number[]; promotes: boolean } | undefined, mine: boolean): SoundKind =>
   !rec ? (mine ? 'move' : 'opponent') : rec.promotes ? 'king' : rec.captures.length > 0 ? 'capture' : mine ? 'move' : 'opponent';
+
+/* ===================== Event: quiz sounds + a soft background tune (all synthesized, no files) ===================== */
+export type QuizSound = 'right' | 'wrong' | 'tick' | 'go' | 'question' | 'boom';
+
+export function quizSound(kind: QuizSound) {
+  if (!enabled || volume <= 0) return;
+  const a = audio();
+  if (!a || a.state !== 'running') return;
+  const t0 = a.currentTime + 0.005;
+  switch (kind) {
+    case 'right': // bright "ding-ding"
+      tone(a, t0, 988, 0.18, 'sine', 0.3);
+      tone(a, t0 + 0.1, 1319, 0.32, 'sine', 0.28);
+      break;
+    case 'wrong': // low buzz
+      tone(a, t0, 180, 0.28, 'square', 0.09, 140);
+      tone(a, t0, 120, 0.28, 'sawtooth', 0.06);
+      break;
+    case 'tick':
+      click(a, t0, 3200, 0.45);
+      break;
+    case 'go': // your move
+      [523, 784].forEach((f, i) => tone(a, t0 + i * 0.07, f, 0.16, 'triangle', 0.2));
+      break;
+    case 'boom': // a low thump with a crackle (Event: bomb)
+      tone(a, t0, 90, 0.5, 'sawtooth', 0.32, 38);
+      tone(a, t0, 60, 0.6, 'square', 0.18, 30);
+      for (let i = 0; i < 6; i++) click(a, t0 + 0.02 + i * 0.035, 900 + Math.random() * 2400, 0.35);
+      break;
+    case 'question': // soft chime when a question pops up
+      [659, 880].forEach((f, i) => tone(a, t0 + i * 0.06, f, 0.22, 'sine', 0.14));
+      break;
+  }
+}
+
+// a calm winter "music box" loop: A-minor pentatonic melody over a soft bass, 96 bpm
+const MELODY = [69, 72, 76, 74, 72, 69, 67, 69, 72, 74, 76, 79, 76, 74, 72, 74, 69, 72, 76, 81, 79, 76, 74, 72, 74, 72, 69, 67, 69, -1, 69, -1];
+const BASS = [45, 45, 52, 52, 48, 48, 43, 43];
+const STEP = 60 / 96 / 2; // eighth notes
+let musicTimer: number | null = null;
+let nextAt = 0;
+let stepN = 0;
+const midi = (n: number) => 440 * 2 ** ((n - 69) / 12);
+
+function bell(a: AudioContext, t0: number, f: number, peak: number, dur: number) {
+  // two partials = a little music-box / bell colour
+  tone(a, t0, f, dur, 'sine', peak);
+  tone(a, t0, f * 2.01, dur * 0.6, 'sine', peak * 0.25);
+}
+
+export function startEventMusic() {
+  if (musicTimer !== null) return;
+  const a = audio();
+  if (!a) return;
+  nextAt = a.currentTime + 0.1;
+  stepN = 0;
+  musicTimer = window.setInterval(() => {
+    const ac = audio();
+    if (!ac || ac.state !== 'running' || !enabled || volume <= 0) {
+      if (ac) nextAt = ac.currentTime + 0.1;
+      return;
+    }
+    while (nextAt < ac.currentTime + 0.25) {
+      const m = MELODY[stepN % MELODY.length];
+      if (m > 0) bell(ac, nextAt, midi(m), 0.055, STEP * 2.2);
+      if (stepN % 4 === 0) tone(ac, nextAt, midi(BASS[(stepN / 4) % BASS.length]), STEP * 3.6, 'triangle', 0.05);
+      nextAt += STEP;
+      stepN++;
+    }
+  }, 60);
+}
+
+export function stopEventMusic() {
+  if (musicTimer !== null) window.clearInterval(musicTimer);
+  musicTimer = null;
+}

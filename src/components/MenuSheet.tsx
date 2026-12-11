@@ -82,8 +82,8 @@ export function MenuSheet() {
     { to: '/pass', key: 'menu.pass', icon: LuCrown },
     { to: '/missions', key: 'menu.missions', icon: LuListChecks },
     // Arena chat and Event come with the next update: shown now as "Tez kunda"
-    { to: '/chat', key: 'menu.chat', icon: LuMessagesSquare, soon: true },
-    { to: '/event', key: 'ev.menu' as TKey, icon: LuPartyPopper, soon: true },
+    { to: '/chat', key: 'menu.chat', icon: LuMessagesSquare },
+    { to: '/event', key: 'ev.menu' as TKey, icon: LuPartyPopper },
     { to: '/referral', key: 'menu.referral', icon: LuGift },
     { to: '/inventory', key: 'inv.title', icon: LuBackpack },
     { to: '/live', key: 'menu.live', icon: LuRadio },

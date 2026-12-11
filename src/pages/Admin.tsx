@@ -341,7 +341,13 @@ function UsersTab({ can, superAdmin }: { can: (p: string) => boolean; superAdmin
 function UserDetail({ id, can, superAdmin, onClose, onChanged }: { id: string; can: (p: string) => boolean; superAdmin: boolean; onClose: () => void; onChanged: () => void }) {
   const L = useL();
   const [d, setD] = useState<any>(null);
-  const [act, setAct] = useState<null | 'ban' | 'unban' | 'mute' | 'credit' | 'debit' | 'role'>(null);
+  const [act, setAct] = useState<null | 'ban' | 'unban' | 'mute' | 'credit' | 'debit' | 'role' | 'tickets'>(null);
+  const [tickets, setTickets] = useState<number | null>(null);
+  const [tkN, setTkN] = useState(100);
+  useEffect(() => {
+    if (can('users.view')) A.adminTicketsOf(id).then(setTickets, () => setTickets(null));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id, act]);
   const [hours, setHours] = useState(24);
   const [amount, setAmount] = useState(1000);
   const [role, setRole] = useState<A.Role | ''>('');
@@ -388,6 +394,12 @@ function UserDetail({ id, can, superAdmin, onClose, onChanged }: { id: string; c
                 <strong>🪙 {coins(d.balance)}</strong>
               </>
             )}
+            {tickets !== null && (
+              <>
+                <span>{L('Event chipta', 'Event tickets')}</span>
+                <strong>🎟 {tickets}</strong>
+              </>
+            )}
             <span>{L("O'yinlar / inventar", 'Games / items')}</span>
             <strong>
               {d.games} / {d.inventory}
@@ -416,6 +428,9 @@ function UserDetail({ id, can, superAdmin, onClose, onChanged }: { id: string; c
                 </button>
                 <button className="btn btn-secondary btn-sm" onClick={() => setAct('debit')}>
                   − {L('Coins yechish', 'Remove coins')}
+                </button>
+                <button className="btn btn-secondary btn-sm" onClick={() => setAct('tickets')}>
+                  🎟 {L("Chipta qo'shish (so'm)", 'Add tickets (so\'m)')}
                 </button>
               </>
             )}
@@ -529,6 +544,20 @@ function UserDetail({ id, can, superAdmin, onClose, onChanged }: { id: string; c
       )}
       {(act === 'credit' || act === 'debit') && (
         <AdjustDialog id={id} sign={act === 'credit' ? 1 : -1} amount={amount} setAmount={setAmount} onClose={() => setAct(null)} onDone={done} />
+      )}
+      {act === 'tickets' && (
+        <ReasonDialog title={L("Event chipta qo'shish", 'Add Event tickets')} onClose={() => setAct(null)} onSubmit={(r) => A.adminTicketsGrant(id, tkN, r).then(done)}>
+          <label className="field">
+            <span>{L('Paket', 'Pack')}</span>
+            <select value={tkN} onChange={(e: any) => setTkN(Number(e.target.value))}>
+              <option value={50}>50 ta · 2 900 so'm</option>
+              <option value={100}>100 ta · 5 900 so'm</option>
+              <option value={250}>250 ta · 11 900 so'm</option>
+              <option value={-50}>−50 ({L('qaytarib olish', 'take back')})</option>
+            </select>
+          </label>
+          <p className="muted small">{L("Sabab qatoriga buyurtma kodini yozing (masalan #4821).", 'Write the order code in the reason (e.g. #4821).')}</p>
+        </ReasonDialog>
       )}
       {act === 'role' && (
         <ReasonDialog title={L('Rol berish', 'Set role')} onClose={() => setAct(null)} onSubmit={(r) => A.adminRoleSet(id, (role || null) as A.Role | null, r).then(done)}>

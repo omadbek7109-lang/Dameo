@@ -1,0 +1,994 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { LuArrowLeft, LuCheck, LuMusic, LuMusic2, LuRotateCcw, LuX } from 'react-icons/lu';
+import { useAuth } from '../auth/AuthProvider.tsx';
+import type { Difficulty } from '../bot/ai.ts';
+import { requestBotMove } from '../bot/botClient.ts';
+import { Avatar } from '../components/Avatar.tsx';
+import { Board } from '../components/Board.tsx';
+import { colorOf, commit, countPieces, initialBoard, initialState, legalMoves, positionKey, type Cell, type Color, type GameState, type Move } from '../engine/index.ts';
+import { useI18n, type TKey } from '../i18n/index.tsx';
+import { navigate, useRoute } from '../router.tsx';
+import { botAnswer, questionDeck, type QuizQuestion } from '../services/quiz.ts';
+import { playSound, quizSound, startEventMusic, stopEventMusic } from '../services/sound.ts';
+import { haptic } from '../services/telegram.ts';
+import { OutOfTickets, TicketIcon, TicketShop } from '../components/EventTickets.tsx';
+import { TICKET_COST, enterWithPass, spendTickets, useTickets } from '../services/eventTickets.ts';
+import type { OnlineCtx } from '../services/eventRoom.ts';
+import { SWAPS_PER_TURN, triviaAt, triviaOrder, type TriviaQ } from '../services/triviaQuestions.ts';
+
+/**
+ * DAMEO Event games, vs the bot or online by room code (tickets are charged by the server, event_enter):
+ *  - quiz:  "Savolli shashka" — not a speed race: the player whose turn it is gets ONE easy question
+ *           (3 options, 10 s). Right → he moves. Wrong or no answer → the opponent gets a new question;
+ *           right → the opponent moves, wrong → the question goes back, and so on.
+ *  - kings: "Damka jangi" — every piece starts as a king; 60 plies max, then the side with more pieces wins.
+ */
+export type EventMode = 'quiz' | 'kings' | 'bomb' | 'fog' | 'reverse' | 'trivia';
+const LIMITS: Partial<Record<EventMode, number>> = { kings: 60, reverse: 80 };
+const opp = (c: Color): Color => (c === 'w' ? 'b' : 'w');
+const BOMB_MISS = 0.3; // a bomb lands on a diagonal neighbour 30% of the time (it may hit your own piece)
+
+/** Tumanli o'yin: a square is clear only within 2 steps (any direction) of one of your pieces */
+export function fogMask(board: Cell[], me: Color): boolean[] {
+  const mine: Array<[number, number]> = [];
+  board.forEach((c, i) => colorOf(c) === me && mine.push([Math.floor(i / 8), i % 8]));
+  return board.map((_, i) => {
+    const r = Math.floor(i / 8);
+    const c = i % 8;
+    return !mine.some(([mr, mc]) => Math.max(Math.abs(mr - r), Math.abs(mc - c)) <= 2);
+  });
+}
+
+/** where a bomb thrown at `target` lands: usually there, sometimes on a diagonal neighbour */
+export function bombLanding(target: number, roll: number, pick: number): number {
+  if (roll >= BOMB_MISS) return target;
+  const r = Math.floor(target / 8);
+  const c = target % 8;
+  const near = [[-1, -1], [-1, 1], [1, -1], [1, 1]].map(([dr, dc]) => [r + dr, c + dc]).filter(([y, x]) => y >= 0 && y < 8 && x >= 0 && x < 8);
+  const [y, x] = near[Math.floor(pick * near.length) % near.length];
+  return y * 8 + x;
+}
+
+/** Teskari shashka bot: give pieces away — prefer the move after which the opponent can capture the most */
+function giveawayMove(s: GameState): Move | null {
+  const ms = legalMoves(s);
+  if (!ms.length) return null;
+  let best = ms[0];
+  let bestScore = -1;
+  for (const m of ms) {
+    const ns = commit(s, m);
+    const theirs = legalMoves(ns).reduce((mx, x) => Math.max(mx, x.captures.length), 0);
+    const score = theirs * 10 - m.captures.length * 3 + Math.random() * 4;
+    if (score > bestScore) {
+      bestScore = score;
+      best = m;
+    }
+  }
+  return best;
+}
+
+const ASK_MS = 10_000;
+const MUSIC_KEY = 'dameo.event.music';
+
+const prefixMatches = (path: number[], prefix: number[]) => prefix.every((p, i) => path[i] === p);
+
+function startState(mode: EventMode): GameState {
+  if (mode !== 'kings') return initialState();
+  const board = initialBoard().map((c) => (c * 2) as Cell);
+  return { ...initialState(), board, seen: { [positionKey(board, 'w')]: 1 } };
+}
+const startIds = () => {
+  let n = 0;
+  return initialBoard().map((c) => (c === 0 ? -1 : n++));
+};
+
+/** a draw (repetition / kings-only) or the ply limit is decided by the piece count */
+function finalResult(s: GameState, mode: EventMode): GameState {
+  const lim = LIMITS[mode];
+  const reverse = mode === 'reverse';
+  // Teskari shashka: the side left without a move (no pieces / blocked) WINS
+  if (reverse && s.result.status === 'won') return { ...s, result: { ...s.result, winner: opp(s.result.winner) } };
+  if (!lim) return s;
+  const limit = s.history.length >= lim && s.result.status === 'playing';
+  if (!limit && s.result.status !== 'draw') return s;
+  const n = countPieces(s.board);
+  if (n.w === n.b) return { ...s, result: { status: 'draw', reason: 'agreement' } };
+  const moreWins = n.w > n.b ? 'w' : 'b';
+  return { ...s, result: { status: 'won', winner: reverse ? opp(moreWins) : moreWins, reason: 'no-moves' } };
+}
+
+type Phase = 'ask' | 'secret' | 'guess' | 'reveal' | 'move' | 'next' | 'over';
+const SECRET_MS = 20_000;
+const GUESS_MS = 15_000;
+
+export function EventGame({ mode, online }: { mode: EventMode; online?: OnlineCtx }) {
+  // vs the bot I am always white; online the host is white and the guest black
+  const HUMAN: Color = online?.me ?? 'w';
+  const BOT: Color = HUMAN === 'w' ? 'b' : 'w';
+  const { t, num } = useI18n();
+  const { me } = useAuth();
+  const route = useRoute();
+  const lvlQ = route.query.get('lvl') ?? '';
+  const level = (['easy', 'medium', 'hard'].includes(lvlQ) ? lvlQ : 'medium') as Difficulty;
+  const quiz = mode === 'quiz';
+  /** "Meni qanchalar bilasan?" — online only */
+  const trivia = mode === 'trivia';
+
+  const [game, setGame] = useState<GameState>(() => startState(mode));
+  const [ids, setIds] = useState<number[]>(startIds);
+  const [selected, setSelected] = useState<number | null>(null);
+  const [prefix, setPrefix] = useState<number[]>([]);
+  const [lastMove, setLastMove] = useState<{ from: number; to: number; path: number[] } | null>(null);
+  const [phase, setPhase] = useState<Phase>(quiz ? 'ask' : trivia ? 'secret' : 'move');
+  const [mover, setMover] = useState<Color>('w');
+  const [q, setQ] = useState<QuizQuestion | null>(null);
+  /** whose question it is now */
+  const [asker, setAsker] = useState<Color>('w');
+  const [round, setRound] = useState(0);
+  /** the asker's pick (null = no answer yet / time ran out) */
+  const [pick, setPick] = useState<number | null>(null);
+  const [qOk, setQOk] = useState<boolean | null>(null);
+  const [deadline, setDeadline] = useState(0);
+  const [now, setNow] = useState(Date.now());
+  const [score, setScore] = useState({ me: 0, bot: 0 });
+  const [thinking, setThinking] = useState(false);
+  const [shake, setShake] = useState(0);
+  const [music, setMusic] = useState(() => {
+    try {
+      return localStorage.getItem(MUSIC_KEY) !== 'off';
+    } catch {
+      return true;
+    }
+  });
+  const [seed, setSeed] = useState(() => online?.seed ?? Math.floor(Math.random() * 1e9));
+  // Bomba: no bomb at the start; every 2 enemy pieces you capture give 1 bomb; you can hold only 1 (no saving up)
+  const [bombs, setBombs] = useState({ w: 0, b: 0 });
+  const [kills, setKills] = useState({ w: 0, b: 0 });
+  const [bombNews, setBombNews] = useState<Color | null>(null);
+  const [armed, setArmed] = useState(false);
+  const [boom, setBoom] = useState<{ sq: number; key: number; miss: boolean } | null>(null);
+  const deck = useMemo(() => questionDeck(seed), [seed]);
+  /* trivia: the question about the holder (the player who is NOT about to move), his hidden answer, the guess */
+  const order = useMemo(() => triviaOrder(seed), [seed]);
+  const [tq, setTq] = useState<TriviaQ | null>(null);
+  const [tk, setTk] = useState(0);
+  const [tSecret, setTSecret] = useState<number | null>(null);
+  const [tGuess, setTGuess] = useState<number | null>(null);
+  const [tRes, setTRes] = useState<{ ok: boolean; sec: number; g: number } | null>(null);
+  const [tHist, setTHist] = useState<Array<{ ok: boolean; mine: boolean }>>([]);
+  const tMsgs = useRef({ ready: new Set<number>(), swap: new Map<number, number>(), guess: new Map<number, number>(), res: new Map<number, { ok: boolean; sec: number; g: number }>() });
+  const token = useRef(0);
+  /* online: question counter (both phones count the same), the opponent's answers by question, his moves */
+  const qn = useRef(0);
+  const remotePicks = useRef(new Map<number, number>());
+  const inbox = useRef<Array<{ t: 'mv'; from: number; path: number[] } | { t: 'bomb'; target: number; hit: number }>>([]);
+  const [rtick, setRtick] = useState(0);
+  const [gone, setGone] = useState(false);
+  const lastSeen = useRef(Date.now());
+  const gameRef = useRef(game);
+  gameRef.current = game;
+  const idsRef = useRef(ids);
+  idsRef.current = ids;
+
+  /* ---------------- music ---------------- */
+  useEffect(() => {
+    if (music) startEventMusic();
+    else stopEventMusic();
+    try {
+      localStorage.setItem(MUSIC_KEY, music ? 'on' : 'off');
+    } catch {
+      /* ignore */
+    }
+  }, [music]);
+  useEffect(() => () => stopEventMusic(), []);
+
+  /* ---------------- applying a move ---------------- */
+  const apply = useCallback(
+    (m: Move) => {
+      const cur = gameRef.current;
+      let next = commit(cur, m);
+      next = finalResult(next, mode);
+      const nid = idsRef.current.slice();
+      nid[m.to] = nid[m.from];
+      if (m.to !== m.from) nid[m.from] = -1;
+      for (const c of m.captures) nid[c] = -1;
+      if (mode === 'bomb' && m.captures.length) {
+        const by = colorOf(cur.board[m.from]) as Color;
+        setKills((k) => {
+          const was = k[by];
+          const now = was + m.captures.length;
+          if (Math.floor(now / 2) > Math.floor(was / 2)) {
+            setBombs((b) => ({ ...b, [by]: 1 })); // max 1 — an earned bomb while holding one is not added
+            setBombNews(by);
+            window.setTimeout(() => setBombNews(null), 1800);
+          }
+          return { ...k, [by]: now };
+        });
+      }
+      setIds(nid);
+      setGame(next);
+      setSelected(null);
+      setPrefix([]);
+      setLastMove({ from: m.from, to: m.to, path: m.path });
+      haptic(m.captures.length ? 'capture' : 'move');
+      playSound(m.captures.length ? 'capture' : colorOf(cur.board[m.from]) === HUMAN ? 'move' : 'opponent');
+      if (next.result.status !== 'playing') {
+        setPhase('over');
+        const won = next.result.status === 'won' && next.result.winner === HUMAN;
+        playSound(next.result.status === 'draw' ? 'draw' : won ? 'win' : 'loss');
+        return;
+      }
+      if (quiz || trivia) {
+        // after a move the question goes to the other side (normal turn order)
+        setAsker(next.turn);
+        setPhase('next');
+        window.setTimeout(() => setPhase((p) => (p === 'next' ? (trivia ? 'secret' : 'ask') : p)), 500);
+      }
+      else setMover(next.turn);
+    },
+    [mode, quiz, trivia],
+  );
+
+  /* ---------------- bomb ---------------- */
+  const throwBomb = useCallback(
+    (target: number, by: Color, forcedHit?: number) => {
+      const cur = gameRef.current;
+      const hit = forcedHit ?? bombLanding(target, Math.random(), Math.random());
+      const nb = cur.board.slice() as Cell[];
+      const victim = nb[hit];
+      nb[hit] = 0;
+      const nid = idsRef.current.slice();
+      nid[hit] = -1;
+      let next: GameState = { ...cur, board: nb, turn: opp(by), quietPlies: 0, seen: {} };
+      const n = countPieces(nb);
+      if (n.w === 0 || n.b === 0) next = { ...next, result: { status: 'won', winner: n.w === 0 ? 'b' : 'w', reason: 'no-moves' } };
+      else if (legalMoves(next).length === 0) next = { ...next, result: { status: 'won', winner: by, reason: 'no-moves' } };
+      setBombs((b) => ({ ...b, [by]: 0 }));
+      setArmed(false);
+      setBoom({ sq: hit, key: Date.now(), miss: hit !== target });
+      window.setTimeout(() => setBoom(null), 900);
+      quizSound('boom');
+      haptic('capture');
+      setIds(nid);
+      setGame(next);
+      setSelected(null);
+      setPrefix([]);
+      setLastMove(null);
+      void victim;
+      if (next.result.status !== 'playing') {
+        setPhase('over');
+        const won = next.result.status === 'won' && next.result.winner === HUMAN;
+        window.setTimeout(() => playSound(won ? 'win' : 'loss'), 700);
+      }
+    },
+    [],
+  );
+
+  /* ---------------- quiz: one question for the player whose turn it is ---------------- */
+  useEffect(() => {
+    if (!quiz || phase !== 'ask') return;
+    const my = ++token.current;
+    const question = deck();
+    qn.current++;
+    setQ(question);
+    setPick(null);
+    setQOk(null);
+    setDeadline(Date.now() + ASK_MS);
+    quizSound('question');
+    if (online) {
+      // the opponent's answer may already be here
+      const early = asker === BOT ? remotePicks.current.get(qn.current) : undefined;
+      if (early !== undefined) setPick(early);
+      return;
+    }
+    if (asker !== BOT) return;
+    const b = botAnswer(question, level);
+    const bt = window.setTimeout(() => {
+      if (token.current !== my) return;
+      setPick(b.pick);
+    }, b.ms);
+    return () => window.clearTimeout(bt);
+  }, [quiz, phase, asker, round, deck, level]);
+
+  // timer + ticks in the last 3 s (only for my own question)
+  useEffect(() => {
+    if (phase !== 'ask' && phase !== 'secret' && phase !== 'guess') return;
+    const id = window.setInterval(() => setNow(Date.now()), 100);
+    return () => window.clearInterval(id);
+  }, [phase]);
+  const left = Math.max(0, deadline - now);
+  const lastSec = useRef(99);
+  useEffect(() => {
+    if (phase !== 'ask') return;
+    const s = Math.ceil(left / 1000);
+    if (s !== lastSec.current && s <= 3 && s > 0 && asker === HUMAN) quizSound('tick');
+    lastSec.current = s;
+  }, [left, phase, asker]);
+
+  // the asker answered (or time ran out): right → he moves; wrong → the opponent gets a new question
+  const settle = useCallback((who: Color, ok: boolean) => {
+    token.current++;
+    setQOk(ok);
+    setPhase('reveal');
+    if (ok) setScore((sc) => (who === HUMAN ? { ...sc, me: sc.me + 1 } : { ...sc, bot: sc.bot + 1 }));
+    window.setTimeout(() => {
+      const g = gameRef.current;
+      // clear the old question first, so the next 'ask' never sees a stale answer or deadline
+      setQ(null);
+      setPick(null);
+      setDeadline(Date.now() + ASK_MS);
+      if (!ok) {
+        setAsker(opp(who));
+        setRound((r) => r + 1);
+        setPhase('ask');
+        return;
+      }
+      // he must have a legal move, otherwise the other side moves
+      const m: Color = legalMoves({ ...g, turn: who }).length ? who : opp(who);
+      setMover(m);
+      setGame((st) => (st.turn === m ? st : { ...st, turn: m }));
+      setPhase('move');
+      if (m === HUMAN) quizSound('go');
+    }, 1200);
+  }, []);
+
+  useEffect(() => {
+    if (phase !== 'ask' || !q) return;
+    if (pick !== null) return settle(asker, pick === q.answer);
+    if (left <= 0 && (!online || asker === HUMAN)) {
+      // online: only the asker's phone decides a timeout, and tells the other one
+      if (online) online.room.send('pick', { qn: qn.current, i: -1 });
+      settle(asker, false);
+    }
+  }, [phase, q, pick, left, asker, settle, online]);
+
+  const answer = (i: number) => {
+    if (phase !== 'ask' || !q || pick !== null || asker !== HUMAN) return;
+    setPick(i);
+    if (online) online.room.send('pick', { qn: qn.current, i });
+    const ok = i === q.answer;
+    quizSound(ok ? 'right' : 'wrong');
+    haptic(ok ? 'win' : 'error');
+  };
+
+  /* ---------------- online: messages from the opponent ---------------- */
+  useEffect(() => {
+    if (!online) return;
+    lastSeen.current = Date.now();
+    const off = online.room.on((ev, p) => {
+      lastSeen.current = Date.now();
+      if (ev === 'mv' && Array.isArray(p.path)) inbox.current.push({ t: 'mv', from: Number(p.from), path: p.path.map(Number) });
+      else if (ev === 'bomb') inbox.current.push({ t: 'bomb', target: Number(p.target), hit: Number(p.hit) });
+      else if (ev === 'pick') remotePicks.current.set(Number(p.qn), Number(p.i));
+      else if (ev === 'bye') setGone(true);
+      else if (ev === 'tready') tMsgs.current.ready.add(Number(p.qn));
+      else if (ev === 'tswap') tMsgs.current.swap.set(Number(p.qn), Number(p.k));
+      else if (ev === 'tguess') tMsgs.current.guess.set(Number(p.qn), Number(p.i));
+      else if (ev === 'tres') tMsgs.current.res.set(Number(p.qn), { ok: !!p.ok, sec: Number(p.sec), g: Number(p.g) });
+      else return;
+      setRtick((x) => x + 1);
+    });
+    const ping = window.setInterval(() => online.room.send('ping'), 4000);
+    const watch = window.setInterval(() => {
+      if (Date.now() - lastSeen.current > 25_000) setGone(true); // no signal for 25 s → the opponent left
+    }, 2000);
+    return () => {
+      off();
+      window.clearInterval(ping);
+      window.clearInterval(watch);
+    };
+  }, [online]);
+  // the opponent's answer to his question
+  useEffect(() => {
+    if (!online || phase !== 'ask' || asker !== BOT || pick !== null) return;
+    const v = remotePicks.current.get(qn.current);
+    if (v !== undefined) setPick(v);
+  }, [online, phase, asker, pick, rtick, BOT]);
+  // the opponent's move (or bomb), applied when it is his turn here too
+  useEffect(() => {
+    if (!online || gone || phase !== 'move' || game.result.status !== 'playing' || game.turn !== BOT || ((quiz || trivia) && mover !== BOT)) return;
+    const m = inbox.current.shift();
+    if (!m) return;
+    if (m.t === 'bomb') {
+      throwBomb(m.target, BOT, m.hit);
+      return;
+    }
+    const lm = legalMoves(gameRef.current).find((x) => x.from === m.from && x.path.join() === m.path.join());
+    if (lm) apply(lm);
+  }, [online, gone, phase, game, mover, quiz, trivia, rtick, apply, throwBomb, BOT]);
+  useEffect(() => {
+    if (!gone) return;
+    setPhase((p) => {
+      if (p !== 'over') playSound('win');
+      return 'over';
+    });
+  }, [gone]);
+  const leave = () => {
+    online?.room.send('bye');
+    navigate('/event');
+  };
+
+  /* ---------------- trivia: holder marks his real answer, the mover guesses it ---------------- */
+  const iHold = trivia && asker !== HUMAN; // the question is about me
+  const tDeadline = useRef(0); // set together with `deadline`, read synchronously by the timeout check
+  const setTDeadline = (ms: number) => {
+    tDeadline.current = Date.now() + ms;
+    setDeadline(tDeadline.current);
+  };
+  useEffect(() => {
+    if (!trivia || phase !== 'secret') return;
+    qn.current++;
+    setTk(0);
+    setTq(triviaAt(order, qn.current, 0));
+    setTSecret(null);
+    setTGuess(null);
+    setTRes(null);
+    setTDeadline(SECRET_MS);
+    quizSound('question');
+    setRtick((x) => x + 1); // look at messages that came early
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [trivia, phase === 'secret' ? `${phase}:${asker}:${round}` : phase]);
+  const revealT = useCallback(
+    (ok: boolean, sec: number, g: number, guesser: Color) => {
+      tDeadline.current = 0;
+      setTRes({ ok, sec, g });
+      if (sec >= 0) setTHist((h) => [...h, { ok, mine: guesser === HUMAN }]);
+      setPhase('reveal');
+      if (ok && sec >= 0) setScore((sc) => (guesser === HUMAN ? { ...sc, me: sc.me + 1 } : { ...sc, bot: sc.bot + 1 }));
+      quizSound(ok ? 'right' : 'wrong');
+      window.setTimeout(() => {
+        setTq(null);
+        if (!ok) {
+          setAsker(opp(guesser)); // missed → the move passes to the other player (he gets a question too)
+          setRound((r) => r + 1);
+          setPhase('secret');
+          return;
+        }
+        const g2 = gameRef.current;
+        const m: Color = legalMoves({ ...g2, turn: guesser }).length ? guesser : opp(guesser);
+        setMover(m);
+        setGame((st) => (st.turn === m ? st : { ...st, turn: m }));
+        setPhase('move');
+        if (m === HUMAN) quizSound('go');
+      }, 1900);
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
+  // incoming trivia messages for the current question
+  useEffect(() => {
+    if (!trivia || !online || (phase !== 'secret' && phase !== 'guess')) return;
+    const n = qn.current;
+    const M = tMsgs.current;
+    if (!iHold) {
+      const r = M.res.get(n);
+      if (r) return revealT(r.ok, r.sec, r.g, asker);
+      const k = M.swap.get(n);
+      if (phase === 'secret' && k !== undefined && k !== tk) {
+        setTk(k);
+        setTq(triviaAt(order, n, k));
+        setTDeadline(SECRET_MS);
+      }
+      if (phase === 'secret' && M.ready.has(n)) {
+        setPhase('guess');
+        setTDeadline(GUESS_MS);
+      }
+    } else if (phase === 'guess' && tSecret !== null) {
+      const g = M.guess.get(n);
+      if (g !== undefined) {
+        const ok = g >= 0 && g === tSecret;
+        online.room.send('tres', { qn: n, sec: tSecret, g, ok });
+        revealT(ok, tSecret, g, asker);
+      }
+    }
+  }, [trivia, online, phase, rtick, iHold, tk, tSecret, asker, order, revealT]);
+  // timeouts (only the phone that owns the step decides)
+  useEffect(() => {
+    if (!trivia || !online || !tDeadline.current || Date.now() < tDeadline.current) return;
+    const n = qn.current;
+    if (phase === 'secret' && iHold && tSecret === null) {
+      online.room.send('tres', { qn: n, sec: -1, g: -1, ok: true }); // no answer marked → the mover just moves
+      revealT(true, -1, -1, asker);
+    } else if (phase === 'guess' && !iHold && tGuess === null) {
+      setTGuess(-1);
+      online.room.send('tguess', { qn: n, i: -1 });
+    }
+  }, [trivia, online, now, phase, iHold, tSecret, tGuess, asker, revealT]);
+  const qPanel = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (!trivia || (phase !== 'secret' && phase !== 'guess')) return;
+    qPanel.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }, [trivia, phase]);
+  const pickSecret = (i: number) => {
+    if (!online || phase !== 'secret' || !iHold || tSecret !== null) return;
+    setTSecret(i);
+    haptic('move');
+    online.room.send('tready', { qn: qn.current });
+    setPhase('guess');
+    setTDeadline(GUESS_MS);
+  };
+  const swapQ = () => {
+    if (!online || phase !== 'secret' || !iHold || tSecret !== null || tk >= SWAPS_PER_TURN) return;
+    const k = tk + 1;
+    setTk(k);
+    setTq(triviaAt(order, qn.current, k));
+    setTDeadline(SECRET_MS);
+    online.room.send('tswap', { qn: qn.current, k });
+  };
+  const pickGuess = (i: number) => {
+    if (!online || phase !== 'guess' || iHold || tGuess !== null) return;
+    setTGuess(i);
+    haptic('move');
+    online.room.send('tguess', { qn: qn.current, i });
+  };
+  useEffect(() => {
+    if (trivia && !online) navigate('/event'); // two phones only
+  }, [trivia, online]);
+
+  /* ---------------- the bot's move ---------------- */
+  useEffect(() => {
+    if (online) return;
+    if (phase !== 'move' || game.result.status !== 'playing' || game.turn !== BOT || (quiz && mover !== BOT)) return;
+    const my = ++token.current;
+    setThinking(true);
+    const started = Date.now();
+    // Bomba: once per game, from the 8th ply on, sometimes the bot throws its bomb (kings first)
+    if (mode === 'bomb' && bombs[BOT] > 0 && Math.random() < 0.4) {
+      const mine = game.board.map((c, i) => [c, i] as const).filter(([c]) => colorOf(c) === HUMAN);
+      const kings = mine.filter(([c]) => c === 2);
+      const pool = kings.length ? kings : mine;
+      const target = pool[Math.floor(Math.random() * pool.length)]?.[1];
+      if (target !== undefined) {
+        window.setTimeout(() => {
+          if (token.current !== my) return;
+          setThinking(false);
+          throwBomb(target, BOT);
+        }, 900);
+        return;
+      }
+    }
+    const pick: Promise<Move | null> = mode === 'reverse' ? Promise.resolve(giveawayMove(game)) : requestBotMove(game, level);
+    pick.then((m) => {
+      const wait = Math.max(0, 650 - (Date.now() - started));
+      window.setTimeout(() => {
+        if (token.current !== my) return;
+        setThinking(false);
+        if (m) {
+          const legal = legalMoves(gameRef.current).find((x) => x.from === m.from && x.path.join() === m.path.join());
+          if (legal) apply(legal);
+        }
+      }, wait);
+    });
+  }, [phase, game, mover, quiz, level, apply, mode, bombs.b, throwBomb, online]);
+
+  /* ---------------- the player's move ---------------- */
+  const myTurn = phase === 'move' && game.turn === HUMAN && game.result.status === 'playing';
+  const legal = useMemo(() => (myTurn ? legalMoves(game) : []), [game, myTurn]);
+  const fogged = useMemo(() => (mode === 'fog' && game.result.status === 'playing' ? fogMask(game.board, HUMAN) : []), [mode, game.board, game.result.status]);
+  const shownBoard = useMemo(() => (mode === 'fog' && fogged.length ? game.board.map((c, i) => (fogged[i] && colorOf(c) === BOT ? 0 : c)) as Cell[] : game.board), [mode, fogged, game.board]);
+  const shownIds = useMemo(() => (mode === 'fog' && fogged.length ? ids.map((v, i) => (fogged[i] && colorOf(game.board[i]) === BOT ? -1 : v)) : ids), [mode, fogged, ids, game.board]);
+  const shownLast = mode === 'fog' && lastMove && fogged.length && (fogged[lastMove.to] || fogged[lastMove.from]) ? null : lastMove;
+  const bombTargets = boom ? [boom.sq] : armed ? game.board.map((c, i) => (colorOf(c) === BOT && !fogged[i] ? i : -1)).filter((i) => i >= 0) : [];
+  const onSquare = useCallback(
+    (i: number) => {
+      if (!myTurn) {
+        setShake((s) => s + 1);
+        return;
+      }
+      if (armed) {
+        if (colorOf(game.board[i]) === BOT && !(mode === 'fog' && fogged[i])) {
+          const hit = bombLanding(i, Math.random(), Math.random());
+          throwBomb(i, HUMAN, hit);
+          online?.room.send('bomb', { target: i, hit });
+        }
+        else setArmed(false);
+        return;
+      }
+      if (selected !== null) {
+        const cands = legal.filter((m) => m.from === selected && prefixMatches(m.path, prefix));
+        if (cands.some((m) => m.path[prefix.length] === i)) {
+          const np = [...prefix, i];
+          const done = cands.filter((m) => m.path.length === np.length && prefixMatches(m.path, np));
+          if (done.length === 1) {
+            online?.room.send('mv', { n: game.history.length, from: done[0].from, path: done[0].path });
+            apply(done[0]);
+          }
+          else setPrefix(np);
+          return;
+        }
+        if (prefix.length) return;
+      }
+      if (colorOf(game.board[i]) === HUMAN && legal.some((m) => m.from === i)) {
+        setSelected(i);
+        setPrefix([]);
+      } else {
+        setShake((s) => s + 1);
+        haptic('error');
+      }
+    },
+    [myTurn, selected, prefix, legal, game.board, game.history.length, apply, armed, throwBomb, mode, online],
+  );
+  const targets = useMemo(() => {
+    if (selected === null) return [] as number[];
+    return [...new Set(legal.filter((m) => m.from === selected && prefixMatches(m.path, prefix)).map((m) => m.path[prefix.length]))];
+  }, [legal, selected, prefix]);
+  const mustMove = useMemo(() => {
+    const caps = legal.filter((m) => m.captures.length > 0);
+    return caps.length ? [...new Set(caps.map((m) => m.from))] : [];
+  }, [legal]);
+
+  /* ---------------- restart / leave ---------------- */
+  const reset = () => {
+    token.current++;
+    setGame(startState(mode));
+    setIds(startIds());
+    setSelected(null);
+    setPrefix([]);
+    setLastMove(null);
+    setScore({ me: 0, bot: 0 });
+    setThinking(false);
+    setMover('w');
+    setAsker('w');
+    setRound(0);
+    setBombs({ w: 0, b: 0 });
+    setKills({ w: 0, b: 0 });
+    setArmed(false);
+    setBoom(null);
+    setSeed(Math.floor(Math.random() * 1e9));
+    setPhase(quiz ? 'ask' : 'move');
+  };
+  /* ---------------- Event tickets: every game (and every rematch) costs the mode's price ---------------- */
+  const tickets = useTickets();
+  const [noTickets, setNoTickets] = useState(false);
+  const [shopOpen, setShopOpen] = useState(false);
+  const pass = route.query.get('t');
+  useEffect(() => {
+    if (online) {
+      void enterWithPass(mode, `room:${online.code}:${online.me}`).then((ok) => !ok && setNoTickets(true));
+      return;
+    }
+    if (!pass) {
+      navigate('/event'); // games start only from the Event hub (that is where the ticket is shown)
+      return;
+    }
+    void enterWithPass(mode, pass).then((ok) => !ok && setNoTickets(true));
+  }, [mode, pass, online]);
+  const restart = async () => {
+    if (!(await spendTickets(mode))) {
+      setNoTickets(true);
+      return;
+    }
+    reset();
+  };
+
+  const counts = countPieces(game.board);
+  const over = phase === 'over';
+  const res = game.result;
+  const forfeit = gone && res.status === 'playing'; // the opponent left
+  const won = forfeit || (res.status === 'won' && res.winner === HUMAN);
+  const lim = LIMITS[mode] ?? 0;
+  const plyLeft = Math.max(0, lim - game.history.length);
+  const TITLES: Record<EventMode, TKey> = { quiz: 'ev.quizTitle', kings: 'ev.kingsTitle', bomb: 'ev.bombTitle', fog: 'ev.fogTitle', reverse: 'ev.reverseTitle', trivia: 'tv.title' };
+
+  const oppName = online?.oppName ?? '';
+  const status = over
+    ? ''
+    : trivia
+      ? phase === 'secret'
+        ? iHold
+          ? t('tv.sMark')
+          : t('tv.sWaitMark', { a: oppName })
+        : phase === 'guess'
+          ? iHold
+            ? t('tv.sWaitGuess', { a: oppName })
+            : t('tv.sGuess')
+          : phase === 'reveal' && tRes
+            ? tRes.sec < 0
+              ? t('tv.sNoMark')
+              : tRes.ok
+                ? iHold
+                  ? t('tv.sOppGot', { a: oppName })
+                  : t('tv.sYouGot')
+                : iHold
+                  ? t('tv.sOppMissed', { a: oppName })
+                  : t('tv.sYouMissed')
+            : mover === HUMAN
+              ? t('ev.yourMove')
+              : t('ev.oppMoves')
+      : quiz
+      ? phase === 'ask'
+        ? asker === HUMAN
+          ? t('ev.qYours')
+          : t(online ? 'ev.qOpps' : 'ev.qBots')
+        : phase === 'reveal'
+          ? qOk
+            ? asker === HUMAN
+              ? t('ev.qYouRight')
+              : t(online ? 'ev.qOppRight' : 'ev.qBotRight')
+            : asker === HUMAN
+              ? t(online ? 'ev.qYouWrongOpp' : 'ev.qYouWrong')
+              : t(online ? 'ev.qOppWrong' : 'ev.qBotWrong')
+          : mover === HUMAN
+            ? t('ev.yourMove')
+            : t(online ? 'ev.oppMoves' : 'ev.botMoves')
+      : armed
+        ? t('ev.bombAim')
+        : game.turn === HUMAN
+          ? t(mode === 'reverse' ? 'ev.reverseHint' : 'ev.yourMove')
+          : t(online ? 'ev.oppMoves' : 'ev.botMoves');
+
+  const bar = (who: 'bot' | 'me') => {
+    const isMe = who === 'me';
+    const color = isMe ? HUMAN : BOT;
+    const active = !over && (quiz || trivia ? phase === 'move' && mover === color : game.turn === color);
+    return (
+      <div className={`ev-bar ${active ? 'is-active' : ''}`}>
+        {isMe ? <Avatar name={me?.username ?? t('common.you')} seed={me?.avatar} size={34} userId={me?.id} /> : online ? <Avatar name={online.oppName} size={34} /> : <span className="ev-bot-ava">🤖</span>}
+        <span className="ev-bar-name">
+          <b>{isMe ? (me?.username ?? t('common.you')) : (online?.oppName ?? t('ev.bot'))}</b>
+          <small>
+            {t('ev.pieces', { n: counts[color] })}
+            {(quiz || trivia) && <> · ✔ {num(isMe ? score.me : score.bot)}</>}
+            {mode === 'bomb' && <> · 💣 {bombs[color] ? '1' : `${kills[color] % 2}/2`}</>}
+          </small>
+        </span>
+        {mode === 'bomb' && bombNews === color && <span className="ev-bomb-new">{t('ev.bombGot')}</span>}
+        {isMe && mode === 'bomb' && bombs[HUMAN] > 0 && !over && (
+          <button type="button" className={`ev-bomb-btn ${armed ? 'is-armed' : ''}`} disabled={!myTurn} onClick={() => setArmed((v) => !v)}>
+            💣 {t(armed ? 'ev.bombCancel' : 'ev.bombUse')}
+          </button>
+        )}
+        {active && <span className="ev-bar-dot" aria-hidden="true" />}
+      </div>
+    );
+  };
+
+  if (noTickets)
+    return (
+      <div className={`page ev-game ev-${mode}`}>
+        <OutOfTickets open={!shopOpen} onClose={() => navigate('/event')} onShop={() => setShopOpen(true)} />
+        <TicketShop
+          open={shopOpen}
+          onClose={async () => {
+            setShopOpen(false);
+            if (await spendTickets(mode)) {
+              setNoTickets(false);
+              reset();
+            }
+          }}
+        />
+      </div>
+    );
+
+  const overNode = over && (
+
+        <div className="ev-over">
+          <div className="ev-over-card">
+            <span className="ev-over-ico">{res.status === 'draw' ? '🤝' : won ? '🏆' : '🙂'}</span>
+            <strong>{res.status === 'draw' ? t('ev.draw') : won ? t('ev.win') : t('ev.loss')}</strong>
+            {forfeit && <span className="ev-over-sub">{t('ev.oppGone')}</span>}
+            {(quiz || trivia) && <span className="ev-over-sub">{t(online ? 'ev.answersOpp' : 'ev.answers', { me: score.me, bot: score.bot })}</span>}
+            {(mode === 'kings' || mode === 'reverse' || mode === 'bomb') && <span className="ev-over-sub">{t(online ? 'ev.piecesLeftOpp' : 'ev.piecesLeft', { me: counts[HUMAN], bot: counts[BOT] })}</span>}
+            <div className="ev-over-btns">
+              {online ? (
+                <button type="button" className="btn btn-primary" onClick={() => navigate(`/event/room?mode=${mode}`)}>
+                  <LuRotateCcw /> {t('rm.newRoom')}
+                </button>
+              ) : (
+                <button type="button" className="btn btn-primary" onClick={restart}>
+                  <LuRotateCcw /> {t('ev.again')} · <TicketIcon size={22} /> {TICKET_COST[mode]}
+                </button>
+              )}
+              <small className="ev-over-sub">{t('tk.have', { n: tickets })}</small>
+              <button type="button" className="btn btn-ghost" onClick={() => navigate('/event')}>
+                {t('ev.toEvents')}
+              </button>
+            </div>
+          </div>
+        </div>
+  );
+
+  if (trivia) {
+    const secs = Math.ceil(left / 1000);
+    const clock = `0:${String(Math.max(0, secs)).padStart(2, '0')}`;
+    const asking = phase === 'secret' || phase === 'guess';
+    const card = (isMe: boolean) => {
+      const color = isMe ? HUMAN : BOT;
+      // who acts now: the holder marks (secret), the mover guesses (guess), then moves
+      const holderIsThis = isMe ? iHold : !iHold;
+      const acting = !over && ((phase === 'secret' && holderIsThis) || (phase === 'guess' && !holderIsThis) || (phase === 'move' && mover === color));
+      const what = phase === 'secret' ? t('tv.cMarks') : phase === 'guess' ? t('tv.cGuesses') : t('tv.cMoves');
+      const name = isMe ? (me?.username ?? t('common.you')) : oppName;
+      return (
+        <div className={`tv2-pl ${isMe ? 'is-me' : 'is-opp'} ${acting ? 'is-acting' : ''}`}>
+          <span className="tv2-ava">
+            {isMe ? <Avatar name={name} seed={me?.avatar} size={38} userId={me?.id} /> : <Avatar name={name} size={38} />}
+            <i className="tv2-online" aria-hidden="true" />
+          </span>
+          <span className="tv2-pl-text">
+            <b>{name}</b>
+            <small>
+              {t('ev.pieces', { n: counts[color] })} · ✔ {num(isMe ? score.me : score.bot)}
+            </small>
+            <span className={`tv2-chip ${acting ? 'is-on' : ''}`}>
+              {acting ? (
+                asking ? (
+                  <>
+                    {phase === 'secret' ? '🤫' : '🎯'} <em>⏱ {clock}</em>
+                  </>
+                ) : (
+                  what
+                )
+              ) : (
+                t('tv.cWaits')
+              )}
+            </span>
+          </span>
+        </div>
+      );
+    };
+    return (
+      <div className="page ev-game ev-trivia tv2">
+        <div className="tv2-head">
+          <button type="button" className="icon-btn" onClick={leave} aria-label={t('ev.back')}>
+            <LuArrowLeft />
+          </button>
+          <span className="tv2-title">
+            <img src="event/m-trivia.webp" alt="" aria-hidden="true" />
+            <span>
+              <strong>{t('tv.title')}</strong>
+              <small>{t('tv.sub')}</small>
+            </span>
+          </span>
+          <button type="button" className={`icon-btn ev-music ${music ? 'is-on' : ''}`} onClick={() => setMusic((v) => !v)} aria-label={t('ev.music')} aria-pressed={music}>
+            {music ? <LuMusic /> : <LuMusic2 />}
+          </button>
+        </div>
+
+        <div className="tv2-players">
+          {card(true)}
+          <span className="tv2-vs" aria-hidden="true">VS</span>
+          {card(false)}
+        </div>
+
+        <div className="ev-board tv2-board">
+          <Board
+            board={shownBoard}
+            ids={shownIds}
+            flipped={HUMAN === 'b'}
+            selected={selected}
+            targets={targets}
+            pathMarks={prefix}
+            mustMove={mustMove}
+            hint={null}
+            lastMove={shownLast}
+            showLegal
+            disabled={!myTurn}
+            shake={shake}
+            onSquare={onSquare}
+          />
+        </div>
+
+        <section ref={qPanel} className={`tv2-q ${tq && (asking || phase === 'reveal') ? '' : 'is-idle'} ${iHold ? 'is-about-me' : 'is-about-opp'}`} aria-live="polite">
+          <span className="tv2-q-badge" aria-hidden="true">?</span>
+          {tq && (asking || phase === 'reveal') ? (
+            <>
+              <p className="tv2-q-who">{iHold ? t('tv.aboutYou') : t('tv.aboutOpp', { a: oppName })}</p>
+              <p className="tv2-q-text">{tq.q}</p>
+              <div className="tv2-opts">
+                {tq.o.map((o, i) => {
+                  const reveal = phase === 'reveal' && tRes;
+                  const cls = reveal ? (i === tRes!.sec ? 'is-right' : i === tRes!.g ? 'is-wrong' : '') : (iHold ? tSecret === i : tGuess === i) ? 'is-picked' : '';
+                  const can = (phase === 'secret' && iHold && tSecret === null) || (phase === 'guess' && !iHold && tGuess === null);
+                  return (
+                    <button key={i} type="button" className={`tv2-opt ${cls}`} disabled={!can} onClick={() => (iHold ? pickSecret(i) : pickGuess(i))}>
+                      <span className="tv2-opt-l" aria-hidden="true">{'ABCD'[i]}</span>
+                      <span className="tv2-opt-t">{o}</span>
+                      {cls === 'is-right' && <LuCheck className="tv2-opt-i" aria-hidden="true" />}
+                      {cls === 'is-wrong' && <LuX className="tv2-opt-i" aria-hidden="true" />}
+                      {cls === 'is-picked' && <LuCheck className="tv2-opt-i" aria-hidden="true" />}
+                    </button>
+                  );
+                })}
+              </div>
+              {phase === 'secret' && iHold && tSecret === null ? (
+                <div className="tv2-q-foot">
+                  <button type="button" className="tv-swap" onClick={swapQ} disabled={tk >= SWAPS_PER_TURN}>
+                    🎲 {t('tv.swap', { n: SWAPS_PER_TURN - tk })}
+                  </button>
+                  <small>🤫 {t('tv.secretNote')}</small>
+                </div>
+              ) : (
+                <p className="tv2-q-status">{status}</p>
+              )}
+            </>
+          ) : (
+            <p className="tv2-q-status is-big">{status}</p>
+          )}
+        </section>
+
+        <div className="tv2-strip">
+          <span>{t('tv.qNo', { n: Math.max(1, qn.current) })}</span>
+          <span className="tv2-dots" aria-hidden="true">
+            {tHist.slice(-8).map((h, i) => (
+              <i key={i} className={`${h.ok ? 'ok' : 'miss'} ${h.mine ? 'mine' : ''}`} />
+            ))}
+            {asking && <i className="now" />}
+          </span>
+          <span className="tv2-tk">
+            <TicketIcon size={20} /> {TICKET_COST.trivia}
+          </span>
+        </div>
+        {overNode}
+      </div>
+    );
+  }
+
+  return (
+    <div className={`page ev-game ev-${mode}`}>
+      <div className="ev-top">
+        <button type="button" className="icon-btn" onClick={leave} aria-label={t('ev.back')}>
+          <LuArrowLeft />
+        </button>
+        <span className="ev-top-title">{t(TITLES[mode])}</span>
+        <button type="button" className={`icon-btn ev-music ${music ? 'is-on' : ''}`} onClick={() => setMusic((v) => !v)} aria-label={t('ev.music')} aria-pressed={music}>
+          {music ? <LuMusic /> : <LuMusic2 />}
+        </button>
+      </div>
+
+      {bar('bot')}
+      <div className={`ev-board ${armed ? 'is-armed' : ''} ${boom ? (boom.miss ? 'is-boom is-miss' : 'is-boom') : ''}`}>
+        <Board
+          board={shownBoard}
+          ids={shownIds}
+          flipped={HUMAN === 'b'}
+          selected={selected}
+          targets={targets}
+          pathMarks={prefix}
+          mustMove={mustMove}
+          hint={null}
+          lastMove={shownLast}
+          fog={mode === 'fog' ? fogged : undefined}
+          bombTargets={bombTargets}
+          showLegal
+          disabled={!myTurn}
+          shake={shake}
+          onSquare={onSquare}
+        />
+        {quiz && (phase === 'ask' || phase === 'reveal') && q && (
+          <div className={`ev-q ${asker === HUMAN ? 'is-mine' : 'is-theirs'}`} role="dialog" aria-live="polite">
+            <p className="ev-q-who">{asker === HUMAN ? t('ev.qForYou') : t(online ? 'ev.qForOpp' : 'ev.qForBot')}</p>
+            <div className="ev-q-time" aria-hidden="true">
+              <span style={{ width: `${phase === 'ask' ? (left / ASK_MS) * 100 : 0}%` }} />
+            </div>
+            <p className="ev-q-text">{q.q}</p>
+            <div className="ev-q-opts">
+              {q.options.map((o, i) => {
+                const reveal = phase === 'reveal';
+                const cls = reveal && i === q.answer ? 'is-right' : reveal && pick === i ? 'is-wrong' : '';
+                return (
+                  <button key={i} type="button" className={`ev-q-opt ${cls}`} disabled={asker !== HUMAN || pick !== null || phase !== 'ask'} onClick={() => answer(i)}>
+                    <span>{o}</span>
+                    {cls === 'is-right' && <LuCheck aria-hidden="true" />}
+                    {cls === 'is-wrong' && <LuX aria-hidden="true" />}
+                    {asker === BOT && reveal && pick === i && <span className="ev-q-bot">{online ? '👤' : '🤖'}</span>}
+                  </button>
+                );
+              })}
+            </div>
+            {phase === 'reveal' && (pick === null || pick < 0) && <p className="ev-q-note">⏱ {t('ev.qTimeout')}</p>}
+          </div>
+        )}
+      </div>
+      {bar('me')}
+
+      <p className={`ev-status ${myTurn ? 'is-you' : ''}`} role="status">
+        {thinking ? t('ev.botThinking') : status}
+        {lim > 0 && !over && <span className="ev-plies"> · {t('ev.pliesLeft', { n: Math.ceil(plyLeft / 2) })}</span>}
+        {boom?.miss && <span className="ev-plies"> · {t('ev.bombMissed')}</span>}
+      </p>
+
+      {overNode}
+    </div>
+  );
+}

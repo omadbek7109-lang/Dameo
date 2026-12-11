@@ -1,0 +1,119 @@
+/**
+ * Arena chat: one public room for all players (server: migration 0069, arena_chat_*).
+ * Rules (the server enforces them too): slow mode 1 message / 10 s, max 200 characters, no links / @usernames,
+ * no bank card numbers, no repeats; swear words / insults / begging / channel ads are stopped in the app before
+ * sending (./chatFilter.ts — the list ships only as hashes). 3 reports from different players hide a message.
+ * A message can carry an Event room invite (code + mode): the chat shows a button that opens the room.
+ * New messages arrive live on the public Realtime topic 'achat'; a slow poll covers missed ones.
+ */
+import { db, subscribeBroadcast, type Subscription } from './supabase.ts';
+import { readJSON, writeJSON } from './localStore.ts';
+import type { TicketMode } from './eventTickets.ts';
+
+export interface ArenaMsg {
+  id: string;
+  kind: 'text' | 'system';
+  userId: string | null;
+  name: string;
+  avatar?: string;
+  rating: number;
+  body: string;
+  at: number;
+  replyTo?: { name: string; body: string } | null;
+  /** an Event room invite attached by the author */
+  invite?: { code: string; mode: TicketMode } | null;
+}
+
+export const SLOW_MS = 10_000;
+export const MAX_LEN = 200;
+const KEEP = 100;
+const REPORTED_KEY = 'dameo.arenaChat.reported';
+
+const LINK = /(https?:\/\/|www\.|t\.me\/|\b[a-z0-9-]+\.(uz|com|ru|net|org|me|io|app|xyz)\b|@[a-z0-9_]{4,})/i;
+export const hasLink = (s: string) => LINK.test(s);
+/** bank card numbers (16 digits, also with spaces/dashes/dots) are never sent — no begging for money */
+const CARD = /(?:\d[\s.-]*){15}\d/;
+export const hasCardNumber = (s: string) => CARD.test(s.replace(/[ -‏ ]/g, ' '));
+
+interface ServerMsg {
+  id: number;
+  user_id: string;
+  name: string;
+  avatar: string;
+  rating: number;
+  body: string;
+  at: number;
+  invite_code: string | null;
+  invite_mode: string | null;
+  reply: { name: string; body: string } | null;
+}
+const fromServer = (m: ServerMsg): ArenaMsg => ({
+  id: String(m.id),
+  kind: 'text',
+  userId: m.user_id,
+  name: m.name,
+  avatar: m.avatar,
+  rating: m.rating,
+  body: m.body,
+  at: m.at,
+  replyTo: m.reply,
+  invite: m.invite_code && m.invite_mode ? { code: m.invite_code, mode: m.invite_mode as TicketMode } : null,
+});
+
+export async function loadRecent(after = 0): Promise<ArenaMsg[]> {
+  const rows = await db.rpc<ServerMsg[]>('arena_chat_recent', { p_after: after, p_limit: 60 });
+  return (rows ?? []).filter(Boolean).map(fromServer);
+}
+
+/** merge new messages into the list (by id, in order), keeping the last KEEP */
+export function mergeMessages(list: ArenaMsg[], more: ArenaMsg[]): ArenaMsg[] {
+  if (more.length === 0) return list;
+  const map = new Map(list.map((m) => [m.id, m]));
+  for (const m of more) map.set(m.id, m);
+  return [...map.values()].sort((a, b) => Number(a.id) - Number(b.id)).slice(-KEEP);
+}
+
+export type SendError = 'slow' | 'link' | 'card' | 'duplicate' | 'muted' | 'restricted' | 'length' | 'invite' | 'bad' | 'failed';
+export async function sendMessage(
+  body: string,
+  replyId: string | null,
+  invite?: { code: string; mode: TicketMode } | null,
+): Promise<{ ok: true; message: ArenaMsg } | { ok: false; error: SendError; waitMs?: number }> {
+  try {
+    const r = await db.rpc<{ ok: boolean; message?: ServerMsg; error?: SendError; wait_ms?: number }>('arena_chat_send', {
+      p_body: body.slice(0, MAX_LEN),
+      p_reply: replyId && /^\d+$/.test(replyId) ? Number(replyId) : null,
+      p_code: invite?.code ?? null,
+      p_mode: invite?.mode ?? null,
+    });
+    if (r.ok && r.message) return { ok: true, message: fromServer(r.message) };
+    return { ok: false, error: r.error ?? 'failed', waitMs: r.wait_ms };
+  } catch {
+    return { ok: false, error: 'failed' };
+  }
+}
+
+/** live: new messages and hidden ones ('achat' topic) */
+export function onChat(onMsg: (m: ArenaMsg) => void, onHide: (id: string) => void, onStatus?: (open: boolean) => void): Subscription {
+  return subscribeBroadcast(
+    'achat',
+    (ev, p) => {
+      if (ev === 'msg' && p?.id) onMsg(fromServer(p as ServerMsg));
+      else if (ev === 'hide' && p?.id) onHide(String(p.id));
+    },
+    (s) => onStatus?.(s === 'open'),
+  );
+}
+
+export const reportedIds = () => new Set(readJSON<string[]>(REPORTED_KEY, []));
+export async function reportMessage(id: string): Promise<void> {
+  const s = reportedIds();
+  s.add(id);
+  writeJSON(REPORTED_KEY, [...s].slice(-200));
+  if (/^\d+$/.test(id)) await db.rpc('arena_chat_report', { p_id: Number(id) }).catch(() => undefined);
+}
+
+/** moderators: hide a message for everyone */
+export const hideMessage = (id: string, reason: string) => db.rpc('admin_arena_chat_hide', { p_id: Number(id), p_reason: reason });
+
+export const onlineCount = () => db.rpc<number>('arena_chat_online').catch(() => 0);

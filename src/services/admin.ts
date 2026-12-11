@@ -113,6 +113,8 @@ export const adminUserDetail = (id: string) => db.rpc<any>('admin_user_detail', 
 export const adminBan = (id: string, until: string, reason: string) => db.rpc('admin_ban', { p_user: id, p_until: until, p_reason: reason });
 export const adminUnban = (id: string, reason: string) => db.rpc('admin_unban', { p_user: id, p_reason: reason });
 export const adminMute = (id: string, until: string | null, reason: string) => db.rpc('admin_mute', { p_user: id, p_until: until, p_reason: reason });
+export const adminTicketsGrant = (id: string, n: number, reason: string) => db.rpc<{ ok: boolean; tickets: number }>('admin_tickets_grant', { p_user: id, p_n: n, p_reason: reason });
+export const adminTicketsOf = (id: string) => db.rpc<number>('admin_tickets_of', { p_user: id });
 export const adminAdjust = (id: string, amount: number, reason: string, key: string) =>
   db.rpc<{ balance: number }>('admin_wallet_adjust', { p_user: id, p_amount: amount, p_reason: reason, p_key: key });
 export const adminPayments = (status: string | null, offset = 0) => db.rpc<Payment[]>('admin_payments', { p_status: status, p_limit: 30, p_offset: offset });
