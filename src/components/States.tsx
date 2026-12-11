@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { LuInbox, LuTriangleAlert } from 'react-icons/lu';
 import { useT } from '../i18n/index.tsx';
 import { LogoMark } from './Logo.tsx';
+import { isWinter } from '../services/season.ts';
 
 export function Spinner({ label }: { label?: string }) {
   const t = useT();
@@ -39,8 +40,52 @@ export function EmptyState({ title, hint, action }: { title: string; hint?: stri
   );
 }
 
+/** a few dozen snowflakes, placed once (fixed seeds, so every boot looks the same and nothing re-renders) */
+const FLAKES = Array.from({ length: 34 }, (_, i) => {
+  const r = (n: number) => ((Math.sin(i * 12.9898 + n * 78.233) * 43758.5453) % 1 + 1) % 1;
+  return { left: r(1) * 100, size: 2 + r(2) * 4, dur: 6 + r(3) * 7, delay: -r(4) * 12, drift: (r(5) - 0.5) * 60, op: 0.35 + r(6) * 0.55 };
+});
+
+/** Winter Season 02 intro: the aurora valley, the gold crown-and-laurel DAMEO plate, falling snow, a gold bar. */
+function WinterSplash() {
+  return (
+    <div className="splash splash-winter" role="status" aria-live="polite" aria-label="DAMEO">
+      <div className="spw-bg" aria-hidden="true" />
+      <div className="spw-snow" aria-hidden="true">
+        {FLAKES.map((f, i) => (
+          <i
+            key={i}
+            style={{
+              left: `${f.left}%`,
+              width: f.size,
+              height: f.size,
+              opacity: f.op,
+              animationDuration: `${f.dur}s`,
+              animationDelay: `${f.delay}s`,
+              ['--dx' as string]: `${f.drift}px`,
+            }}
+          />
+        ))}
+      </div>
+      <div className="spw-center">
+        <div className="spw-glow" aria-hidden="true" />
+        <div className="spw-plate">
+          <span className="spw-word">DAMEO</span>
+          <span className="spw-shine" aria-hidden="true" />
+        </div>
+        <div className="spw-season">❄ Winter Season 02 ❄</div>
+        <div className="spw-tag">Every Move Matters.</div>
+        <div className="spw-bar" aria-hidden="true">
+          <span />
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /** Full-screen intro while the app boots: glowing mark with an orbit, the wordmark and the motto. */
 export function SplashLoader() {
+  if (isWinter()) return <WinterSplash />;
   return (
     <div className="splash" role="status" aria-live="polite" aria-label="DAMEO">
       <div className="splash-glow" aria-hidden="true" />
