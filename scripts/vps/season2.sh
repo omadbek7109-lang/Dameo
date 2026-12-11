@@ -26,4 +26,4 @@ select 'hozirgi mavsum: ' || n || ' (tugaydi ' || to_char(t1 at time zone 'Asia/
 select 'S2 buyumlar: ' || string_agg(slug, ', ') from public.shop_items where slug like 's2-%';
 SQL
 echo "✓ Tayyor. Endi: dameo-update"
-echo "  Kerak bo'lsa bazani qaytarish: docker exec -i $DB pg_restore -U postgres -d postgres --clean --if-exists < $BK"
+echo "  Zaxira shu yerda turadi: $BK (muammo bo'lsa Claudega yozing, birga qaytaramiz)"
