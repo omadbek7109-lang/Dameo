@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+import * as core from './core.ts';
 import {
   DEFAULT_PRICE,
   boostPct,
@@ -181,5 +182,26 @@ describe('rewards and claims', () => {
     expect(Math.ceil(LEVEL_XP[10] / casual)).toBe(7);
     expect(Math.ceil(LEVEL_XP[MAX_LEVEL] / active)).toBe(13);
     expect(levelOf(casual * 21).level).toBeGreaterThanOrEqual(15);
+  });
+});
+
+describe('Season 02', () => {
+  test('easier XP curve: 100 / 200 / 300 / 400, total 4 900', () => {
+    const { LEVEL_XP_S2, levelOf: lv, levelXpFor, rewardsFor, seasonAt: at } = core;
+    expect(LEVEL_XP_S2[5]).toBe(400);
+    expect(LEVEL_XP_S2[10]).toBe(1400);
+    expect(LEVEL_XP_S2[15]).toBe(2900);
+    expect(LEVEL_XP_S2[20]).toBe(4900);
+    expect(levelXpFor(1)[20]).toBe(7900);
+    expect(lv(350, 2)).toEqual({ level: 4, into: 50, step: 100, nextAt: 400 });
+    expect(lv(1000).level).toBe(7);
+    expect(lv(1000, 2).level).toBe(8);
+    expect(rewardsFor(2)).toHaveLength(40);
+    expect(rewardsFor(2).filter((r) => r.target === 'rating').map((r) => `${r.track}:${r.level}`)).toEqual(['free:3', 'elite:3']);
+    expect(rewardsFor(5)).toBe(rewardsFor(2));
+    // Season 02 starts on 13 Dec 2026 00:00 Tashkent (= 12 Dec 19:00 UTC)
+    expect(at(Date.parse('2026-12-12T18:59:00Z')).n).toBe(1);
+    expect(at(Date.parse('2026-12-12T19:00:00Z')).n).toBe(2);
+    expect(at(Date.parse('2026-12-12T19:00:00Z')).theme.hue).toBe(210);
   });
 });

@@ -19,7 +19,7 @@ import {
 } from 'react-icons/lu';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { Avatar } from '../components/Avatar.tsx';
-import { BadgeArt, EmojiArt, ProfileBg, RewardArt, TitleTag } from '../components/PassArt.tsx';
+import { BadgeArt, EmojiArt, FrameArt, ProfileBg, RewardArt, TitleTag } from '../components/PassArt.tsx';
 import { ErrorState, Spinner } from '../components/States.tsx';
 import { useToast } from '../components/Toast.tsx';
 import { SignInPrompt } from '../components/ui.tsx';
@@ -29,7 +29,7 @@ import type { TKey } from '../i18n/uz.ts';
 import { Link } from '../router.tsx';
 import { backendConfigured } from '../services/config.ts';
 import { readString, writeString } from '../services/localStore.ts';
-import { DEFAULT_RULES, LEVEL_XP, MAX_LEVEL, PASS_ADMIN_USERNAME, priceDiscount, type CosmeticKind, type RewardView, type Track, type XpSource } from '../services/pass/core.ts';
+import { DEFAULT_RULES, levelXpFor, MAX_LEVEL, PASS_ADMIN_USERNAME, priceDiscount, type CosmeticKind, type RewardView, type Track, type XpSource } from '../services/pass/core.ts';
 import { buyElite, claimPass, equipCosmetic, getPass, passCheckin, type PassState } from '../services/pass/index.ts';
 import { MissionsHomeCard } from './Missions.tsx';
 import { coins } from '../services/shop.ts';
@@ -124,7 +124,7 @@ export function Pass() {
             ? t('pass.gotChest', { name: res.itemName ? (lang === 'en' ? res.itemName.en : res.itemName.uz) : '' })
           : r.kind === 'xp_boost'
             ? r.keepDays
-              ? t('pass.gotBoostStored', { n: res.boost, h: r.hours ?? 1, d: r.keepDays })
+              ? t(r.target === 'rating' ? 'pass.gotRatingBoostStored' : 'pass.gotBoostStored', { n: res.boost, h: r.hours ?? 1, d: r.keepDays })
               : r.hours
               ? t('pass.gotBoostH', { n: res.boost, h: r.hours })
               : t('pass.gotBoost', { n: res.boost, d: r.days ?? 1 })
@@ -255,13 +255,15 @@ export function Pass() {
     { s: 'mission_bonus', xp: DEFAULT_RULES.missionBonus, icon: LuGift },
     { s: 'referral', xp: DEFAULT_RULES.referral, icon: LuUserPlus, limit: t('pass.limit.day', { n: DEFAULT_RULES.referralsPerDay }) },
   ];
+  // Season 02 "Winter City": its own banner and page background (the castle art)
+  const winter = data.season.n === 2;
 
   return (
     <div
-      className="page page-narrow ps-page"
+      className={`page page-narrow ps-page ${winter ? 'ps-s2' : ''}`}
       style={{
-        ['--pv-bg' as string]: `url(${img('pass/hall-arena.webp')})`,
-        ['--pv-hero' as string]: `url(${img('pass/hall-throne.webp')})`,
+        ['--pv-bg' as string]: `url(${img(winter ? 'pass/s2-bg-aurora.webp' : 'pass/hall-arena.webp')})`,
+        ['--pv-hero' as string]: `url(${img(winter ? 'pass/s2-banner.webp' : 'pass/hall-throne.webp')})`,
         ['--pv-card-free' as string]: `url(${img('pass/card-1.webp')})`,
         ['--pv-card-prem' as string]: `url(${img('pass/card-3.webp')})`,
         ['--pv-card-detail' as string]: `url(${img('pass/card-2.webp')})`,
@@ -321,6 +323,7 @@ export function Pass() {
         <RewardDetail
           r={detail}
           xp={data.xp}
+          season={data.season.n}
           elite={data.elite}
           stars={data.price.stars}
           busy={busy !== null}
@@ -331,8 +334,8 @@ export function Pass() {
       )}
 
       <section className="ps-banner">
-        <img className="ps-banner-crown" src={img('pass/prem-19.webp')} alt="" aria-hidden />
-        <img className="ps-banner-pieces" src={img('pass/prem-02.webp')} alt="" aria-hidden />
+        {!winter && <img className="ps-banner-crown" src={img('pass/prem-19.webp')} alt="" aria-hidden />}
+        {!winter && <img className="ps-banner-pieces" src={img('pass/prem-02.webp')} alt="" aria-hidden />}
         <div className="ps-banner-top">
           <span className="ps-chip-season">
             Season {String(data.season.n).padStart(2, '0')} · {theme} {data.test && <span className="badge badge-demo">BETA</span>}
@@ -362,6 +365,7 @@ export function Pass() {
             <LuCrown aria-hidden /> {data.elite ? t('pass.premiumHas') : t('pass.freeOnly')}
           </span>
           {data.boostToday > 0 && <span className="ps-pill ps-pill-gold">XP +{data.boostToday}%</span>}
+          {data.boostRating > 0 && <span className="ps-pill ps-pill-gold">{lang === 'en' ? 'Rating' : 'Reyting'} +{data.boostRating}%</span>}
         </div>
       </section>
 
@@ -390,7 +394,7 @@ export function Pass() {
                 <LuShield aria-hidden /> FREE PASS
               </span>
               <span className="pv-tag pv-tag-prem">
-                <LuCrown aria-hidden /> PREMIUM PASS
+                {winter ? <img className="pv-tag-emblem" src={img('pass/s2-premium-emblem-sm.webp')} alt="" aria-hidden /> : <LuCrown aria-hidden />} PREMIUM PASS
               </span>
               {!data.elite && (
                 <button className="pv-buy-mini" onClick={() => premium()} disabled={busy !== null}>
@@ -440,11 +444,11 @@ export function Pass() {
 
           {!data.elite && (
             <section className="ps-elite-card">
-              <img className="ps-elite-art" src={img('pass/frame-prem-royal.webp')} alt="" aria-hidden />
+              <img className={`ps-elite-art ${winter ? 'ps-elite-emblem' : ''}`} src={img(winter ? 'pass/s2-premium-emblem.webp' : 'pass/frame-prem-royal.webp')} alt="" aria-hidden />
               <div className="ps-elite-top">
                 <div>
                   <div className="ps-elite-title">PREMIUM PASS</div>
-                  <div className="ps-elite-sub">{t('pass.premiumPerks')}</div>
+                  <div className="ps-elite-sub">{t(winter ? 'pass.premiumPerksS2' : 'pass.premiumPerks')}</div>
                 </div>
               </div>
               {priceDiscount(data.price) > 0 && (
@@ -513,7 +517,7 @@ export function Pass() {
                   const src = ownedArt(o.kind, o.id);
                   return (
                     <button key={o.id} className={`ps-own-item ${on ? 'ps-on' : ''}`} onClick={() => wear(o.kind, on ? null : o.id)}>
-                      {o.kind === 'emoji' ? <EmojiArt id={o.id} size={44} /> : o.kind === 'title' ? <TitleTag id={o.id} lang={lang} /> : src ? <RewardArt r={src} /> : null}
+                      {o.kind === 'emoji' ? <EmojiArt id={o.id} size={44} /> : o.kind === 'title' ? <TitleTag id={o.id} lang={lang} /> : src ? <RewardArt r={src} /> : o.kind === 'frame' ? <FrameArt id={o.id} /> : null}
                       <span className="ps-own-s">{on ? t('pass.equipped') : t('pass.equip')}</span>
                       {left !== null && <span className="ps-own-days">{t('pass.daysLeft', { n: left })}</span>}
                     </button>
@@ -599,6 +603,7 @@ export function Pass() {
 function RewardDetail({
   r,
   xp,
+  season,
   elite,
   stars,
   busy,
@@ -608,6 +613,7 @@ function RewardDetail({
 }: {
   r: RewardView;
   xp: number;
+  season: number;
   elite: boolean;
   stars: number;
   busy: boolean;
@@ -616,7 +622,7 @@ function RewardDetail({
   onPremium: () => void;
 }) {
   const { t, lang } = useI18n();
-  const need = Math.max(0, LEVEL_XP[r.level] - xp);
+  const need = Math.max(0, levelXpFor(season)[r.level] - xp);
   const note = lang === 'en' ? r.note_en : r.note_uz;
   return createPortal(
     <div className="pd-veil" onClick={onClose} role="dialog" aria-modal="true">

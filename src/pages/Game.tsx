@@ -653,7 +653,8 @@ function GameScreen({ g, kind, humanColor, top, bottom, canRestart, canUndo, can
     const owned = (worn.combo ?? '').split(',');
     const n = lastRec?.captures.length ?? 0;
     if (!lastRec || n < 2 || (kind !== 'local' && lastRec.color !== humanColor)) return null;
-    const tier = n >= 3 && owned.includes('cb-triple') ? 'triple' : owned.includes('cb-double') ? 'double' : null;
+    // Season 02 'Ice Strike' (cb-ice) plays the 2-capture effect for any combo of 2+
+    const tier = n >= 3 && owned.includes('cb-triple') ? 'triple' : owned.includes('cb-double') || owned.includes('cb-ice') ? 'double' : null;
     return tier ? { from: lastRec.from, path: lastRec.path, captures: lastRec.captures, tier, key: `${g.game.history.length}-${lastRec.from}` } as const : null;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [g.game.history.length, worn.combo]);
@@ -673,7 +674,7 @@ function GameScreen({ g, kind, humanColor, top, bottom, canRestart, canUndo, can
       getPass().then(
         (p) => {
           const xp = p.earned ?? p.xp;
-          const lv = levelOf(xp);
+          const lv = levelOf(xp, p.season.n);
           setGameXp({ n: Math.max(0, xp - before), lv: lv.level, left: lv.nextAt === null ? 0 : lv.nextAt - xp, capped: xp === before && kind !== 'local' && kind !== 'practice' });
         },
         () => undefined,

@@ -171,27 +171,32 @@ export function Inventory() {
         ))}
       </div>
       {tab === 'boost' ? (
-        boosters.stored.length === 0 && !boosters.active ? (
+        boosters.stored.length === 0 && !boosters.active && !boosters.active_rating ? (
           <EmptyState title={t('inv.passEmpty.boost')} action={<Link to="/pass" className="btn btn-primary">DAMEO Pass</Link>} />
         ) : (
           <>
             <p className="muted small inv-pass-note">{t('inv.boost.how')}</p>
-            {boosters.active && (
-              <div className="card inv-boost-on">
-                <img src={new URL('pass/free-03.webp', document.baseURI).href} alt="" />
-                <div>
-                  <b>XP +{boosters.active.pct}% · {t('inv.boost.running')}</b>
-                  <span className="muted small">{left(boosters.active.until - Date.now())}</span>
-                </div>
-              </div>
+            {[boosters.active, boosters.active_rating].map(
+              (a, i) =>
+                a && (
+                  <div key={i} className="card inv-boost-on">
+                    <img src={new URL(i ? 'pass/s2-xp.webp' : 'pass/free-03.webp', document.baseURI).href} alt="" />
+                    <div>
+                      <b>
+                        {i ? (lang === 'en' ? 'Rating' : 'Reyting') : 'XP'} +{a.pct}% · {t('inv.boost.running')}
+                      </b>
+                      <span className="muted small">{left(a.until - Date.now())}</span>
+                    </div>
+                  </div>
+                ),
             )}
             <div className="shop-grid">
               {boosters.stored.map((b) => (
                 <div key={b.id} className="shop-card inv-card inv-pass rarity-edge-rare">
-                  <img className="inv-pass-art inv-boost-art" src={new URL(b.pct >= 30 ? 'pass/prem-03.webp' : 'pass/free-03.webp', document.baseURI).href} alt="" loading="lazy" />
+                  <img className="inv-pass-art inv-boost-art" src={new URL(b.target === 'rating' ? 'pass/s2-xp.webp' : b.pct >= 30 ? 'pass/prem-03.webp' : 'pass/free-03.webp', document.baseURI).href} alt="" loading="lazy" />
                   <span className="shop-card-name">{lang === 'en' ? b.label_en : b.label_uz}</span>
                   <span className="muted small inv-pass-desc">{t('inv.boost.until', { d: dayMonth(b.expires, lang) })}</span>
-                  <button className="btn btn-primary btn-sm btn-block" onClick={() => turnOn(b.id)} disabled={busy !== null || !!boosters.active}>
+                  <button className="btn btn-primary btn-sm btn-block" onClick={() => turnOn(b.id)} disabled={busy !== null || !!(b.target === 'rating' ? boosters.active_rating : boosters.active)}>
                     {busy === b.id ? <LuLoader className="spin" /> : null} {t('inv.boost.use')}
                   </button>
                 </div>

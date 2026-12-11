@@ -5,7 +5,7 @@
  */
 import { db } from '../supabase.ts';
 import {
-  DEFAULT_REWARDS,
+  rewardsFor,
   DEFAULT_RULES,
   buildPass,
   claimKey,
@@ -50,6 +50,8 @@ export interface StoredBooster {
   expires: number;
   label_uz: string;
   label_en: string;
+  /** 'rating': raises the rating won in rated wins (Season 02); 'xp' (default): raises the pass XP */
+  target?: 'xp' | 'rating';
 }
 export type { PassBoard, Track, Reward, CosmeticKind };
 export type Worn = Partial<Record<CosmeticKind, string>>;
@@ -58,6 +60,8 @@ export type PassState = PassBoard & {
   owned: Owned[];
   equipped: Worn;
   perks: Perk[];
+  /** percent of the rating booster running now (0 = none) */
+  boostRating: number;
   /** beta showcase switch: always false here */
   allOpen: boolean;
   test: boolean;
@@ -83,6 +87,7 @@ interface ServerReward {
   pool: string | null;
   note_uz: string | null;
   note_en: string | null;
+  target?: string | null;
 }
 export const fromServerReward = (r: ServerReward): Reward => ({
   level: r.level,
@@ -103,6 +108,7 @@ export const fromServerReward = (r: ServerReward): Reward => ({
   pool: r.pool ?? undefined,
   note_uz: r.note_uz ?? undefined,
   note_en: r.note_en ?? undefined,
+  target: r.target === 'rating' ? 'rating' : undefined,
 });
 
 interface ServerPass {
@@ -112,6 +118,8 @@ interface ServerPass {
   xp: number;
   today: XpResult;
   boost_today: number;
+  /** percent of the rating booster running now (0 = none) */
+  boost_rating?: number;
   elite: boolean;
   price: PassPrice;
   checked_in: boolean;
@@ -138,9 +146,9 @@ async function getPassFresh(): Promise<PassState> {
   const r = await db.rpc<ServerPass>('pass_me');
   const now = Date.now();
   const done = new Set(r.claims);
-  const lv = levelOf(r.xp);
+  const lv = levelOf(r.xp, r.season);
   // rewards come from the server (pass_rewards); XP, level and claims were decided there too
-  const rows = r.rewards?.length ? r.rewards.map(fromServerReward) : DEFAULT_REWARDS;
+  const rows = r.rewards?.length ? r.rewards.map(fromServerReward) : rewardsFor(r.season);
   const local = seasonAt(now);
   const season = { ...local, n: r.season, start: r.season_start ?? local.start, end: r.season_end ?? local.end };
   const b = buildPass(season, { games: [], checkins: [], missions: {}, missionBonus: [], referrals: [] }, DEFAULT_RULES, rows, r.claims, r.elite, r.price, now);
@@ -155,6 +163,7 @@ async function getPassFresh(): Promise<PassState> {
     level: lv,
     today: r.today,
     boostToday: r.boost_today,
+    boostRating: r.boost_rating ?? 0,
     checkedInToday: r.checked_in,
     rewards,
     readyCount: rewards.filter((x) => x.state === 'ready').length,
@@ -248,7 +257,9 @@ export async function wornOf(userId: string | null | undefined, fresh = false): 
 if (typeof window !== 'undefined') window.addEventListener(PASS_EVENT, () => wornCache.clear());
 
 /* ---------------------------------------------------------------- XP boosters kept in the inventory */
-export type BoosterState = { stored: StoredBooster[]; active: { pct: number; from: number; until: number } | null };
+export type RunningBooster = { pct: number; from: number; until: number; target?: 'xp' | 'rating' };
+/** active = the running XP booster, active_rating = the running rating booster (one of each can run together) */
+export type BoosterState = { stored: StoredBooster[]; active: RunningBooster | null; active_rating?: RunningBooster | null };
 export async function getBoosters(): Promise<BoosterState> {
   return db.rpc<BoosterState>('pass_boosters', {});
 }

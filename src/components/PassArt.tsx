@@ -4,7 +4,7 @@
  * Also: status emoji next to a name (like Telegram Premium), avatar frames, profile backgrounds, badges, titles.
  */
 import { useEffect, useId, useState, type ReactNode } from 'react';
-import { COSMETIC_ART, EMOJI_ART, FRAME_FIT, type Reward } from '../services/pass/core.ts';
+import { COSMETIC_ART, EMOJI_ART, FRAME_FIT, FRAME_MASK, type Reward } from '../services/pass/core.ts';
 import { PASS_EVENT } from '../services/pass/index.ts';
 import { wornOf, type Worn } from '../services/pass/index.ts';
 
@@ -262,9 +262,11 @@ export function PassFrame({ id, size, children }: { id: string | null | undefine
     const k = size / Math.max(f.w, f.h); // picture size in px
     const aw = Math.round(f.w * k);
     const ah = Math.round(f.h * k);
+    // frames with a measured hole shape: the photo fills exactly that shape (under the ring and its snow)
+    const mask = FRAME_MASK[id] ? `url("${art(FRAME_MASK[id])}") center / 100% 100% no-repeat` : undefined;
     return (
-      <span className={`pf pf-fit pf-${id}`} style={{ width: size, height: size }}>
-        <span className="pf-in" style={{ width: aw + 2, height: ah + 2 }}>
+      <span className={`pf pf-fit pf-${id} ${mask ? 'pf-masked' : ''} ${size < 64 ? 'pf-still' : ''}`} style={{ width: size, height: size }}>
+        <span className="pf-in" style={{ width: aw + 2, height: ah + 2, ...(mask ? { WebkitMask: mask, mask } : {}) }}>
           {children}
         </span>
         <img
@@ -298,7 +300,7 @@ export function PassFrame({ id, size, children }: { id: string | null | undefine
     </span>
   );
 }
-function FrameArt({ id }: { id: string }) {
+export function FrameArt({ id }: { id: string }) {
   return (
     <span className="pa-frame-art">
       <PassFrame id={id} size={34}>
@@ -392,13 +394,15 @@ export function BadgeArt({ id, size = 40 }: { id: string; size?: number }) {
     </svg>
   );
 }
-const TITLE_STYLE: Record<string, string> = { 't-active': 'pt-violet', 't-elite': 'pt-gold', 't-champion': 'pt-champ', 't-immortal': 'pt-champ', 't-royal': 'pt-gold' };
+const TITLE_STYLE: Record<string, string> = { 't-active': 'pt-violet', 't-elite': 'pt-gold', 't-champion': 'pt-champ', 't-immortal': 'pt-champ', 't-royal': 'pt-gold', 't-winter': 'pt-ice', 't-iceking': 'pt-gold' };
 export const TITLE_NAME: Record<string, { uz: string; en: string }> = {
   't-active': { uz: "Faol o'yinchi", en: 'Active player' },
   't-elite': { uz: 'Dameo Elite', en: 'Dameo Elite' },
   't-champion': { uz: "Chempion da'vogar", en: 'Title contender' },
   't-immortal': { uz: 'Immortal', en: 'Immortal' },
   't-royal': { uz: 'Royal Player', en: 'Royal Player' },
+  't-winter': { uz: 'Winter Player', en: 'Winter Player' },
+  't-iceking': { uz: 'Ice King', en: 'Ice King' },
 };
 export function TitleTag({ id, lang }: { id: string; lang: 'uz' | 'en' }) {
   const n = TITLE_NAME[id];
