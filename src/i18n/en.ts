@@ -1599,4 +1599,5 @@ export const en: Record<TKey, string> = {
   'feedback.addTooLong': "This report is too long now — send a new one.",
   'menu.soon': "Soon",
   'menu.soonToast': "Coming in the next update! 🎁",
+  'wn.invite': "Invite",
 };

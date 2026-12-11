@@ -1597,6 +1597,7 @@ export const uz = {
   'feedback.addTooLong': "Murojaat juda uzun bo'lib ketdi — yangisini yuboring.",
   'menu.soon': "Tez kunda",
   'menu.soonToast': "Tez kunda — keyingi yangilanishda! 🎁",
+  'wn.invite': "Taklif qilish",
 } as const;
 
 export type TKey = keyof typeof uz;

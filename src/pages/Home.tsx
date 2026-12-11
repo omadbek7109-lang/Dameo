@@ -59,12 +59,11 @@ export function Home() {
         </Link>
 
         <nav className="wn-tiles" aria-label={t('home.modes')}>
-          {/* Arena chat and Event come with the next update */}
-          <button type="button" className="wn-tile is-soon" onClick={soon}>
-            <span className="wn-tile-soon">{t('menu.soon')}</span>
-            <img src="winter/ic-chat.webp" alt="" width={44} height={38} />
-            <span>{t('wn.chat')}</span>
-          </button>
+          {/* Arena chat has its own card further down — this slot invites friends */}
+          <Link to="/referral" className="wn-tile">
+            <img src="winter/ic-invite.webp" alt="" width={40} height={40} />
+            <span>{t('wn.invite')}</span>
+          </Link>
           <Link to="/pass" className="wn-tile">
             <img src="winter/ic-pass.webp" alt="" width={48} height={30} />
             <span>Pass</span>
