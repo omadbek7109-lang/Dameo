@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="uz">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0b1340" />
+    <meta http-equiv="cache-control" content="no-cache" />
+    <title>DAMEO — texnik ishlar</title>
+    <script>
+      // The admins still get into the game during maintenance (to test before everyone): Telegram ID check.
+      (function () {
+        var ADMINS = [7550418397];
+        function go() { location.replace('/index.real.html' + location.search + location.hash); }
+        var m = /tgWebAppData=([^&]*)/.exec(location.hash);
+        if (m) {
+          try {
+            var data = decodeURIComponent(m[1]);
+            var u = /(?:^|&)user=([^&]*)/.exec(data);
+            var id = u ? JSON.parse(decodeURIComponent(u[1])).id : 0;
+            if (ADMINS.indexOf(id) >= 0) return go();
+          } catch (e) {}
+        }
+      })();
+    </script>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+      html, body { margin: 0; height: 100%; background: #0b1340; color: #eef3ff; font: 16px/1.5 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+      body { display: grid; place-items: center; overflow: hidden; }
+      .bg { position: fixed; inset: 0; background: url('/winter/splash.webp') center top / cover no-repeat, url('/winter/bg-plain.webp') center top / cover no-repeat, #0b1340; }
+      .bg::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(8, 12, 40, 0.15), rgba(8, 12, 40, 0.55) 45%, rgba(8, 12, 40, 0.85)); }
+      .card { position: relative; margin: 46vh 18px 0; max-width: 360px; padding: 20px 20px 18px; text-align: center; border-radius: 22px;
+        background: linear-gradient(180deg, rgba(30, 45, 100, 0.72), rgba(12, 18, 50, 0.88)); border: 1px solid rgba(190, 210, 255, 0.28);
+        box-shadow: 0 18px 50px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.12); backdrop-filter: blur(6px); }
+      .ico { font-size: 34px; line-height: 1; }
+      h1 { margin: 8px 0 6px; font-size: 22px; letter-spacing: 0.02em; background: linear-gradient(180deg, #fff9e6, #ffd66e 60%, #e0a13a);
+        -webkit-background-clip: text; background-clip: text; color: transparent; }
+      p { margin: 0 0 6px; color: #cfdcff; }
+      .when { display: inline-block; margin-top: 8px; padding: 6px 14px; border-radius: 99px; background: rgba(255, 210, 110, 0.14);
+        border: 1px solid rgba(255, 210, 110, 0.4); color: #ffe3a1; font-weight: 600; font-size: 14px; }
+      .en { margin-top: 12px; font-size: 13px; color: #9fb0dd; }
+      i.f { position: fixed; top: -10px; width: 4px; height: 4px; border-radius: 50%; background: #fff; box-shadow: 0 0 6px #cfe3ff; animation: fall linear infinite; }
+      @keyframes fall { to { transform: translate3d(var(--dx), 105vh, 0); } }
+    </style>
+  </head>
+  <body>
+    <div class="bg"></div>
+    <div class="card">
+      <div class="ico">🛠❄️</div>
+      <h1>Texnik ishlar olib borilmoqda</h1>
+      <p>DAMEO yangilanmoqda: yangi Event o'yinlari, Arena chat va Season 02 Pass.</p>
+      <p>Reyting, tangalar va sovg'alaringiz joyida — hech narsa yo'qolmaydi.</p>
+      <span class="when">⏳ __WHEN__</span>
+      <p class="en">DAMEO is being updated — we'll be back very soon.</p>
+    </div>
+    <script>
+      try { Telegram.WebApp.ready(); Telegram.WebApp.expand(); } catch (e) {}
+      for (var i = 0; i < 30; i++) {
+        var f = document.createElement('i');
+        f.className = 'f';
+        f.style.left = Math.random() * 100 + '%';
+        f.style.opacity = 0.3 + Math.random() * 0.6;
+        f.style.animationDuration = 6 + Math.random() * 7 + 's';
+        f.style.animationDelay = -Math.random() * 12 + 's';
+        f.style.setProperty('--dx', (Math.random() - 0.5) * 60 + 'px');
+        document.body.appendChild(f);
+      }
+    </script>
+  </body>
+</html>

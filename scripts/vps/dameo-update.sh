@@ -43,6 +43,12 @@ cp -a dist "$WEB.new"
 [ -d "$WEB" ] && cp -an "$WEB/." "$WEB.new/" 2>/dev/null || true
 [ -d "$WEB" ] && mv "$WEB" "$WEB.old-$TS"
 mv "$WEB.new" "$WEB"
+# maintenance mode on (dameo-texnik): the new version goes behind the "Texnik ishlar" page (the admin can test it)
+if [ -f "$WEB/.maintenance" ] && [ -f "$WEB.old-$TS/index.html" ]; then
+  cp "$WEB/index.html" "$WEB/index.real.html"
+  cp "$WEB.old-$TS/index.html" "$WEB/index.html"
+  echo "🛠 texnik ishlar hali YOQIQ — yangi versiya faqat admin uchun ochiq. Hammaga ochish: dameo-texnik off"
+fi
 # keep only the 3 newest backups
 ls -dt "$WEB".old-* 2>/dev/null | tail -n +4 | xargs -r rm -rf
 echo "✓ sayt yangilandi ($TS). Orqaga qaytarish: mv $WEB $WEB.bad && mv $WEB.old-$TS $WEB"
