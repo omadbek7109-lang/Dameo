@@ -10657,8 +10657,9 @@ html.theme-winter .pd-close { background: rgba(150, 175, 230, 0.16) !important; 
   width: max(100vw, calc(100vh * 842 / 1586));
   aspect-ratio: 842 / 1586;
   transform: translate(-50%, -50%);
-  background: url('../winter/splash.webp') center / 100% 100% no-repeat;
-  animation: spw-zoom 3s ease-out both;
+  /* the full art over a ~1 KB blurry copy of it: the scene is there at once, even before the full picture arrives;
+     no zoom, so the boot copy (index.html) and the app's copy don't jump */
+  background: url('../winter/splash.webp') center / 100% 100% no-repeat, url('data:image/webp;base64,UklGRnYCAABXRUJQVlA4IGoCAABwCwCdASogADwAPsFOpUyno6OiLBqpmPAYCWIAt+uIfgxKfHLHItaDo5bukaZwKzsftNTNNFrpHkqjrx6NdtkY/q/1WEUODcUB0DUQK0ZOtJ5XGaZ31EAAQ54vDFK72tTZ+zSAAP7tBe8z1Oayanqdiu+w2b3dlN8Irw4MZKS8I4s1QPQWJlllg92gRW6Uis9RwtT6AI+dvkd8VYabIkBlx1X/gGzcTmJoVj+FbVpkAa9GYhlllvixjf/X7Eq8B3IVr07HMh3wm98KkP/j9QeMm+MA+ORIkClu0UFjRnoAXXYS1e0UaoL+Ovbf3V/dd29kSblrF+8WaFjwbv7JT23n0RDjYxxwgLIbyVK4U65Zg8WeteNTv2iPnThrWS+ed5LVLWhKnoct5zwHtJi3yRDTt1MMJ5XSQgHRc9U7R92cLow/pKs5RJNNgZj3B2726jsjmwtcPTc8/xNipAdgD3x1n1Zbt4az0XPBZaCRiBL4uRdjDivaAbNhcpWfdukTTGPLs7CYPmcnp1vbDwtUBbTdMV2MBV6//XazRvBoc8DQADK0+IIPRxheAFfC0zm90Ltiq0fJBy+sRyJmF3+2ONddDvbSKS7orvutGZAQCjmgrmT7DR0mH+q5WD4cVSgVlAJu8ywXcAs1z62GdOyzxqtwg1YCiyy+2CuMH+FltZwNRRl/HFeJK6jr1mt+f6WJW1sUMZUfnSTTzbK6UgHmpIznAkmlo/gCYowN6ukwwFaaB2ruzkg9Y8fx93Vhlx+pp8ozCwWJ74gk1ESAs8zEDOV/PVpO6+Ra7HqWcqu3Ii6RXAJEtX/jMbWGAAA=') center / 100% 100% no-repeat, #0c1638;
 }
 .spw2-glow {
   position: absolute;
@@ -10704,7 +10705,7 @@ html.theme-winter .pd-close { background: rgba(150, 175, 230, 0.16) !important; 
   background: linear-gradient(90deg, #8f7cff 0%, #c9b8ff 35%, #ffe08a 75%, #f6b73c 100%);
   box-shadow: 0 0 10px rgba(255, 205, 110, 0.9);
   transform-origin: left center;
-  animation: spw2-fill 2.5s cubic-bezier(0.3, 0.6, 0.4, 1) both;
+  animation: spw2-fill 1.9s cubic-bezier(0.3, 0.6, 0.4, 1) both;
 }
 .spw-snow { position: absolute; inset: 0; pointer-events: none; }
 .spw-snow i {

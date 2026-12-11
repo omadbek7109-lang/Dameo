@@ -56,7 +56,8 @@ function WinterSplash() {
         <span className="spw2-glow" />
         <span className="spw2-lamp" />
         <span className="spw2-bar">
-          <span />
+          {/* continues where the boot copy in index.html got to (both count from the page start) */}
+          <span style={{ animationDelay: `-${Math.round(performance.now())}ms` }} />
         </span>
       </div>
       <div className="spw-snow" aria-hidden="true">

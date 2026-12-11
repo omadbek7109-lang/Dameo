@@ -54,11 +54,30 @@ export function App() {
   const { ready, tgError } = useAuth();
   const { t } = useI18n();
   const top = route.segments[0] ?? '';
-  // the intro stays at least ~2.6 s (owner, 12 Dec 2026), even when the app is ready sooner
-  const [introDone, setIntroDone] = useState(false);
+  // the intro stays at least ~2 s from the page start (owner, 12 Dec 2026) and, in winter, until the intro art has
+  // loaded (it is preloaded by index.html) — at most ~6 s, so a slow network never keeps players out
+  const [minTime, setMinTime] = useState(false);
+  const [artReady, setArtReady] = useState(() => !isWinter());
   useEffect(() => {
-    const id = window.setTimeout(() => setIntroDone(true), 2600);
-    return () => window.clearTimeout(id);
+    const id = window.setTimeout(() => setMinTime(true), Math.max(0, 2000 - performance.now()));
+    let cap = 0;
+    if (isWinter()) {
+      const im = new Image();
+      im.onload = im.onerror = () => setArtReady(true);
+      im.src = '/winter/splash.webp';
+      if (im.complete) setArtReady(true);
+      cap = window.setTimeout(() => setArtReady(true), Math.max(0, 6000 - performance.now()));
+    }
+    return () => {
+      window.clearTimeout(id);
+      window.clearTimeout(cap);
+    };
+  }, []);
+  const introDone = minTime && artReady;
+
+  // the boot copy of the intro (index.html) goes away once the app has drawn its own (identical) intro
+  useEffect(() => {
+    document.getElementById('boot-splash')?.remove();
   }, []);
 
   useEffect(() => {

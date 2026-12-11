@@ -20,7 +20,8 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@600;700;800&display=swap" rel="stylesheet" />
     <style>body{margin:0;background:#0a1020}html[data-theme="light"] body{background:#f2f5fb}</style>
     <link rel="stylesheet" href="/assets/app.css" />
-    <link rel="preload" as="image" href="/winter/splash.webp" />
+    <!-- winter intro art: downloads together with the app code (not after it), so the intro shows the picture at once -->
+    <link rel="preload" as="image" href="/winter/splash.webp" fetchpriority="high" />
     <script>
       // Apply the saved theme + language before first paint (no flash).
       (function () {
@@ -34,6 +35,17 @@
     </script>
   </head>
   <body>
+    <!-- Winter Season 02 (1 Dec – 10 Jan, Tashkent): the intro is on screen from the first paint, before the 1 MB app code
+         arrives; the app draws the same intro (same classes from the CSS) and removes this copy on start. It sits outside
+         #root, so the "failed to load" check below still sees an empty #root when the app does not start. -->
+    <script>
+      (function () {
+        var d = new Date(Date.now() + 5 * 3600000), m = d.getUTCMonth();
+        if (!(m === 11 || (m === 0 && d.getUTCDate() <= 10))) return;
+        document.documentElement.classList.add('theme-winter');
+        document.write('<div id="boot-splash" aria-hidden="true" style="position:fixed;inset:0;z-index:0"><div class="splash splash-winter"><div class="spw2-art"><span class="spw2-glow"></span><span class="spw2-lamp"></span><span class="spw2-bar"><span></span></span></div></div></div>');
+      })();
+    </script>
     <div id="root"></div>
     <div id="boot-error" style="position:fixed;inset:0;display:none;place-items:center;padding:24px;background:#0a1020;color:#e7ecf9;font:15px/1.5 system-ui,sans-serif;text-align:center">
       <div>
