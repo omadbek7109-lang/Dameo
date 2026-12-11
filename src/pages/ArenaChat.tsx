@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { LuCornerUpLeft, LuEyeOff, LuInfo, LuEllipsisVertical, LuSend, LuSmile, LuSwords, LuTriangleAlert, LuUser, LuX } from 'react-icons/lu';
+import { LuCornerUpLeft, LuEyeOff, LuInfo, LuEllipsisVertical, LuSend, LuSmile, LuSwords, LuTrash2, LuTriangleAlert, LuUser, LuX } from 'react-icons/lu';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { Avatar } from '../components/Avatar.tsx';
 import { BadgeArt, PassFrame, useWorn } from '../components/PassArt.tsx';
@@ -10,7 +10,7 @@ import { isBlockedText } from '../services/chatFilter.ts';
 import { haptic } from '../services/telegram.ts';
 import { levelOf } from '../services/levels.ts';
 import {
-  MAX_LEN, SLOW_MS, hasCardNumber, hasLink, hideMessage, loadRecent, mergeMessages, onChat, onlineCount, reportMessage, reportedIds, sendMessage,
+  MAX_LEN, SLOW_MS, deleteMessage, hasCardNumber, hasLink, hideMessage, inviteOpen, loadRecent, mergeMessages, onChat, onlineCount, reportMessage, reportedIds, sendMessage,
   type ArenaMsg, type SendError,
 } from '../services/arenaChat.ts';
 import { adminMe } from '../services/admin.ts';
@@ -81,6 +81,7 @@ export function ArenaChat() {
       },
       (id) => setMsgs((l) => l.filter((x) => x.id !== id)),
       (open) => open && void pull(),
+      (rc) => setMsgs((l) => l.map((x) => (x.invite?.code === rc ? { ...x, invite: { ...x.invite, open: false } } : x))),
     );
     const poll = window.setInterval(() => document.visibilityState === 'visible' && void pull(), 20_000);
     const vis = () => document.visibilityState === 'visible' && void pull();
@@ -301,15 +302,53 @@ export function ArenaChat() {
         {shown.map((m) => {
           const mine = !!me && m.userId === me.id;
           const lv = levelOf(m.rating).level;
+          const live = inviteOpen(m);
           const inviteBtn = m.invite && (
-            <button className="achat-play" onClick={() => joinRoom(m)}>
-              <LuSwords aria-hidden="true" /> {t('achat.join', { mode: t(MODE_TITLE[m.invite.mode] ?? 'tv.title'), code: m.invite.code })}
-            </button>
+            <div className={`achat-inv ${live ? '' : 'is-closed'}`}>
+              <img src={`event/m-${m.invite.mode}.webp`} alt="" aria-hidden="true" />
+              <span className="achat-inv-t">{t('achat.inviteTitle', { mode: t(MODE_TITLE[m.invite.mode] ?? 'tv.title'), code: m.invite.code })}</span>
+              <button
+                className="achat-inv-btn"
+                disabled={!live}
+                onClick={() => (mine ? navigate(`/event/room?mode=${m.invite!.mode}&host=${m.invite!.code}`) : joinRoom(m))}
+              >
+                <LuSwords aria-hidden="true" /> {!live ? t('achat.inviteClosed') : mine ? t('achat.inviteMine') : t('achat.inviteJoin')}
+              </button>
+            </div>
           );
           if (mine)
             return (
-              <div key={m.id} className="achat-row achat-mine">
+              <div key={m.id} className={`achat-row achat-mine ${menu === m.id ? 'achat-row-menu' : ''}`}>
                 <span className="achat-time">{hhmm(m.at)}</span>
+                <button
+                  className="achat-more"
+                  aria-label={t('achat.actions')}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setMenu(menu === m.id ? null : m.id, e.currentTarget.parentElement);
+                  }}
+                >
+                  <LuEllipsisVertical />
+                </button>
+                {menu === m.id && (
+                  <div className={`achat-menu achat-menu-mine ${menuUp ? 'achat-menu-up' : ''}`} role="menu" onClick={(e) => e.stopPropagation()}>
+                    <button
+                      role="menuitem"
+                      className="achat-menu-bad"
+                      onClick={() => {
+                        setMenu(null);
+                        void deleteMessage(m.id).then((ok) => {
+                          if (ok) {
+                            setMsgs((l) => l.filter((x) => x.id !== m.id));
+                            toast('info', t('achat.deleted'));
+                          } else toast('error', t('achat.failed'));
+                        });
+                      }}
+                    >
+                      <LuTrash2 /> {t('achat.delete')}
+                    </button>
+                  </div>
+                )}
                 <div className="achat-bubble achat-bubble-mine">
                   {m.replyTo && (
                     <span className="achat-quote">
@@ -318,7 +357,7 @@ export function ArenaChat() {
                   )}
                   {m.body}
                 </div>
-                {m.invite && <span className="achat-invite-mine">🎟 {m.invite.code}</span>}
+                {inviteBtn}
               </div>
             );
           return (

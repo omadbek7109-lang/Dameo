@@ -21,7 +21,7 @@ export interface ArenaMsg {
   at: number;
   replyTo?: { name: string; body: string } | null;
   /** an Event room invite attached by the author */
-  invite?: { code: string; mode: TicketMode } | null;
+  invite?: { code: string; mode: TicketMode; open?: boolean } | null;
 }
 
 export const SLOW_MS = 10_000;
@@ -45,6 +45,7 @@ interface ServerMsg {
   at: number;
   invite_code: string | null;
   invite_mode: string | null;
+  invite_open?: boolean | null;
   reply: { name: string; body: string } | null;
 }
 const fromServer = (m: ServerMsg): ArenaMsg => ({
@@ -57,7 +58,7 @@ const fromServer = (m: ServerMsg): ArenaMsg => ({
   body: m.body,
   at: m.at,
   replyTo: m.reply,
-  invite: m.invite_code && m.invite_mode ? { code: m.invite_code, mode: m.invite_mode as TicketMode } : null,
+  invite: m.invite_code && m.invite_mode ? { code: m.invite_code, mode: m.invite_mode as TicketMode, open: !!m.invite_open } : null,
 });
 
 export async function loadRecent(after = 0): Promise<ArenaMsg[]> {
@@ -94,12 +95,18 @@ export async function sendMessage(
 }
 
 /** live: new messages and hidden ones ('achat' topic) */
-export function onChat(onMsg: (m: ArenaMsg) => void, onHide: (id: string) => void, onStatus?: (open: boolean) => void): Subscription {
+export function onChat(
+  onMsg: (m: ArenaMsg) => void,
+  onHide: (id: string) => void,
+  onStatus?: (open: boolean) => void,
+  onRoomClosed?: (code: string) => void,
+): Subscription {
   return subscribeBroadcast(
     'achat',
     (ev, p) => {
       if (ev === 'msg' && p?.id) onMsg(fromServer(p as ServerMsg));
       else if (ev === 'hide' && p?.id) onHide(String(p.id));
+      else if (ev === 'room' && p?.code) onRoomClosed?.(String(p.code));
     },
     (s) => onStatus?.(s === 'open'),
   );
@@ -112,6 +119,16 @@ export async function reportMessage(id: string): Promise<void> {
   writeJSON(REPORTED_KEY, [...s].slice(-200));
   if (/^\d+$/.test(id)) await db.rpc('arena_chat_report', { p_id: Number(id) }).catch(() => undefined);
 }
+
+/** my own message: gone for everyone */
+export async function deleteMessage(id: string): Promise<boolean> {
+  if (!/^\d+$/.test(id)) return false;
+  const r = await db.rpc<{ ok: boolean }>('arena_chat_delete', { p_id: Number(id) }).catch(() => ({ ok: false }));
+  return r.ok;
+}
+
+/** an invite is good for 3 minutes (the server closes the room then) */
+export const inviteOpen = (m: ArenaMsg, now = Date.now()) => !!m.invite?.open && now - m.at < 3 * 60_000;
 
 /** moderators: hide a message for everyone */
 export const hideMessage = (id: string, reason: string) => db.rpc('admin_arena_chat_hide', { p_id: Number(id), p_reason: reason });

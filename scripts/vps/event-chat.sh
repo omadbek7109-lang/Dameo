@@ -8,6 +8,7 @@
 set -euo pipefail
 RAW=https://raw.githubusercontent.com/omadbek7109-lang/dameo/main
 OLD=https://raw.githubusercontent.com/omadbek7109-lang/dameo/3e5868ea9a1ac556357d8ee92645f20be1286b98
+MID=https://raw.githubusercontent.com/omadbek7109-lang/dameo/730dbd1
 TS=$(date +%Y%m%d%H%M%S)
 DB=$(docker ps --format '{{.Names}}' | grep -E '(^|[-_])db([-_][0-9]+)?$' | head -1 || true)
 FN=$(docker ps --format '{{.Names}}' | grep -E 'edge-functions|functions' | head -1 || true)
@@ -23,7 +24,7 @@ docker exec "$DB" pg_dump -U postgres -d postgres -Fc > "$BK"
 echo "✓ zaxira: $BK ($(du -h "$BK" | cut -f1))"
 
 # 2) migrations
-for m in 0068_pass_season2_rating_booster 0069_event_arena_chat; do
+for m in 0068_pass_season2_rating_booster 0069_event_arena_chat 0070_event_rooms; do
   curl -fsS "$RAW/supabase/migrations/$m.sql" | docker exec -i -e PGOPTIONS='-c client_min_messages=warning' "$DB" psql -U postgres -d postgres -v ON_ERROR_STOP=1 -q
   echo "✓ SQL: $m"
 done
@@ -40,10 +41,11 @@ for f in payments telegram-bot; do
   P=$(find /opt/dameo -path "*functions/$f/index.ts" 2>/dev/null | grep -v node_modules | head -1 || true)
   if [ -z "$P" ]; then echo "⚠ $f/index.ts topilmadi — Stars bilan chipta sotish ishlamaydi (qolgani ishlaydi)"; continue; fi
   curl -fsS "$OLD/supabase/functions/$f/index.ts" -o /tmp/$f.old.ts
+  curl -fsS "$MID/supabase/functions/$f/index.ts" -o /tmp/$f.mid.ts
   curl -fsS "$RAW/supabase/functions/$f/index.ts" -o /tmp/$f.new.ts
   [ -s /tmp/$f.new.ts ] || { echo "✗ $f yuklanmadi"; exit 1; }
   if cmp -s "$P" /tmp/$f.new.ts; then echo "• $f allaqachon yangi"; continue; fi
-  if ! cmp -s "$P" /tmp/$f.old.ts; then
+  if ! cmp -s "$P" /tmp/$f.old.ts && ! cmp -s "$P" /tmp/$f.mid.ts; then
     echo "⚠ $f serverda qo'lda o'zgartirilgan — tegmadim. Stars bilan chipta sotish uchun Claudega yozing."
     continue
   fi

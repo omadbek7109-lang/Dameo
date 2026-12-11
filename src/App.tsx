@@ -7,6 +7,7 @@ import { ChallengeInbox } from './components/Lobby.tsx';
 import { ResumeGame } from './components/ResumeGame.tsx';
 import { useI18n } from './i18n/index.tsx';
 import { ArenaChat } from './pages/ArenaChat.tsx';
+import { EventInvitePopup } from './components/EventInvitePopup.tsx';
 import { Events } from './pages/Events.tsx';
 import { Friends } from './pages/Friends.tsx';
 import { Game } from './pages/Game.tsx';
@@ -192,6 +193,7 @@ export function App() {
         <span className="muted">{t('footer.free')}</span>
       </footer>
       <ChallengeInbox />
+      <EventInvitePopup />
       {!route.path.startsWith('/game') && !route.path.startsWith('/chat') && !route.path.startsWith('/event/') && <BottomNav />}
     </div>
   );

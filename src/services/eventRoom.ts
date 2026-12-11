@@ -12,6 +12,8 @@
  * In the game: 'mv' {n, from, path} · 'pick' {qn, i} (i = -1: time ran out) · 'bomb' {target, hit} · 'ping' · 'bye'
  */
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from './config.ts';
+import { db, onMyTopic, type Subscription } from './supabase.ts';
+import type { TicketMode } from './eventTickets.ts';
 
 const RT_URL = SUPABASE_URL.replace(/^http/, 'ws').replace(/\/$/, '') + '/realtime/v1/websocket';
 const RT_KEY = SUPABASE_ANON_KEY;
@@ -172,4 +174,56 @@ export interface OnlineCtx {
   oppName: string;
   seed: number;
   code: string;
+}
+
+/* ---------------------------------------------------------------- the room on the server (migration 0070) */
+
+export const ROOM_MS = 3 * 60_000;
+export type RoomErr = 'not_found' | 'own' | 'closed' | 'busy' | 'no_tickets' | 'restricted' | 'mode' | 'too_many' | 'failed';
+type R<T> = ({ ok: true } & T) | { ok: false; error: RoomErr; mode?: TicketMode; need?: number };
+
+const call = async <T>(fn: string, args: Record<string, unknown>): Promise<R<T>> => {
+  try {
+    return await db.rpc<R<T>>(fn, args);
+  } catch {
+    return { ok: false, error: 'failed' };
+  }
+};
+
+/** a new room: the server picks the code; it stays open 3 minutes */
+export const createServerRoom = (mode: TicketMode) => call<{ code: string; mode: TicketMode; expires_at: number }>('event_room_create', { p_mode: mode });
+export const roomInfo = (code: string) =>
+  call<{ code: string; mode: TicketMode; live: boolean; status: string; mine: boolean; host_name: string; expires_at: number; cost: number }>('event_room_info', { p_code: code });
+/** ask to play in a room; the host is asked wherever he is (or the bot writes to him if he is away) */
+export async function requestJoin(code: string) {
+  const r = await call<{ code: string; mode: TicketMode; host_name: string; expires_at: number; notify: boolean }>('event_room_join', { p_code: code });
+  if (r.ok && r.notify) void db.invokeFunction('payments', { action: 'room_notify', code }).catch(() => undefined);
+  return r;
+}
+export const answerJoin = (code: string, accept: boolean) => call<{ mode: TicketMode }>('event_room_answer', { p_code: code, p_accept: accept });
+export const roomStarted = (code: string) => db.rpc('event_room_started', { p_code: code }).catch(() => undefined);
+export const cancelServerRoom = (code: string) => db.rpc('event_room_cancel', { p_code: code }).catch(() => undefined);
+
+export interface RoomEvent {
+  kind: 'request' | 'accepted' | 'rejected';
+  code: string;
+  mode: TicketMode;
+  name?: string;
+  avatar?: string;
+  rating?: number;
+}
+/** room news on my private topic: someone wants to play (host), the host said yes / no (guest) */
+export function onRoomEvents(cb: (e: RoomEvent) => void): () => void {
+  let sub: Subscription | null = null;
+  let closed = false;
+  void onMyTopic((ev, p) => {
+    if (ev === 'evroom' && p?.code && p?.kind) cb(p as RoomEvent);
+  }).then((s) => {
+    if (closed) s.close();
+    else sub = s;
+  });
+  return () => {
+    closed = true;
+    sub?.close();
+  };
 }

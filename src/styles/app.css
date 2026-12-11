@@ -10641,6 +10641,30 @@ html.theme-winter .pd-kind { color: rgba(205, 218, 250, 0.82); }
 html.theme-winter .pd-kind::before, html.theme-winter .pd-kind::after { background: linear-gradient(90deg, transparent, rgba(190, 215, 255, 0.55), transparent); }
 html.theme-winter .pd-close { background: rgba(150, 175, 230, 0.16) !important; border-color: rgba(190, 215, 255, 0.35) !important; }
 
+/* Event room: 3-minute clock; app-wide "someone joined with your code" window; chat invite cards; own message menu */
+.rm-timer { display: inline-flex; align-items: center; gap: 6px; margin: 2px 0 6px; padding: 3px 12px; border-radius: 99px; font-weight: 800; color: #ffe3a1; background: rgba(255, 210, 110, 0.12); border: 1px solid rgba(255, 210, 110, 0.35); font-variant-numeric: tabular-nums; }
+.rm-hint-small { font-size: 0.75rem; opacity: 0.75; }
+.evp-card { position: relative; width: min(340px, 92vw); display: grid; justify-items: center; gap: 10px; padding: 22px 18px 16px; border-radius: 24px; text-align: center; color: #fff;
+  background: linear-gradient(180deg, rgba(30, 48, 110, 0.96), rgba(10, 16, 44, 0.98)); border: 1px solid rgba(255, 210, 110, 0.55); box-shadow: 0 0 30px rgba(255, 200, 90, 0.25), 0 20px 50px rgba(0, 0, 0, 0.6); animation: spw-in 0.35s ease-out both; }
+.evp-art { width: 128px; border-radius: 22px; }
+.evp-title { margin: 0; font-size: 1.15rem; color: #ffe08a; }
+.evp-who { display: flex; align-items: center; gap: 10px; text-align: left; font-size: 0.95rem; }
+.evp-code { font-weight: 900; letter-spacing: 0.3em; color: #ffe3a1; }
+.evp-note { margin: 4px 0 0; font-size: 0.72rem; color: rgba(220, 230, 255, 0.7); }
+.evp-card .tk-buy, .evp-card .tk-later { width: 100%; }
+.achat-inv { display: grid; grid-template-columns: 44px minmax(0, 1fr); align-items: center; gap: 4px 10px; margin-top: 6px; padding: 8px; max-width: 280px; border-radius: 16px;
+  background: linear-gradient(180deg, rgba(40, 60, 130, 0.75), rgba(16, 24, 60, 0.9)); border: 1px solid rgba(255, 210, 110, 0.5); }
+.achat-mine .achat-inv { margin-left: auto; }
+.achat-inv img { grid-row: span 2; width: 44px; height: 44px; border-radius: 10px; object-fit: cover; }
+.achat-inv-t { font-size: 0.8rem; font-weight: 700; color: #ffe3a1; text-align: left; }
+.achat-inv-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 6px 10px; border: 0; border-radius: 12px; font: inherit; font-weight: 800; font-size: 0.8rem; color: #1b1405; cursor: pointer;
+  background: linear-gradient(180deg, #ffe39a, #f0b43c); box-shadow: 0 0 10px rgba(255, 200, 90, 0.4); }
+.achat-inv.is-closed { opacity: 0.6; border-color: rgba(190, 200, 230, 0.3); }
+.achat-inv.is-closed .achat-inv-btn { background: rgba(150, 160, 200, 0.35); color: #e5e9f5; box-shadow: none; cursor: default; }
+.achat-mine { position: relative; }
+.achat-mine .achat-more { align-self: center; }
+.achat-menu-mine { right: 0; left: auto; }
+
 /* ---------- Winter Season 02 intro (boot splash): the owner's art + snow + a gold bar ---------- */
 .splash.splash-winter {
   position: fixed;

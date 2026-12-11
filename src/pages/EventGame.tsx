@@ -642,11 +642,15 @@ export function EventGame({ mode, online }: { mode: EventMode; online?: OnlineCt
   const [noTickets, setNoTickets] = useState(false);
   const [shopOpen, setShopOpen] = useState(false);
   const pass = route.query.get('t');
+  // online (rooms): nothing is taken until the game really starts — the first move of either player (owner, 12 Dec 2026)
+  const charged = useRef(false);
   useEffect(() => {
-    if (online) {
-      void enterWithPass(mode, `room:${online.code}:${online.me}`).then((ok) => !ok && setNoTickets(true));
-      return;
-    }
+    if (!online || charged.current || game.history.length < 1) return;
+    charged.current = true;
+    void enterWithPass(mode, `room:${online.code}:${online.seed}`);
+  }, [online, mode, game.history.length]);
+  useEffect(() => {
+    if (online) return;
     if (!pass) {
       navigate('/event'); // games start only from the Event hub (that is where the ticket is shown)
       return;

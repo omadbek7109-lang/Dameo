@@ -113,6 +113,23 @@ Deno.serve(async (req) => {
     return json({ ok: true, order_id: order.order_id, link: link.result, stars: order.stars, tickets: order.tickets });
   }
 
+  // Event rooms (0070): a player asked to join a room and its host is not in the app → the bot tells the host (once per request)
+  if (body?.action === 'room_notify') {
+    const code = String(body.code ?? '').toUpperCase();
+    if (!/^[A-Z2-9]{5}$/.test(code)) return json({ ok: false, error: 'bad-code' }, 400);
+    const { data: n, error } = await admin.rpc('event_room_notify_info', { p_guest: uid, p_code: code });
+    if (error || !n?.ok) return json({ ok: false });
+    const MODES: Record<string, string> = { kings: 'Hamma damka', reverse: 'Teskari', quiz: 'Savolli shashka', bomb: 'Bomb', fog: "Tumanli o'yin", trivia: 'Meni qanchalar bilasan?' };
+    const web = Deno.env.get('DAMEO_WEBAPP_URL') ?? 'https://dameo.uz/';
+    const r = await botApi(token, 'sendMessage', {
+      chat_id: Number(n.tg_id),
+      text: `🎮 <b>${String(n.guest ?? 'O\'yinchi').replace(/[<>&]/g, '')}</b> sizning xonangizga kirmoqchi!\n«${MODES[n.mode] ?? n.mode}» · kod <b>${n.code}</b>\n\nTaklif 3 daqiqa amal qiladi — kirib o'yinni boshlang 👇`,
+      parse_mode: 'HTML',
+      reply_markup: { inline_keyboard: [[{ text: "▶️ O'yinni boshlash", web_app: { url: `${web}#/event/room?mode=${n.mode}&host=${n.code}` } }]] },
+    });
+    return json({ ok: !!r?.ok });
+  }
+
   if (body?.action === 'refund') {
     const orderId = String(body.order_id ?? '');
     const reason = String(body.reason ?? '').trim();
