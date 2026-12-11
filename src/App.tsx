@@ -1,5 +1,5 @@
 import { isWinter } from './services/season.ts';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useAuth } from './auth/AuthProvider.tsx';
 import { Header, BottomNav } from './components/Header.tsx';
 import { SplashLoader } from './components/States.tsx';
@@ -54,12 +54,18 @@ export function App() {
   const { ready, tgError } = useAuth();
   const { t } = useI18n();
   const top = route.segments[0] ?? '';
+  // the intro stays at least ~2.6 s (owner, 12 Dec 2026), even when the app is ready sooner
+  const [introDone, setIntroDone] = useState(false);
+  useEffect(() => {
+    const id = window.setTimeout(() => setIntroDone(true), 2600);
+    return () => window.clearTimeout(id);
+  }, []);
 
   useEffect(() => {
     document.title = `DAMEO — ${t('brand.tagline')}`;
   }, [t]);
 
-  if (!ready) return <SplashLoader />;
+  if (!ready || !introDone) return <SplashLoader />;
 
   let page;
   switch (top) {

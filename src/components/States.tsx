@@ -46,11 +46,19 @@ const FLAKES = Array.from({ length: 34 }, (_, i) => {
   return { left: r(1) * 100, size: 2 + r(2) * 4, dur: 6 + r(3) * 7, delay: -r(4) * 12, drift: (r(5) - 0.5) * 60, op: 0.35 + r(6) * 0.55 };
 });
 
-/** Winter Season 02 intro: the aurora valley, the gold crown-and-laurel DAMEO plate, falling snow, a gold bar. */
+/** Winter Season 02 intro: the owner's winter art (frosty D, the moon, the lantern, ice pieces), falling snow
+ * and a gold bar that fills while the app gets ready (shown at least ~2.6 s). The art box keeps the picture's
+ * proportions and covers the screen, so the bar always sits exactly where the picture has it. */
 function WinterSplash() {
   return (
     <div className="splash splash-winter" role="status" aria-live="polite" aria-label="DAMEO">
-      <div className="spw-bg" aria-hidden="true" />
+      <div className="spw2-art" aria-hidden="true">
+        <span className="spw2-glow" />
+        <span className="spw2-lamp" />
+        <span className="spw2-bar">
+          <span />
+        </span>
+      </div>
       <div className="spw-snow" aria-hidden="true">
         {FLAKES.map((f, i) => (
           <i
@@ -66,18 +74,6 @@ function WinterSplash() {
             }}
           />
         ))}
-      </div>
-      <div className="spw-center">
-        <div className="spw-glow" aria-hidden="true" />
-        <div className="spw-plate">
-          <span className="spw-word">DAMEO</span>
-          <span className="spw-shine" aria-hidden="true" />
-        </div>
-        <div className="spw-season">❄ Winter Season 02 ❄</div>
-        <div className="spw-tag">Every Move Matters.</div>
-        <div className="spw-bar" aria-hidden="true">
-          <span />
-        </div>
       </div>
     </div>
   );
