@@ -7,6 +7,7 @@
 --  * Rating Booster (Free Lv 3: +10% for 2 h, Premium Lv 3: +30% for 6 h): kept in the inventory 30 days, turned on by the
 --    player; while it runs, the rating WON in a rated win is raised by its percent (losses are never touched).
 --    XP boosters and rating boosters are separate: one of each can run at the same time.
+--  * Event tickets 🎟 (Free Lv 6: 10, Premium Lv 4: 40) go to a new ticket wallet, event_tickets; the Event modes will spend them.
 --  * Season 02 game items (Pass rewards only, not on sale): Wooden Frost board, Winter Castle board, Ice Crystal stones.
 
 /* ================================================================= rewards per season */
@@ -23,6 +24,33 @@ do $$ begin
   end if;
 end $$;
 
+-- Season 02 gives Event tickets (kind 'currency', value 'ticket', amount = how many)
+alter table public.pass_rewards drop constraint if exists pass_rewards_kind_check;
+alter table public.pass_rewards add constraint pass_rewards_kind_check
+  check (kind in ('coins', 'item', 'xp_boost', 'box', 'currency', 'perk', 'emoji', 'frame', 'background', 'badge', 'title', 'combo', 'victory'));
+
+/* ================================================================= Event ticket wallet (🎟) */
+-- Filled by DAMEO Pass rewards now; the Event modes (coming next) spend from it. Only the server changes it.
+create table if not exists public.event_tickets (
+  user_id    uuid primary key references public.profiles(id) on delete cascade,
+  tickets    int not null default 0 check (tickets >= 0),
+  updated_at timestamptz not null default now()
+);
+alter table public.event_tickets enable row level security;
+drop policy if exists event_tickets_own on public.event_tickets;
+create policy event_tickets_own on public.event_tickets for select to authenticated using (user_id = auth.uid());
+revoke all on public.event_tickets from anon;
+revoke insert, update, delete on public.event_tickets from authenticated;
+grant select on public.event_tickets to authenticated;
+
+create or replace function public._tickets_add(p_uid uuid, p_n int) returns int
+language sql security definer set search_path = public as $$
+  insert into public.event_tickets as t (user_id, tickets) values (p_uid, greatest(p_n, 0))
+  on conflict (user_id) do update set tickets = t.tickets + greatest(p_n, 0), updated_at = now()
+  returning tickets
+$$;
+revoke all on function public._tickets_add(uuid, int) from public, anon, authenticated;
+
 -- which season's rows a season uses (the latest one defined up to it)
 create or replace function public._pass_reward_season(p_season int) returns int
 language sql stable security definer set search_path = public as $$
@@ -38,7 +66,7 @@ values
   (2,3,'free','xp_boost','10',0,0,2,30,0,0,0,null,'common','Reyting Booster +10% (2 soat)','Rating Booster +10% (2 hours)','pass/s2-xp.webp','Inventarga tushadi: 30 kun ichida xohlagan paytda yoqing, 2 soat har bir reytingli g''alabada reyting +10%','Goes to your inventory: turn it on any time within 30 days, +10% rating on every rated win for 2 hours','rating'),
   (2,4,'free','coins','75',0,0,0,0,0,0,0,null,'common','75 Dameo Coin','75 Dameo Coins','pass/s2-bag.webp',null,null,'xp'),
   (2,5,'free','frame','f-s2-ice',0,0,0,0,0,0,0,null,'rare','Muzli ramka','Ice Frame','pass/s2-f-ice.webp','Avatar ramkasi: muz va qor','Avatar frame: ice and snow','xp'),
-  (2,6,'free','box','box-bronze',0,0,0,0,50,250,0,null,'rare','Qishki sovg''a','Winter Gift','pass/s2-gift.webp','Tasodifiy sovg''a · 50–250 coin','Random gift · 50–250 coins','xp'),
+  (2,6,'free','currency','ticket',0,0,0,0,0,0,10,null,'rare','10 ta Event chipta','10 Event tickets','pass/s2-ticket.webp','Event o''yinlari uchun chipta: Hamma damka, Teskari, Bomb, Fog, Savolli shashka va boshqalar','Tickets for Event games: All Kings, Reverse, Bomb, Fog, Quiz Checkers and more','xp'),
   (2,7,'free','emoji','em-s2-snowman',0,0,0,0,0,0,0,null,'rare','Qor odam','Snowman','pass/s2-st-snowman.webp','Stiker-emoji — ism yoningizda ko''rinadi','Sticker emoji — shown next to your name','xp'),
   (2,8,'free','coins','100',0,0,0,0,0,0,0,null,'common','100 Dameo Coin','100 Dameo Coins','pass/s2-coins.webp',null,null,'xp'),
   (2,9,'free','background','bg-s2-night',0,0,0,0,0,0,0,null,'rare','Qishki tun','Winter Night','pass/s2-bg-night.webp','Profil foni: muzlagan daryo, tog''lar va qal''a','Profile background: frozen river, mountains and a castle','xp'),
@@ -56,7 +84,7 @@ values
   (2,1,'elite','coins','300',0,0,0,0,0,0,0,null,'rare','300 Dameo Coin','300 Dameo Coins','pass/s2-coins.webp',null,null,'xp'),
   (2,2,'elite','item','s2-ice-stone',2500,0,0,0,0,0,0,null,'legendary','Muz billur donalar','Ice Crystal Stones','pass/s2-stones.webp','Premium dona skin · oq va ko''k muz donalar, damkada toj, inventarga tushadi','Premium piece skin · white and blue ice pieces, a crown on kings, goes to your inventory','xp'),
   (2,3,'elite','xp_boost','30',0,0,6,30,0,0,0,null,'epic','Reyting Booster +30% (6 soat)','Rating Booster +30% (6 hours)','pass/s2-xp.webp','Inventarga tushadi: 30 kun ichida xohlagan paytda yoqing, 6 soat har bir reytingli g''alabada reyting +30%','Goes to your inventory: turn it on any time within 30 days, +30% rating on every rated win for 6 hours','rating'),
-  (2,4,'elite','emoji','em-s2-snow',0,0,0,0,0,0,0,null,'epic','Qor emoji','Snow Emoji','pass/s2-em-snow.webp','Ism yoningizda yaltirab turuvchi qor parchasi','A sparkling snowflake next to your name','xp'),
+  (2,4,'elite','currency','ticket',0,0,0,0,0,0,40,null,'epic','40 ta Event chipta','40 Event tickets','pass/s2-ticket.webp','Event o''yinlari uchun chipta: Hamma damka, Teskari, Bomb, Fog, Savolli shashka va boshqalar','Tickets for Event games: All Kings, Reverse, Bomb, Fog, Quiz Checkers and more','xp'),
   (2,5,'elite','background','bg-s2-castle',0,0,0,0,0,0,0,null,'legendary','Qishki qal''a','Winter Castle','pass/s2-bg-castle.webp','Premium profil foni: muz qal''a, fonarlar va bayroqlar','Premium profile background: the ice castle, lanterns and banners','xp'),
   (2,6,'elite','box','box-gold',0,0,0,0,200,500,0,null,'epic','Oltin sovg''a','Golden Gift','pass/s2-gift.webp','Tasodifiy sovg''a · 200–500 coin','Random gift · 200–500 coins','xp'),
   (2,7,'elite','frame','f-s2-crown',0,0,0,0,0,0,0,null,'legendary','Muz toji ramkasi','Ice Crown Frame','pass/s2-f-crown.webp','Avatar ramkasi: muz kristallardan toj','Avatar frame: a crown of ice crystals','xp'),
@@ -250,7 +278,7 @@ grant execute on function public.pass_me() to authenticated;
 create or replace function public.pass_claim(p_level int, p_track text) returns json
 language plpgsql security definer set search_path = public as $$
 declare uid uuid := auth.uid(); sn record; rw public.pass_rewards; lvl int; elite boolean;
-        coins int := 0; item text; cosmetic text; boost int := 0; bal bigint; v_until timestamptz; slug text;
+        coins int := 0; item text; cosmetic text; boost int := 0; bal bigint; v_until timestamptz; slug text; tk int;
 begin
   if uid is null then raise exception 'not authenticated' using errcode = '28000'; end if;
   if public._is_banned(uid) then raise exception 'account restricted'; end if;
@@ -279,6 +307,8 @@ begin
     end if;
   elsif rw.kind = 'item' then
     if public._pass_grant_item(uid, rw.value) then item := rw.value; else coins := rw.fallback_coins; end if;
+  elsif rw.kind = 'currency' then   -- 0068: Event tickets go to the ticket wallet
+    if rw.value = 'ticket' then tk := public._tickets_add(uid, rw.amount); end if;
   elsif rw.kind = 'perk' then
     insert into public.pass_perks (user_id, perk, amount, ends)
     values (uid, rw.value, greatest(rw.amount, 1), now() + make_interval(days => greatest(rw.days, 1)));
@@ -311,7 +341,7 @@ begin
   else
     select coalesce(w.balance, 0) into bal from public.user_wallets w where w.user_id = uid;
   end if;
-  return json_build_object('ok', true, 'coins', coins, 'item', item, 'cosmetic', cosmetic, 'boost', boost, 'balance', coalesce(bal, 0),
+  return json_build_object('ok', true, 'coins', coins, 'item', item, 'cosmetic', cosmetic, 'boost', boost, 'balance', coalesce(bal, 0), 'tickets', tk,
     'item_name_uz', (select i.name_uz from public.shop_items i where i.slug = item),
     'item_name_en', (select i.name_en from public.shop_items i where i.slug = item));
 end $$;

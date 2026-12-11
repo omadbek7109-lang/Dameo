@@ -23,6 +23,7 @@ docker exec -i "$DB" psql -U postgres -d postgres -At -F ' | ' <<'SQL'
 select 'mukofotlar: ' || string_agg(season || '-mavsum ' || n || ' ta', ', ') from (select season, count(*) n from public.pass_rewards group by 1 order by 1) x;
 select 'XP 20-level: S1 ' || public._pass_level_xp(20, 1) || ', S2 ' || public._pass_level_xp(20, 2);
 select 'hozirgi mavsum: ' || n || ' (tugaydi ' || to_char(t1 at time zone 'Asia/Tashkent', 'DD.MM HH24:MI') || ' Toshkent)' from public._pass_season();
+select 'Event chipta hamyoni: ' || (select count(*) from public.event_tickets) || ' ta yozuv (tayyor)';
 select 'S2 buyumlar: ' || string_agg(slug, ', ') from public.shop_items where slug like 's2-%';
 SQL
 echo "✓ Tayyor. Endi: dameo-update"

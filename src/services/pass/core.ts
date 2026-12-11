@@ -425,6 +425,13 @@ const rboost2 = (pct: number, hours: number, rarity: Rarity): R => ({
   note_uz: `Inventarga tushadi: 30 kun ichida xohlagan paytda yoqing, ${hours} soat har bir reytingli g'alabada reyting +${pct}%`,
   note_en: `Goes to your inventory: turn it on any time within 30 days, +${pct}% rating on every rated win for ${hours} hours`,
 });
+/** Event tickets (🎟): kept in the ticket wallet and spent on Event modes (1–5 tickets a game). */
+const tickets2 = (n: number, rarity: Rarity): R => ({
+  kind: 'currency', value: 'ticket', amount: n, rarity, art: A('ticket'),
+  label_uz: `${n} ta Event chipta`, label_en: `${n} Event tickets`,
+  note_uz: "Event o'yinlari uchun chipta: Hamma damka, Teskari, Bomb, Fog, Savolli shashka va boshqalar",
+  note_en: 'Tickets for Event games: All Kings, Reverse, Bomb, Fog, Quiz Checkers and more',
+});
 const sticker = (id: string, rarity: Rarity, uz: string, en: string): R => ({
   kind: 'emoji', value: id, rarity, art: A(id.replace('em-s2-', 'st-')), label_uz: uz, label_en: en,
   note_uz: "Stiker-emoji — ism yoningizda ko'rinadi", note_en: 'Sticker emoji — shown next to your name',
@@ -435,7 +442,7 @@ export const REWARDS_S2: Reward[] = [
   F(3, rboost2(10, 2, 'common')),
   F(4, coin2(75, 'common', 'bag')),
   F(5, { kind: 'frame', value: 'f-s2-ice', rarity: 'rare', label_uz: 'Muzli ramka', label_en: 'Ice Frame', note_uz: 'Avatar ramkasi: muz va qor', note_en: 'Avatar frame: ice and snow', art: A('f-ice') }),
-  F(6, { kind: 'box', value: 'box-bronze', min: 50, max: 250, rarity: 'rare', label_uz: "Qishki sovg'a", label_en: 'Winter Gift', note_uz: "Tasodifiy sovg'a · 50–250 coin", note_en: 'Random gift · 50–250 coins', art: A('gift') }),
+  F(6, tickets2(10, 'rare')),
   F(7, sticker('em-s2-snowman', 'rare', 'Qor odam', 'Snowman')),
   F(8, coin2(100)),
   F(9, { kind: 'background', value: 'bg-s2-night', rarity: 'rare', label_uz: 'Qishki tun', label_en: 'Winter Night', note_uz: "Profil foni: muzlagan daryo, tog'lar va qal'a", note_en: 'Profile background: frozen river, mountains and a castle', art: A('bg-night') }),
@@ -454,7 +461,7 @@ export const REWARDS_S2: Reward[] = [
   P(1, coin2(300, 'rare')),
   P(2, { ...item('s2-ice-stone', 2500, 'legendary', 'Muz billur donalar', 'Ice Crystal Stones', "Premium dona skin · oq va ko'k muz donalar, damkada toj, inventarga tushadi", 'Premium piece skin · white and blue ice pieces, a crown on kings, goes to your inventory'), art: A('stones') }),
   P(3, rboost2(30, 6, 'epic')),
-  P(4, { kind: 'emoji', value: 'em-s2-snow', rarity: 'epic', label_uz: 'Qor emoji', label_en: 'Snow Emoji', note_uz: "Ism yoningizda yaltirab turuvchi qor parchasi", note_en: 'A sparkling snowflake next to your name', art: A('em-snow') }),
+  P(4, tickets2(40, 'epic')),
   P(5, { kind: 'background', value: 'bg-s2-castle', rarity: 'legendary', label_uz: "Qishki qal'a", label_en: 'Winter Castle', note_uz: "Premium profil foni: muz qal'a, fonarlar va bayroqlar", note_en: 'Premium profile background: the ice castle, lanterns and banners', art: A('bg-castle') }),
   P(6, { kind: 'box', value: 'box-gold', min: 200, max: 500, rarity: 'epic', label_uz: "Oltin sovg'a", label_en: 'Golden Gift', note_uz: "Tasodifiy sovg'a · 200–500 coin", note_en: 'Random gift · 200–500 coins', art: A('gift') }),
   P(7, { kind: 'frame', value: 'f-s2-crown', rarity: 'legendary', label_uz: 'Muz toji ramkasi', label_en: 'Ice Crown Frame', note_uz: 'Avatar ramkasi: muz kristallardan toj', note_en: 'Avatar frame: a crown of ice crystals', art: A('f-crown') }),
