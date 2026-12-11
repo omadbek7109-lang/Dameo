@@ -10593,6 +10593,54 @@ html.in-telegram .header { top: 0 !important; }
 html.in-telegram .page:not(.wn-home):not(.page-achat) { margin-top: 14px; }
 html.in-telegram .wn-hero { padding-top: calc(var(--header-h) + var(--tg-top, 0px) + 40px) !important; }
 
+/* bottom bar with 6 plain tabs (Event is a normal tab like the others) — Profil no longer drops to a second row */
+@media (max-width: 1000px) {
+  .bottom-nav { grid-template-columns: repeat(6, minmax(0, 1fr)) !important; }
+  .bottom-nav .bn-item { min-width: 0; padding-left: 0; padding-right: 0; }
+  .bottom-nav .bn-item span { font-size: 0.64rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+}
+.wn-chat-on { display: inline-flex; align-items: center; gap: 5px; font-size: 0.72rem; font-weight: 700; color: #bbf7d0; }
+.wp-tc-rule { margin: 8px 0 0; text-align: center; line-height: 1.35; }
+/* Arena chat: a message that breaks the rules is not sent — red notice above the input */
+.achat-blocked {
+  display: flex; align-items: flex-start; gap: 8px; margin: 0 0 6px; padding: 8px 12px; border-radius: 14px;
+  background: rgba(127, 29, 29, 0.85); border: 1px solid #ef4444; color: #fee2e2; font-size: 13px; line-height: 1.35;
+  box-shadow: 0 0 14px rgba(239, 68, 68, 0.35); animation: achat-shake 0.35s ease-in-out;
+}
+.achat-blocked b { color: #fff; }
+.achat-blocked-ico { flex: none; width: 18px; height: 18px; color: #fca5a5; margin-top: 1px; }
+.achat-input.is-blocked { border-color: #ef4444; box-shadow: 0 0 0 1px #ef4444, 0 0 16px rgba(239, 68, 68, 0.45); }
+@keyframes achat-shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+@media (prefers-reduced-motion: reduce) { .achat-blocked { animation: none; } }
+.achat-invite-mine { display: block; margin-top: 3px; font-size: 0.7rem; color: #ffe3a1; text-align: right; }
+
+/* Winter Pass (owner, 12 Dec 2026): one background for the whole Pass page — the Arena's mountain strip no longer shows
+   under the header with a different background below. The Pass art is the page background itself (behind the header too). */
+html.theme-winter body:has(.ps-s2):not(:has(.wn-home)):not(:has(.page-achat)) {
+  background: linear-gradient(180deg, rgba(6, 10, 28, 0.45), rgba(6, 10, 28, 0.85) 55%, #070c1e) fixed,
+    #070c1e url('../pass/s2-bg-aurora.webp') center top / cover no-repeat fixed !important;
+}
+html.theme-winter .ps-s2 .pv-page-bg { display: none; }
+
+/* Winter Pass: the reward window (tap a reward) in the night-winter look instead of purple */
+html.theme-winter .pd-veil { background: rgba(4, 8, 22, 0.74); }
+html.theme-winter .pd-sheet,
+html.theme-winter .pd-elite {
+  background: radial-gradient(120% 60% at 50% 34%, rgba(120, 170, 255, 0.2), transparent 60%),
+    linear-gradient(180deg, rgba(8, 14, 36, 0.62), rgba(6, 10, 28, 0.94) 62%),
+    #070c1e url('../pass/s2-bg-aurora.webp') center top / cover no-repeat !important;
+  border-color: rgba(190, 215, 255, 0.38);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 0 0 1px rgba(160, 200, 255, 0.08), 0 18px 40px rgba(0, 0, 0, 0.55);
+}
+html.theme-winter .pd-elite { border-color: rgba(243, 195, 90, 0.85); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 0 18px rgba(243, 195, 90, 0.22), 0 18px 40px rgba(0, 0, 0, 0.55); }
+html.theme-winter .pd-sheet .pr-lv { color: rgba(214, 226, 255, 0.78); }
+/* common / rare pills turn icy blue; epic, legendary and mythic keep their own colours */
+html.theme-winter .pd-sheet:not(.pr-r-epic):not(.pr-r-legendary):not(.pr-r-mythic) .pr-rarity { color: #e6efff; background: rgba(110, 155, 235, 0.28); border-color: rgba(190, 215, 255, 0.55); }
+html.theme-winter .pd-note { color: #dbe6ff; }
+html.theme-winter .pd-kind { color: rgba(205, 218, 250, 0.82); }
+html.theme-winter .pd-kind::before, html.theme-winter .pd-kind::after { background: linear-gradient(90deg, transparent, rgba(190, 215, 255, 0.55), transparent); }
+html.theme-winter .pd-close { background: rgba(150, 175, 230, 0.16) !important; border-color: rgba(190, 215, 255, 0.35) !important; }
+
 /* ---------- Winter Season 02 intro (boot splash): the owner's art + snow + a gold bar ---------- */
 .splash.splash-winter {
   position: fixed;

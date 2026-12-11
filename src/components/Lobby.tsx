@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { LuBot, LuCheck, LuClock, LuInfo, LuLoader, LuSend, LuSwords, LuUsers, LuX } from 'react-icons/lu';
+import { LuBot, LuCheck, LuClock, LuInfo, LuLoader, LuSend, LuSwords, LuTimer, LuUsers, LuX } from 'react-icons/lu';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { useI18n } from '../i18n/index.tsx';
 import { navigate, useRoute } from '../router.tsx';
@@ -51,7 +51,7 @@ const loadTc = (): TimeControl => {
 };
 
 /** Live matchmaking: 60 s search → offer bot or keep waiting; plus the lobby list with direct challenges. */
-export function LiveQuickPanel({ autoStart = 0 }: { autoStart?: number }) {
+export function LiveQuickPanel({ autoStart = 0, winter = false }: { autoStart?: number; winter?: boolean }) {
   const { t, num } = useI18n();
   const { me } = useAuth();
   const { toast } = useToast();
@@ -327,12 +327,33 @@ export function LiveQuickPanel({ autoStart = 0 }: { autoStart?: number }) {
 
   return (
     <div>
-      <h2>{t('mode.quick')}</h2>
-      <p className="muted">{t('quick.desc60')}</p>
+      {/* winter O'yinlar: the panel above already has the title and the text — no second copy, the times come first */}
+      {!winter && <h2>{t('mode.quick')}</h2>}
+      {!winter && <p className="muted">{t('quick.desc60')}</p>}
 
       <FairPlayNotice onBanChange={setFpBanned} />
       <div className="match-stage" aria-live="polite" ref={stage}>
-        {phase === 'idle' && (
+        {phase === 'idle' && winter && (
+          <div className="wp-tc">
+            <div className="wp-tc-title">
+              <span aria-hidden="true" /> {t('wplay.pickTime')} <span aria-hidden="true" />
+            </div>
+            <div className="wp-tc-row" role="group" aria-label={t('quick.pickTime')}>
+              {TIME_CONTROLS.map((n) => (
+                <button key={n} className={`wp-tc-opt ${n === tc ? 'is-on' : ''}`} disabled={fpBanned} onClick={() => void search(n)}>
+                  <LuTimer aria-hidden="true" />
+                  <b>{n / 60}</b>
+                  <span>{t('wplay.min')}</span>
+                </button>
+              ))}
+            </div>
+            <p className="muted small wp-tc-rule">{t('tc.rule')}</p>
+            <p className="muted small mm-rule wp-tc-rule">
+              <LuInfo /> {t('virtual.rule')}
+            </p>
+          </div>
+        )}
+        {phase === 'idle' && !winter && (
           <div className="tc-pick">
             <p className="search-title">{t('quick.pickTime')}</p>
             <div className="tc-options" role="group" aria-label={t('quick.pickTime')}>

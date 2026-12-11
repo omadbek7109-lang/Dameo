@@ -208,7 +208,7 @@ function QuickPanel({ autoStart = 0, winter = false }: { autoStart?: number; win
   );
 
   if (mode === 'live' && !signedIn) return <SignInPrompt text={t('quick.needAccount')} />;
-  if (mode === 'live') return <LiveQuickPanel autoStart={autoStart} />;
+  if (mode === 'live') return <LiveQuickPanel autoStart={autoStart} winter={winter} />;
 
   const startDemo = () => {
     if (!me) return;
