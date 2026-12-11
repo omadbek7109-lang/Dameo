@@ -10586,3 +10586,9 @@ button.league-badge { appearance: none; background: none; border: 0; padding: 0;
 .wn-chat-soon { padding: 1px 8px; border-radius: 999px; font-size: 0.66rem; font-weight: 900; color: #1b1405; background: var(--gold-metal, linear-gradient(180deg, #ffe38a, #e9a923)); }
 .wn-chat-sub { font-size: 0.78rem; color: #c9d3ee; }
 .wn-chat-go { flex: none; color: var(--wn-gold, #ffd76a); font-size: 1.2rem; }
+
+/* Telegram fullscreen: nothing should start under the header — the header already includes Telegram's top area
+   (--tg-top), so it sticks at 0; pages start a little lower; the Arena banner text sits lower */
+html.in-telegram .header { top: 0 !important; }
+html.in-telegram .page:not(.wn-home):not(.page-achat) { margin-top: 14px; }
+html.in-telegram .wn-hero { padding-top: calc(var(--header-h) + var(--tg-top, 0px) + 40px) !important; }
