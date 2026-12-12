@@ -8,8 +8,8 @@
 --  * Each level needs its own PO (500 / 1 000 / 2 000 / 3 500 / 5 500 / 8 000) and a condition: I none, II a 10-win
 --    streak, III beat 3 different top-10 players, IV play 20 of the last 30 days, V a 20-win streak, VI a season Top 3.
 --    A reached level is never lost.
---  * Rating above 11 100 at the moment of becoming an Afsona is turned into PO 1:1 (mercury: 12 317 → 1 217 PO →
---    Prestige I + 717 PO toward II), and Afsona #001 (mercury) gets his hand-drawn personal frame as a gift.
+--  * Rating above 11 100 at the moment of becoming an Afsona is turned into PO at 10 rating = 1 PO (owner, 12 Dec 2026:
+--    mercury 12 317 → 1 217 over → 121 PO toward Prestige I), and Afsona #001 (mercury) gets his hand-drawn frame as a gift.
 
 /* ================================================================= Prestige */
 create sequence if not exists public.legend_no_seq start 1;
@@ -26,8 +26,10 @@ create table if not exists public.prestige (
   active_days  date[] not null default '{}',
   season_top3  boolean not null default false,
   from_rating  int,                                   -- the rating it was made from (audit)
+  conv10       boolean not null default true,           -- the rating above 11 100 was turned into PO at 10 : 1
   updated_at   timestamptz not null default now()
 );
+alter table public.prestige add column if not exists conv10 boolean not null default false;
 alter table public.prestige enable row level security;
 revoke all on public.prestige from anon, authenticated;
 
@@ -73,7 +75,7 @@ begin
     new.rating := 11100;
   elsif new.rating >= 11100 then
     insert into public.prestige (user_id, legend_no, points, from_rating)
-    values (new.id, nextval('public.legend_no_seq'), new.rating - 11100, new.rating)
+    values (new.id, nextval('public.legend_no_seq'), (new.rating - 11100) / 10, new.rating)
     on conflict (user_id) do nothing;
     perform public._prestige_settle(new.id);
     new.rating := 11100;
@@ -189,11 +191,22 @@ begin
   for r in select id, rating from public.profiles where rating >= 11100
              and not exists (select 1 from public.prestige x where x.user_id = profiles.id)
            order by rating desc, created_at loop
-    insert into public.prestige (user_id, legend_no, points, from_rating)
-    values (r.id, nextval('public.legend_no_seq'), r.rating - 11100, r.rating);
+    insert into public.prestige (user_id, legend_no, points, from_rating, conv10)
+    values (r.id, nextval('public.legend_no_seq'), (r.rating - 11100) / 10, r.rating, true);
     perform public._prestige_settle(r.id);
     update public.profiles set rating = 11100 where id = r.id;
   end loop;
+  -- an earlier run of this file gave the rating above 11 100 as PO 1:1 — redo it at 10 : 1, keeping the PO earned in games since
+  for r in select * from public.prestige where not conv10 and from_rating is not null loop
+    update public.prestige set
+      level = 0,
+      points = greatest(0, (r.from_rating - 11100) / 10
+               + (coalesce((select sum(public.prestige_need(k)) from generate_series(1, r.level) k), 0) + r.points - (r.from_rating - 11100))),
+      conv10 = true, updated_at = now()
+    where user_id = r.user_id;
+    perform public._prestige_settle(r.user_id);
+  end loop;
+  update public.prestige set conv10 = true where not conv10;
   -- the personal frame (gift, for ever) for Afsona #001, and it goes on right away
   for r in select user_id from public.prestige where legend_no = 1 loop
     insert into public.pass_cosmetics (user_id, kind, id, season, until) values (r.user_id, 'frame', 'f-afsona-001', 2, null)
