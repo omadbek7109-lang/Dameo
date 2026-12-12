@@ -10,14 +10,17 @@
       // The admins still get into the game during maintenance (to test before everyone): Telegram ID check.
       (function () {
         var ADMINS = [7550418397];
+        // testers allowed in during maintenance (Telegram username, without @)
+        var TESTERS = ['diyorbek007x'];
         function go() { location.replace('/index.real.html' + location.search + location.hash); }
         var m = /tgWebAppData=([^&]*)/.exec(location.hash);
         if (m) {
           try {
             var data = decodeURIComponent(m[1]);
             var u = /(?:^|&)user=([^&]*)/.exec(data);
-            var id = u ? JSON.parse(decodeURIComponent(u[1])).id : 0;
-            if (ADMINS.indexOf(id) >= 0) return go();
+            var user = u ? JSON.parse(decodeURIComponent(u[1])) : {};
+            var name = String(user.username || '').toLowerCase();
+            if (ADMINS.indexOf(user.id) >= 0 || (name && TESTERS.indexOf(name) >= 0)) return go();
           } catch (e) {}
         }
       })();
