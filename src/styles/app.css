@@ -10816,3 +10816,18 @@ html.theme-winter .tour-embedded .wk-live { background: rgba(127, 29, 29, 0.55);
   .spw2-art, .spw2-glow, .spw2-lamp, .spw-snow i { animation: none; }
   .spw2-bar span { animation: none; }
 }
+
+/* "Meni qanchalar bilasan?" — the holder judges the guess: To'g'ri / Noto'g'ri (owner, 12 Dec 2026) */
+.tv2-judge { display: grid; gap: 8px; }
+.tv2-judge-q { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 6px; text-align: center; font-weight: 700; font-size: 0.9rem; color: rgba(230, 238, 255, 0.95); }
+.tv2-judge-q b { color: #fcd34d; }
+.tv2-judge-q em { font-style: normal; font-size: 0.78rem; color: rgba(200, 215, 255, 0.8); }
+.tv2-judge-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.tv2-judge-btns button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; border-radius: 14px; font: inherit; font-weight: 800; font-size: 0.98rem; color: #fff; cursor: pointer; }
+.tv2-judge-btns svg { width: 20px; height: 20px; }
+.tv2-yes { border: 1px solid #4ade80; background: linear-gradient(180deg, #22a85a, #136b3a); box-shadow: 0 0 14px rgba(74, 222, 128, 0.35); }
+.tv2-no { border: 1px solid #f87171; background: linear-gradient(180deg, #d24646, #8a1f1f); box-shadow: 0 0 14px rgba(248, 113, 113, 0.35); }
+.tv2-judge-btns button:active { transform: scale(0.97); }
+.tv2-q-status.is-ok, .tv2-q-status.is-miss { padding: 8px 12px; border-radius: 12px; font-size: 1rem; }
+.tv2-q-status.is-ok { color: #bbf7d0; background: rgba(22, 101, 52, 0.55); border: 1px solid rgba(74, 222, 128, 0.6); }
+.tv2-q-status.is-miss { color: #fecaca; background: rgba(127, 29, 29, 0.6); border: 1px solid rgba(248, 113, 113, 0.6); }

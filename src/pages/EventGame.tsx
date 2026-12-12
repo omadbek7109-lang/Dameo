@@ -98,8 +98,9 @@ function finalResult(s: GameState, mode: EventMode): GameState {
 }
 
 type Phase = 'ask' | 'secret' | 'guess' | 'reveal' | 'move' | 'next' | 'over';
-const SECRET_MS = 20_000;
-const GUESS_MS = 15_000;
+/** trivia: the guesser picks an answer (phase 'secret'), then the holder judges it (phase 'guess') */
+const GUESS_MS = 20_000;
+const JUDGE_MS = 15_000;
 
 export function EventGame({ mode, online }: { mode: EventMode; online?: OnlineCtx }) {
   // vs the bot I am always white; online the host is white and the guest black
@@ -152,11 +153,10 @@ export function EventGame({ mode, online }: { mode: EventMode; online?: OnlineCt
   const order = useMemo(() => triviaOrder(seed), [seed]);
   const [tq, setTq] = useState<TriviaQ | null>(null);
   const [tk, setTk] = useState(0);
-  const [tSecret, setTSecret] = useState<number | null>(null);
   const [tGuess, setTGuess] = useState<number | null>(null);
   const [tRes, setTRes] = useState<{ ok: boolean; sec: number; g: number } | null>(null);
   const [tHist, setTHist] = useState<Array<{ ok: boolean; mine: boolean }>>([]);
-  const tMsgs = useRef({ ready: new Set<number>(), swap: new Map<number, number>(), guess: new Map<number, number>(), res: new Map<number, { ok: boolean; sec: number; g: number }>() });
+  const tMsgs = useRef({ ready: new Set<number>(), swap: new Map<number, number>(), guess: new Map<number, { i: number; k: number }>(), res: new Map<number, { ok: boolean; sec: number; g: number }>() });
   const token = useRef(0);
   /* online: question counter (both phones count the same), the opponent's answers by question, his moves */
   const qn = useRef(0);
@@ -363,7 +363,7 @@ export function EventGame({ mode, online }: { mode: EventMode; online?: OnlineCt
       else if (ev === 'bye') setGone(true);
       else if (ev === 'tready') tMsgs.current.ready.add(Number(p.qn));
       else if (ev === 'tswap') tMsgs.current.swap.set(Number(p.qn), Number(p.k));
-      else if (ev === 'tguess') tMsgs.current.guess.set(Number(p.qn), Number(p.i));
+      else if (ev === 'tguess') tMsgs.current.guess.set(Number(p.qn), { i: Number(p.i), k: Number(p.k ?? 0) });
       else if (ev === 'tres') tMsgs.current.res.set(Number(p.qn), { ok: !!p.ok, sec: Number(p.sec), g: Number(p.g) });
       else return;
       setRtick((x) => x + 1);
@@ -408,8 +408,12 @@ export function EventGame({ mode, online }: { mode: EventMode; online?: OnlineCt
     navigate('/event');
   };
 
-  /* ---------------- trivia: holder marks his real answer, the mover guesses it ---------------- */
-  const iHold = trivia && asker !== HUMAN; // the question is about me
+  /* ---------------- trivia (owner, 12 Dec 2026) ----------------
+     The question is about the holder. Phase 'secret': the guesser picks one of the 4 answers (the holder may swap the
+     question until then). Phase 'guess': the holder sees the pick and presses To'g'ri / Noto'g'ri.
+     To'g'ri → the guesser moves ("Topdik, endi yuramiz!"); Noto'g'ri → he can't move ("Topolmagan ko'rinasiz") and the
+     next question goes to the other side. Each step has a timer; only the phone that owns the step decides on timeout. */
+  const iHold = trivia && asker !== HUMAN; // the question is about me — I judge
   const tDeadline = useRef(0); // set together with `deadline`, read synchronously by the timeout check
   const setTDeadline = (ms: number) => {
     tDeadline.current = Date.now() + ms;
@@ -420,26 +424,25 @@ export function EventGame({ mode, online }: { mode: EventMode; online?: OnlineCt
     qn.current++;
     setTk(0);
     setTq(triviaAt(order, qn.current, 0));
-    setTSecret(null);
     setTGuess(null);
     setTRes(null);
-    setTDeadline(SECRET_MS);
+    setTDeadline(GUESS_MS);
     quizSound('question');
     setRtick((x) => x + 1); // look at messages that came early
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [trivia, phase === 'secret' ? `${phase}:${asker}:${round}` : phase]);
   const revealT = useCallback(
-    (ok: boolean, sec: number, g: number, guesser: Color) => {
+    (ok: boolean, g: number, guesser: Color) => {
       tDeadline.current = 0;
-      setTRes({ ok, sec, g });
-      if (sec >= 0) setTHist((h) => [...h, { ok, mine: guesser === HUMAN }]);
+      setTRes({ ok, sec: ok ? g : -2, g });
+      setTHist((h) => [...h, { ok, mine: guesser === HUMAN }]);
       setPhase('reveal');
-      if (ok && sec >= 0) setScore((sc) => (guesser === HUMAN ? { ...sc, me: sc.me + 1 } : { ...sc, bot: sc.bot + 1 }));
+      if (ok) setScore((sc) => (guesser === HUMAN ? { ...sc, me: sc.me + 1 } : { ...sc, bot: sc.bot + 1 }));
       quizSound(ok ? 'right' : 'wrong');
       window.setTimeout(() => {
         setTq(null);
         if (!ok) {
-          setAsker(opp(guesser)); // missed → the move passes to the other player (he gets a question too)
+          setAsker(opp(guesser)); // missed → the guesser can't move; the other player gets a question
           setRound((r) => r + 1);
           setPhase('secret');
           return;
@@ -450,7 +453,7 @@ export function EventGame({ mode, online }: { mode: EventMode; online?: OnlineCt
         setGame((st) => (st.turn === m ? st : { ...st, turn: m }));
         setPhase('move');
         if (m === HUMAN) quizSound('go');
-      }, 1900);
+      }, 2300);
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [],
@@ -461,65 +464,75 @@ export function EventGame({ mode, online }: { mode: EventMode; online?: OnlineCt
     const n = qn.current;
     const M = tMsgs.current;
     if (!iHold) {
+      // guesser: the holder's verdict, or a swapped question (only before I answered)
       const r = M.res.get(n);
-      if (r) return revealT(r.ok, r.sec, r.g, asker);
+      if (r) return revealT(r.ok, r.g, asker);
       const k = M.swap.get(n);
-      if (phase === 'secret' && k !== undefined && k !== tk) {
+      if (phase === 'secret' && tGuess === null && k !== undefined && k !== tk) {
         setTk(k);
         setTq(triviaAt(order, n, k));
-        setTDeadline(SECRET_MS);
-      }
-      if (phase === 'secret' && M.ready.has(n)) {
-        setPhase('guess');
         setTDeadline(GUESS_MS);
       }
-    } else if (phase === 'guess' && tSecret !== null) {
+    } else if (phase === 'secret') {
+      // holder: the guesser's pick has come → judge it
       const g = M.guess.get(n);
       if (g !== undefined) {
-        const ok = g >= 0 && g === tSecret;
-        online.room.send('tres', { qn: n, sec: tSecret, g, ok });
-        revealT(ok, tSecret, g, asker);
+        if (g.k !== tk) {
+          setTk(g.k); // he answered the question before my last swap reached him — judge that one
+          setTq(triviaAt(order, n, g.k));
+        }
+        if (g.i < 0) {
+          online.room.send('tres', { qn: n, sec: -2, g: -1, ok: false }); // no answer in time = not guessed
+          revealT(false, -1, asker);
+        } else {
+          setTGuess(g.i);
+          setPhase('guess');
+          setTDeadline(JUDGE_MS);
+          haptic('move');
+        }
       }
     }
-  }, [trivia, online, phase, rtick, iHold, tk, tSecret, asker, order, revealT]);
+  }, [trivia, online, phase, rtick, iHold, tk, tGuess, asker, order, revealT]);
   // timeouts (only the phone that owns the step decides)
   useEffect(() => {
     if (!trivia || !online || !tDeadline.current || Date.now() < tDeadline.current) return;
     const n = qn.current;
-    if (phase === 'secret' && iHold && tSecret === null) {
-      online.room.send('tres', { qn: n, sec: -1, g: -1, ok: true }); // no answer marked → the mover just moves
-      revealT(true, -1, -1, asker);
-    } else if (phase === 'guess' && !iHold && tGuess === null) {
+    if (phase === 'secret' && !iHold && tGuess === null) {
       setTGuess(-1);
-      online.room.send('tguess', { qn: n, i: -1 });
+      online.room.send('tguess', { qn: n, i: -1, k: tk });
+      setPhase('guess');
+      setTDeadline(JUDGE_MS + 5000);
+    } else if (phase === 'guess' && iHold && tGuess !== null) {
+      judge(true); // the holder did not answer → benefit of the doubt, the guesser moves
     }
-  }, [trivia, online, now, phase, iHold, tSecret, tGuess, asker, revealT]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [trivia, online, now, phase, iHold, tGuess, asker, revealT]);
   const qPanel = useRef<HTMLElement | null>(null);
   useEffect(() => {
     if (!trivia || (phase !== 'secret' && phase !== 'guess')) return;
     qPanel.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }, [trivia, phase]);
-  const pickSecret = (i: number) => {
-    if (!online || phase !== 'secret' || !iHold || tSecret !== null) return;
-    setTSecret(i);
-    haptic('move');
-    online.room.send('tready', { qn: qn.current });
-    setPhase('guess');
-    setTDeadline(GUESS_MS);
+  /** the holder's verdict on the guesser's pick */
+  const judge = (ok: boolean) => {
+    if (!online || phase !== 'guess' || !iHold || tGuess === null || tGuess < 0) return;
+    haptic(ok ? 'move' : 'error');
+    online.room.send('tres', { qn: qn.current, sec: ok ? tGuess : -2, g: tGuess, ok });
+    revealT(ok, tGuess, asker);
   };
   const swapQ = () => {
-    if (!online || phase !== 'secret' || !iHold || tSecret !== null || tk >= SWAPS_PER_TURN) return;
+    if (!online || phase !== 'secret' || !iHold || tk >= SWAPS_PER_TURN || tMsgs.current.guess.has(qn.current)) return;
     const k = tk + 1;
     setTk(k);
     setTq(triviaAt(order, qn.current, k));
-    setTDeadline(SECRET_MS);
     online.room.send('tswap', { qn: qn.current, k });
   };
   const pickGuess = (i: number) => {
-    if (!online || phase !== 'guess' || iHold || tGuess !== null) return;
+    if (!online || phase !== 'secret' || iHold || tGuess !== null) return;
     setTGuess(i);
     haptic('move');
-    online.room.send('tguess', { qn: qn.current, i });
+    online.room.send('tguess', { qn: qn.current, i, k: tk });
+    setPhase('guess');
+    setTDeadline(JUDGE_MS + 5000); // the holder's time (shown) + a little for the network
   };
   useEffect(() => {
     if (trivia && !online) navigate('/event'); // two phones only
@@ -680,15 +693,19 @@ export function EventGame({ mode, online }: { mode: EventMode; online?: OnlineCt
     : trivia
       ? phase === 'secret'
         ? iHold
-          ? t('tv.sMark')
-          : t('tv.sWaitMark', { a: oppName })
+          ? t('tv.sWaitGuess', { a: oppName })
+          : t('tv.sGuess')
         : phase === 'guess'
           ? iHold
-            ? t('tv.sWaitGuess', { a: oppName })
-            : t('tv.sGuess')
+            ? t('tv.sJudge', { a: oppName })
+            : tGuess !== null && tGuess < 0
+              ? t('tv.sTimeUp')
+              : t('tv.sWaitJudge', { a: oppName })
           : phase === 'reveal' && tRes
-            ? tRes.sec < 0
-              ? t('tv.sNoMark')
+            ? tRes.g < 0 && !tRes.ok
+              ? iHold
+                ? t('tv.sOppMissed', { a: oppName })
+                : t('tv.sTimeUpMiss')
               : tRes.ok
                 ? iHold
                   ? t('tv.sOppGot', { a: oppName })
@@ -798,10 +815,10 @@ export function EventGame({ mode, online }: { mode: EventMode; online?: OnlineCt
     const asking = phase === 'secret' || phase === 'guess';
     const card = (isMe: boolean) => {
       const color = isMe ? HUMAN : BOT;
-      // who acts now: the holder marks (secret), the mover guesses (guess), then moves
+      // who acts now: the guesser picks (secret), the holder judges (guess), then the mover moves
       const holderIsThis = isMe ? iHold : !iHold;
-      const acting = !over && ((phase === 'secret' && holderIsThis) || (phase === 'guess' && !holderIsThis) || (phase === 'move' && mover === color));
-      const what = phase === 'secret' ? t('tv.cMarks') : phase === 'guess' ? t('tv.cGuesses') : t('tv.cMoves');
+      const acting = !over && ((phase === 'secret' && !holderIsThis) || (phase === 'guess' && holderIsThis) || (phase === 'move' && mover === color));
+      const what = phase === 'secret' ? t('tv.cGuesses') : phase === 'guess' ? t('tv.cMarks') : t('tv.cMoves');
       const name = isMe ? (me?.username ?? t('common.you')) : oppName;
       return (
         <div className={`tv2-pl ${isMe ? 'is-me' : 'is-opp'} ${acting ? 'is-acting' : ''}`}>
@@ -818,7 +835,7 @@ export function EventGame({ mode, online }: { mode: EventMode; online?: OnlineCt
               {acting ? (
                 asking ? (
                   <>
-                    {phase === 'secret' ? '🤫' : '🎯'} <em>⏱ {clock}</em>
+                    {phase === 'secret' ? '🎯' : '⚖️'} <em>⏱ {clock}</em>
                   </>
                 ) : (
                   what
@@ -882,10 +899,10 @@ export function EventGame({ mode, online }: { mode: EventMode; online?: OnlineCt
               <div className="tv2-opts">
                 {tq.o.map((o, i) => {
                   const reveal = phase === 'reveal' && tRes;
-                  const cls = reveal ? (i === tRes!.sec ? 'is-right' : i === tRes!.g ? 'is-wrong' : '') : (iHold ? tSecret === i : tGuess === i) ? 'is-picked' : '';
-                  const can = (phase === 'secret' && iHold && tSecret === null) || (phase === 'guess' && !iHold && tGuess === null);
+                  const cls = reveal ? (i === tRes!.g ? (tRes!.ok ? 'is-right' : 'is-wrong') : '') : tGuess === i ? 'is-picked' : '';
+                  const can = phase === 'secret' && !iHold && tGuess === null;
                   return (
-                    <button key={i} type="button" className={`tv2-opt ${cls}`} disabled={!can} onClick={() => (iHold ? pickSecret(i) : pickGuess(i))}>
+                    <button key={i} type="button" className={`tv2-opt ${cls}`} disabled={!can} onClick={() => pickGuess(i)}>
                       <span className="tv2-opt-l" aria-hidden="true">{'ABCD'[i]}</span>
                       <span className="tv2-opt-t">{o}</span>
                       {cls === 'is-right' && <LuCheck className="tv2-opt-i" aria-hidden="true" />}
@@ -895,15 +912,30 @@ export function EventGame({ mode, online }: { mode: EventMode; online?: OnlineCt
                   );
                 })}
               </div>
-              {phase === 'secret' && iHold && tSecret === null ? (
+              {phase === 'secret' && iHold ? (
                 <div className="tv2-q-foot">
                   <button type="button" className="tv-swap" onClick={swapQ} disabled={tk >= SWAPS_PER_TURN}>
                     🎲 {t('tv.swap', { n: SWAPS_PER_TURN - tk })}
                   </button>
-                  <small>🤫 {t('tv.secretNote')}</small>
+                  <small>⏳ {status}</small>
+                </div>
+              ) : phase === 'guess' && iHold && tGuess !== null && tGuess >= 0 ? (
+                <div className="tv2-judge">
+                  <p className="tv2-judge-q">
+                    {t('tv.picked', { a: oppName })} <b>{'ABCD'[tGuess]}) {tq.o[tGuess]}</b>
+                    <em>⏱ {clock}</em>
+                  </p>
+                  <div className="tv2-judge-btns">
+                    <button type="button" className="tv2-yes" onClick={() => judge(true)}>
+                      <LuCheck aria-hidden="true" /> {t('tv.right')}
+                    </button>
+                    <button type="button" className="tv2-no" onClick={() => judge(false)}>
+                      <LuX aria-hidden="true" /> {t('tv.wrong')}
+                    </button>
+                  </div>
                 </div>
               ) : (
-                <p className="tv2-q-status">{status}</p>
+                <p className={`tv2-q-status ${phase === 'reveal' && tRes ? (tRes.ok ? 'is-ok' : 'is-miss') : ''}`}>{status}</p>
               )}
             </>
           ) : (

@@ -166,8 +166,8 @@ function EventHub() {
             )}
             {mode.id === 'trivia' && (
               <ul className="ev-rules">
-                <li>🤫 {t('tv.r1')}</li>
-                <li>🎯 {t('tv.r2')}</li>
+                <li>🎯 {t('tv.r1')}</li>
+                <li>⚖️ {t('tv.r2')}</li>
                 <li>🎟 {t('tv.r3')}</li>
               </ul>
             )}
