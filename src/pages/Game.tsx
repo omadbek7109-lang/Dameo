@@ -382,6 +382,11 @@ function OnlineGame({ matchId }: { matchId: string }) {
   const activeGame = match?.status === 'active';
   const connRef = useRef(conn);
   connRef.current = conn;
+  // a live opponent's turn: their move may get lost on the live connection, so don't wait 20 s for it (it would eat
+  // most of my 30 s per move) — re-read the game after ~4 s without news
+  const livePvp = !!match && !match.vsBot && !match.virtual;
+  const livePvpRef = useRef(livePvp);
+  livePvpRef.current = livePvp;
   useEffect(() => {
     if (!activeGame) return;
     let downReads = 0; // re-reads while the live connection is down: 3 s → 6 s → 12 s (server load)
@@ -391,7 +396,8 @@ function OnlineGame({ matchId }: { matchId: string }) {
       const down = connRef.current !== 'open';
       if (!down) downReads = 0;
       const wait = down ? Math.min(12_000, 3_000 * 2 ** Math.min(downReads, 2)) : 20_000;
-      if ((down && quiet > wait) || (currentRtMode() === 'broadcast' && quiet > 20_000)) {
+      const oppTurn = livePvpRef.current && gRef.current.game.turn !== humanColorRef.current && !sending.current;
+      if ((down && quiet > wait) || (oppTurn && quiet > 4_000) || (currentRtMode() === 'broadcast' && quiet > 20_000)) {
         lastLive.current = Date.now();
         if (down) downReads++;
         void load();
