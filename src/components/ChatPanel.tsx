@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { LuMessageCircle, LuSend, LuX } from 'react-icons/lu';
+import { LuMessageCircle, LuSend, LuTriangleAlert, LuX } from 'react-icons/lu';
+import { isBlockedText } from '../services/chatFilter.ts';
+import { hasCardNumber, hasLink } from '../services/arenaChat.ts';
 import { useI18n } from '../i18n/index.tsx';
 import { EMOTES, type ChatMsg } from '../services/live.ts';
 
@@ -29,6 +31,7 @@ export function ChatPanel({ title, messages, myId, names, onSend, actions, heade
   const { t } = useI18n();
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
+  const [blocked, setBlocked] = useState(false);
   const [seen, setSeen] = useState(0);
   const list = useRef<HTMLDivElement>(null);
   const lastCount = useRef(messages.length);
@@ -47,6 +50,12 @@ export function ChatPanel({ title, messages, myId, names, onSend, actions, heade
 
   const send = async (kind: 'text' | 'emoji', body: string) => {
     if (!body.trim() || busy) return;
+    // the same rules as the Arena chat: swear words / insults / begging / ads, links and card numbers are not sent
+    if (kind === 'text' && (isBlockedText(body) || hasLink(body) || hasCardNumber(body))) {
+      setBlocked(true);
+      return;
+    }
+    setBlocked(false);
     setBusy(true);
     try {
       await onSend(kind, body);
@@ -99,14 +108,22 @@ export function ChatPanel({ title, messages, myId, names, onSend, actions, heade
                   </button>
                 ))}
               </div>
+              {blocked && (
+                <p className="achat-blocked" role="alert">
+                  <LuTriangleAlert className="achat-blocked-ico" aria-hidden="true" />
+                  <span>
+                    <b>{t('achat.blocked')}</b> {t('achat.blockedWhy')}
+                  </span>
+                </p>
+              )}
               <form
-                className="chat-input"
+                className={`chat-input ${blocked ? 'achat-input is-blocked' : ''}`}
                 onSubmit={(e: any) => {
                   e.preventDefault();
                   void send('text', text);
                 }}
               >
-                <input value={text} maxLength={200} onChange={(e: any) => setText(e.target.value)} placeholder={placeholder ?? t('chat.placeholder')} aria-label={t('chat.placeholder')} />
+                <input value={text} maxLength={200} onChange={(e: any) => (setText(e.target.value), blocked && setBlocked(false))} placeholder={placeholder ?? t('chat.placeholder')} aria-label={t('chat.placeholder')} />
                 <button className="btn btn-primary btn-sm" type="submit" disabled={busy || !text.trim()} aria-label={t('chat.send')}>
                   <LuSend />
                 </button>
