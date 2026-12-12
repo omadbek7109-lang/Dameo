@@ -52,7 +52,7 @@ export interface RoomConn {
 }
 
 /** one WebSocket + one Phoenix channel per room; reconnects with backoff and re-joins */
-export function openRoom(code: string): RoomConn {
+function openRealtimeRoom(code: string): RoomConn {
   const topic = `realtime:dameo-ev-${code}`;
   const listeners = new Set<(e: string, p: any) => void>();
   const statusL = new Set<(s: RoomStatus) => void>();
@@ -167,6 +167,94 @@ export function openRoom(code: string): RoomConn {
   };
 }
 
+/**
+ * The room connection the pages use: Realtime broadcast (fast) AND a copy through the database (0073: works even when
+ * the live connection is down). Every message carries an id, so whichever copy arrives second is dropped.
+ * The repeating hello messages go to the database at most every 3 s.
+ */
+export function openRoom(code: string): RoomConn {
+  const rt = openRealtimeRoom(code);
+  const me = Math.random().toString(36).slice(2, 10);
+  const seen = new Set<string>();
+  const listeners = new Set<(e: string, p: any) => void>();
+  const statusL = new Set<(s: RoomStatus) => void>();
+  let rtOpen = false;
+  let dbOpen = false;
+  let closed = false;
+  let after = 0;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const lastHello: Record<string, number> = {};
+  const status = () => statusL.forEach((f) => f(rtOpen || dbOpen ? 'open' : 'connecting'));
+  const deliver = (ev: string, p: any) => {
+    const id = p && typeof p._i === 'string' ? p._i : null;
+    if (id) {
+      if (seen.has(id)) return;
+      seen.add(id);
+      if (seen.size > 2000) seen.clear();
+    }
+    listeners.forEach((f) => {
+      try {
+        f(ev, p ?? {});
+      } catch (e) {
+        console.warn('[DAMEO room]', e);
+      }
+    });
+  };
+  const offRt = rt.on(deliver);
+  const offRtS = rt.onStatus((st) => {
+    rtOpen = st === 'open';
+    status();
+  });
+  const poll = async () => {
+    if (closed) return;
+    try {
+      const rows = await db.rpc<Array<{ id: number; sender: string; kind: string; payload: any }>>('event_room_relay_poll', { p_code: code, p_after: after });
+      if (!dbOpen) {
+        dbOpen = true;
+        status();
+      }
+      for (const r of rows ?? []) {
+        after = Math.max(after, r.id);
+        if (r.sender !== me) deliver(r.kind, r.payload);
+      }
+    } catch {
+      if (dbOpen) {
+        dbOpen = false;
+        status();
+      }
+    }
+    if (!closed) timer = setTimeout(poll, document.visibilityState === 'visible' ? 900 : 2500);
+  };
+  void poll();
+  return {
+    send(event, payload = {}) {
+      const p = { ...payload, _i: `${me}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}` };
+      rt.send(event, p);
+      if (event === 'host' || event === 'join' || event === 'ping') {
+        const now = Date.now();
+        if (now - (lastHello[event] ?? 0) < 3000) return;
+        lastHello[event] = now;
+      }
+      void db.rpc('event_room_relay_send', { p_code: code, p_sender: me, p_kind: event, p_payload: p }).catch(() => undefined);
+    },
+    on(cb) {
+      listeners.add(cb);
+      return () => listeners.delete(cb);
+    },
+    onStatus(cb) {
+      statusL.add(cb);
+      return () => statusL.delete(cb);
+    },
+    close() {
+      closed = true;
+      clearTimeout(timer);
+      offRt();
+      offRtS();
+      rt.close();
+    },
+  };
+}
+
 /** what EventGame needs to play a remote opponent */
 export interface OnlineCtx {
   room: RoomConn;
@@ -213,9 +301,26 @@ export interface RoomEvent {
   rating?: number;
 }
 /** room news on my private topic: someone wants to play (host), the host said yes / no (guest) */
-export function onRoomEvents(cb: (e: RoomEvent) => void): () => void {
+export function onRoomEvents(cb: (e: RoomEvent) => void, opts: { pollRequests?: boolean } = {}): () => void {
   let sub: Subscription | null = null;
   let closed = false;
+  // without Realtime: ask the server every few seconds whether anyone entered my code (0073)
+  const told = new Set<string>();
+  const pollId = opts.pollRequests
+    ? window.setInterval(() => {
+        if (document.visibilityState !== 'visible') return;
+        db.rpc<RoomEvent[]>('event_room_pending').then(
+          (list) =>
+            (list ?? []).forEach((e) => {
+              const key = `${e.code}:${e.name}`;
+              if (told.has(key)) return;
+              told.add(key);
+              cb(e);
+            }),
+          () => undefined,
+        );
+      }, 4000)
+    : 0;
   void onMyTopic((ev, p) => {
     if (ev === 'evroom' && p?.code && p?.kind) cb(p as RoomEvent);
   }).then((s) => {
@@ -224,6 +329,7 @@ export function onRoomEvents(cb: (e: RoomEvent) => void): () => void {
   });
   return () => {
     closed = true;
+    if (pollId) window.clearInterval(pollId);
     sub?.close();
   };
 }

@@ -25,11 +25,14 @@ export function EventInvitePopup() {
 
   useEffect(() => {
     if (mode !== 'live' || !me) return;
-    return onRoomEvents((e) => {
-      if (e.kind !== 'request' || e.code === activeHostRoom) return;
-      haptic('win');
-      setReq(e);
-    });
+    return onRoomEvents(
+      (e) => {
+        if (e.kind !== 'request' || e.code === activeHostRoom) return;
+        haptic('win');
+        setReq((cur) => (cur?.code === e.code ? cur : e));
+      },
+      { pollRequests: true },
+    );
   }, [mode, me?.id]);
   // the guest waits at most ~1 minute for an answer
   useEffect(() => {
