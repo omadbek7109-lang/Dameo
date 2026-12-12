@@ -18,6 +18,7 @@ import { COSMETIC_ART } from '../services/pass/core.ts';
 import { Avatar } from '../components/Avatar.tsx';
 import { VictoryFx } from '../components/VictoryFx.tsx';
 import { playSound } from '../services/sound.ts';
+import { SPECIAL_COSMETICS } from '../services/pass/core.ts';
 
 type PassTab = 'frame' | 'combo' | 'victory' | 'boost';
 const UZ_MONTHS = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr'];
@@ -105,11 +106,13 @@ export function Inventory() {
   };
   const passName = (k: PassTab, id: string) => {
     const r = pass?.rewards.find((x) => x.kind === k && x.value === id);
-    return r ? (lang === 'en' ? r.label_en : r.label_uz) : id;
+    const sp = SPECIAL_COSMETICS[id];
+    return r ? (lang === 'en' ? r.label_en : r.label_uz) : sp ? (lang === 'en' ? sp.en : sp.uz) : id;
   };
   const passNote = (k: PassTab, id: string) => {
     const r = pass?.rewards.find((x) => x.kind === k && x.value === id);
-    return r ? ((lang === 'en' ? r.note_en : r.note_uz) ?? '') : '';
+    const sp = SPECIAL_COSMETICS[id];
+    return r ? ((lang === 'en' ? r.note_en : r.note_uz) ?? '') : sp ? (lang === 'en' ? sp.note_en : sp.note_uz) : '';
   };
   const wearFrame = async (id: string | null) => {
     setBusy(id ?? 'off');

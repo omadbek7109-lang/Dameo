@@ -504,6 +504,16 @@ export const FRAME_FIT: Record<string, { x: number; y: number; w: number; h: num
   'f-s2-wood': { x: 0.1939, y: 0.1973, w: 0.5867, h: 0.5476 },
 };
 
+/** Cosmetics that are not Pass rewards (personal gifts): their names for the inventory */
+export const SPECIAL_COSMETICS: Record<string, { uz: string; en: string; note_uz: string; note_en: string }> = {
+  'f-afsona-001': {
+    uz: 'Afsona ramkasi',
+    en: 'Legend frame',
+    note_uz: "Shaxsiy sovg'a: Level 100 ga birinchi bo'lib yetgani uchun. Faqat sizda bor.",
+    note_en: 'A personal gift for being the first to reach Level 100. Only you have it.',
+  },
+};
+
 /** Frames with extra living layers over the art (PassFrame). None in the main app yet. */
 export const FRAME_FX: Record<string, 'royal' | 'dragon'> = {};
 
