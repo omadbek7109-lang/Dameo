@@ -1534,7 +1534,7 @@ export const uz = {
   'ev.bombTitle': "Bomba rejimi",
   'ev.fogTitle': "Tumanli o'yin",
   'ev.reverseTitle': "Teskari shashka",
-  'ev.bombDesc': "Boshida bomba yo'q: raqibning har 2 ta donasini urganingizda 1 ta bomba olasiz. Bir vaqtda faqat 1 ta bomba bo'ladi — yig'ib bo'lmaydi, ishlatib turing! Bomba yurish o'rniga istalgan raqib donasini portlatadi. Ehtiyot bo'ling — yonidagi katakka tushib, o'z donangizni ham uchirishi mumkin. Raqib uchun ham xuddi shunday.",
+  'ev.bombDesc': "Boshida bomba yo'q: raqibning har 2 ta donasini urganingizda 1 ta bomba olasiz. Bir vaqtda faqat 1 ta bomba bo'ladi — yig'ib bo'lmaydi, ishlatib turing! Bomba yurish o'rniga istalgan raqib donasini portlatadi. U aynan siz tanlagan donani uradi. Raqib uchun ham xuddi shunday.",
   'ev.fogDesc': "Raqib donalari faqat sizning donalaringizdan 2 katak masofada ko'rinadi. Qolgani tuman ichida — xotira va mantiq sinovi!",
   'ev.reverseDesc': "Hammasi teskari: maqsad — donalaringizdan qutulish! Birinchi bo'lib hamma donasidan ayrilgan (yoki yurolmay qolgan) yutadi. 40 yurishdan keyin donasi kam qolgan yutadi.",
   'ev.bombUse': "Bomba",

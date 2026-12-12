@@ -20,15 +20,8 @@ describe('Event modes', () => {
     expect(f[2 * 8 + 1]).toBe(false);
     expect(f[0 * 8 + 1]).toBe(true);
   });
-  test('bomb: hits the target most of the time, otherwise a diagonal neighbour on the board', () => {
-    expect(bombLanding(27, 0.9, 0)).toBe(27);
-    const miss = bombLanding(27, 0.1, 0.99);
-    expect([18, 20, 34, 36]).toContain(miss);
-    expect(bombLanding(1, 0.1, 0)).toBeGreaterThanOrEqual(0); // corner/edge stays on the board
-    for (let p = 0; p < 1; p += 0.1) {
-      const x = bombLanding(7, 0.05, p);
-      expect(x).toBeGreaterThanOrEqual(0);
-      expect(x).toBeLessThan(64);
-    }
+  test('bomb: always hits exactly the picked piece', () => {
+    for (const roll of [0, 0.05, 0.1, 0.5, 0.99]) for (const pick of [0, 0.5, 0.99]) expect(bombLanding(27, roll, pick)).toBe(27);
+    expect(bombLanding(7, 0, 0)).toBe(7);
   });
 });

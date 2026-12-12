@@ -26,7 +26,7 @@ import { SWAPS_PER_TURN, triviaAt, triviaOrder, type TriviaQ } from '../services
 export type EventMode = 'quiz' | 'kings' | 'bomb' | 'fog' | 'reverse' | 'trivia';
 const LIMITS: Partial<Record<EventMode, number>> = { kings: 60, reverse: 80 };
 const opp = (c: Color): Color => (c === 'w' ? 'b' : 'w');
-const BOMB_MISS = 0.3; // a bomb lands on a diagonal neighbour 30% of the time (it may hit your own piece)
+const BOMB_MISS = 0; // owner, 12 Dec 2026: the bomb always hits exactly the piece you picked (was a 30% miss onto a neighbour)
 
 /** Tumanli o'yin: a square is clear only within 2 steps (any direction) of one of your pieces */
 export function fogMask(board: Cell[], me: Color): boolean[] {
@@ -39,7 +39,7 @@ export function fogMask(board: Cell[], me: Color): boolean[] {
   });
 }
 
-/** where a bomb thrown at `target` lands: usually there, sometimes on a diagonal neighbour */
+/** where a bomb thrown at `target` lands: exactly there (BOMB_MISS = 0); kept as a function in case a miss chance comes back */
 export function bombLanding(target: number, roll: number, pick: number): number {
   if (roll >= BOMB_MISS) return target;
   const r = Math.floor(target / 8);

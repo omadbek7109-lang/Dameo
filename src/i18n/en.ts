@@ -1536,7 +1536,7 @@ export const en: Record<TKey, string> = {
   'ev.bombTitle': "Bomb mode",
   'ev.fogTitle': "Fog of war",
   'ev.reverseTitle': "Giveaway checkers",
-  'ev.bombDesc': "No bomb at the start: every 2 enemy pieces you capture give you 1 bomb. You can hold only 1 — no saving up, use it! Instead of a move, a bomb blows up any enemy piece. Careful — it may land next door and hit your own piece. Same rules for the opponent.",
+  'ev.bombDesc': "No bomb at the start: every 2 enemy pieces you capture give you 1 bomb. You can hold only 1 — no saving up, use it! Instead of a move, a bomb blows up any enemy piece. It hits exactly the piece you pick. Same rules for the opponent.",
   'ev.fogDesc': "Enemy pieces show only within 2 squares of yours. The rest hides in the fog — a test of memory and logic!",
   'ev.reverseDesc': "Everything is upside down: get rid of your pieces! The first to lose them all (or be blocked) wins. After 40 moves each, fewer pieces wins.",
   'ev.bombUse': "Bomb",
