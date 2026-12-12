@@ -177,6 +177,7 @@ function DashboardTab({ superAdmin = false }: { superAdmin?: boolean }) {
     [L('Jami tushum', 'Total revenue'), `⭐ ${d.stars_total}`],
     [L('Coins muomalada', 'Coins in circulation'), `🪙 ${coins(d.coins_circulation)}`],
     [L('Bugungi xaridlar', 'Purchases today'), d.purchases_today],
+    [L('Bugun Event chiptalar', 'Event tickets today'), `⭐ ${d.tickets_sold_today ?? 0} ta (${d.tickets_stars_today ?? 0}⭐) · so'm ${d.tickets_som_today ?? 0} ta`],
     [L('Ochiq shikoyatlar', 'Open reports'), d.reports_open],
     [L('Cheklangan akkauntlar', 'Restricted accounts'), d.banned],
   ];

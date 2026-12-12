@@ -22,6 +22,9 @@ export interface Dashboard {
   stars_total: number;
   coins_circulation: number;
   purchases_today: number;
+  tickets_sold_today?: number;
+  tickets_stars_today?: number;
+  tickets_som_today?: number;
   reports_open: number;
   banned: number;
   live_viewers?: number;
