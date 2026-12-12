@@ -27,6 +27,7 @@ import { SbError } from '../services/supabase.ts';
 import type { MatchSummary, Player, RatingPoint } from '../types/models.ts';
 import { legendOf, useLegends } from '../services/legends.ts';
 import { LegendChip, PrestigeCard } from '../components/Legend.tsx';
+import { FRAME_FIT } from '../services/pass/core.ts';
 
 const HUES = [212, 262, 330, 8, 32, 150, 180, 100];
 
@@ -151,16 +152,22 @@ function ProfileView({ view }: { view: View }) {
       ]
     : [];
 
+  // a frame's art reaches past the photo: the avatar column takes the art's full width so it never covers the name
+  const fit = worn.frame ? FRAME_FIT[worn.frame] : undefined;
+  const avSize = fit ? Math.min(78, Math.floor(116 * fit.w)) : worn.frame ? 78 : 84;
+  const avBox = fit ? Math.round(avSize / fit.w) : 88;
+  void delta;
+
   return (
     <div className="page page-profile page-profile2">
       <DemoNotice text={own ? t('demo.profileNotice') : t('demo.otherProfileNotice')} />
 
       <section className={`card pf2-hero ${worn.background ? 'has-pbg' : ''}`}>
         <ProfileBg id={worn.background} />
-        <div className="pf2-top">
+        <div className="pf2-top" style={{ ['--av-w' as string]: `${avBox}px` }}>
           <div className={`pf2-avatar ${worn.frame ? 'has-frame' : ''}`}>
-            <PassFrame id={worn.frame} size={worn.frame ? 78 : 84}>
-              <Avatar name={p.username} seed={p.avatar} size={worn.frame ? 78 : 84} online={online} ring={rank === 1 ? 'gold' : undefined} userId={p.id} />
+            <PassFrame id={worn.frame} size={avSize}>
+              <Avatar name={p.username} seed={p.avatar} size={avSize} online={online} ring={rank === 1 ? 'gold' : undefined} userId={p.id} />
             </PassFrame>
           </div>
           {/* mockup: three compact rows — name (+ emoji, badge) · ID + level · online + title */}
@@ -213,7 +220,7 @@ function ProfileView({ view }: { view: View }) {
           <span className="pf2-strip-main">
             <span className="pf2-strip-val">{num(p.rating)}</span>
             <span className="pf2-strip-lbl">
-              {t('common.rating')} {delta !== undefined && delta !== 0 && <Delta value={delta} />}
+              {t('common.rating')}
             </span>
           </span>
         </div>

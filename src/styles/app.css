@@ -10720,6 +10720,14 @@ html.theme-winter .wlb-tours .wlb-day-cta {
 }
 html.theme-winter .tour-embedded .wk-live { background: rgba(127, 29, 29, 0.55); }
 
+/* Profile hero (owner, 12 Dec 2026): a big frame (wings, wreath) gets its own room — the name is never under it;
+   a long name wraps to two lines instead of being cut */
+.pf2-top { grid-template-columns: var(--av-w, 88px) minmax(0, 1fr) !important; }
+.pf2-avatar.has-frame { width: var(--av-w, 88px); height: auto; min-height: var(--av-w, 88px); }
+.pf2-hero .pf2-name { align-items: flex-start; }
+.pf2-hero .pf2-name-text { white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.12; }
+.pf2-strip-lbl { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
 /* ---------- Winter Season 02 intro (boot splash): the owner's art + snow + a gold bar ---------- */
 .splash.splash-winter {
   position: fixed;
