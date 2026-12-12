@@ -66,6 +66,18 @@ export async function loadRecent(after = 0): Promise<ArenaMsg[]> {
   return (rows ?? []).filter(Boolean).map(fromServer);
 }
 
+/** the newest visible message (Arena home card preview); null when the chat is empty or offline */
+export async function loadLast(): Promise<ArenaMsg | null> {
+  try {
+    const rows = await db.rpc<ServerMsg[]>('arena_chat_recent', { p_after: 0, p_limit: 1 });
+    const hidden = reportedIds();
+    const list = (rows ?? []).filter(Boolean).map(fromServer).filter((m) => !hidden.has(m.id));
+    return list[list.length - 1] ?? null;
+  } catch {
+    return null;
+  }
+}
+
 /** merge new messages into the list (by id, in order), keeping the last KEEP */
 export function mergeMessages(list: ArenaMsg[], more: ArenaMsg[]): ArenaMsg[] {
   if (more.length === 0) return list;

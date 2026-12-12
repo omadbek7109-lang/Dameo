@@ -10587,6 +10587,8 @@ button.league-badge { appearance: none; background: none; border: 0; padding: 0;
 .wn-chat-title { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; font-weight: 800; font-size: 1rem; }
 .wn-chat-soon { padding: 1px 8px; border-radius: 999px; font-size: 0.66rem; font-weight: 900; color: #1b1405; background: var(--gold-metal, linear-gradient(180deg, #ffe38a, #e9a923)); }
 .wn-chat-sub { font-size: 0.78rem; color: #c9d3ee; }
+.wn-chat-last { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: #e4e9f8; }
+.wn-chat-last b { color: var(--wn-gold, #ffd76a); font-weight: 800; }
 .wn-chat-go { flex: none; color: var(--wn-gold, #ffd76a); font-size: 1.2rem; }
 
 /* Telegram fullscreen: nothing should start under the header — the header already includes Telegram's top area

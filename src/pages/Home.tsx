@@ -1,6 +1,6 @@
 import { LuArrowRight, LuBot, LuChartColumn, LuFlame, LuGift, LuGraduationCap, LuStar, LuTrophy, LuUsers, LuZap } from 'react-icons/lu';
-import { useEffect, useState } from 'react';
-import { onlineCount } from '../services/arenaChat.ts';
+import { useEffect, useRef, useState } from 'react';
+import { loadLast, onChat, onlineCount, type ArenaMsg } from '../services/arenaChat.ts';
 import { useToast } from '../components/Toast.tsx';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { Avatar } from '../components/Avatar.tsx';
@@ -44,12 +44,25 @@ export function Home() {
 
   const { toast } = useToast();
   const [chatOnline, setChatOnline] = useState(0);
+  // the newest Arena chat message on the card: people see the chat is alive and come in to read it
+  const [chatLast, setChatLast] = useState<ArenaMsg | null>(null);
+  const chatLastId = useRef<string | null>(null);
+  chatLastId.current = chatLast?.id ?? null;
   useEffect(() => {
     if (mode !== 'live') return;
     let alive = true;
     void onlineCount().then((n) => alive && setChatOnline(n));
+    const reload = () => void loadLast().then((m) => alive && setChatLast(m));
+    reload();
+    const sub = onChat(
+      (m) => alive && setChatLast(m),
+      (id) => {
+        if (alive && chatLastId.current === id) reload(); // deleted / hidden → show the one before it
+      },
+    );
     return () => {
       alive = false;
+      sub.close();
     };
   }, [mode]);
   if (isWinter()) {
@@ -129,7 +142,13 @@ export function Home() {
                 </span>
               )}
             </span>
-            <span className="wn-chat-sub">{t('home.chatSub')}</span>
+            {chatLast ? (
+              <span className="wn-chat-sub wn-chat-last">
+                <b>{chatLast.name}:</b> {chatLast.body || (chatLast.invite ? t('achat.invite') : '')}
+              </span>
+            ) : (
+              <span className="wn-chat-sub">{t('home.chatSub')}</span>
+            )}
           </span>
           <LuArrowRight className="wn-chat-go" aria-hidden="true" />
         </Link>
