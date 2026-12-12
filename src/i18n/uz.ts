@@ -1255,7 +1255,7 @@ export const uz = {
   'lg.tab': 'Afsonalar',
   'lg.title': 'Afsonalar',
   'lg.sub': "Level 100 ga yetgan o'yinchilar. Endi ular 6 bosqichli Prestige uchun kurashadi.",
-  'lg.tag': 'Afsona {no}',
+  'lg.tag': 'Afsona',
   'lg.card': 'Prestige',
   'lg.lockedLevel': 'Level 100 · abadiy',
   'lg.po': '{n} / {need} PO',

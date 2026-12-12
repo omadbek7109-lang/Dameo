@@ -34,7 +34,7 @@ select '  hozirgi mavsum: ' || n || ' (tugaydi ' || to_char(t1 at time zone 'Asi
 select '  Event: chipta narxlari kings ' || public._ticket_cost('kings') || ', quiz ' || public._ticket_cost('quiz') || ', trivia ' || public._ticket_cost('trivia');
 select '  Arena chat: jadval tayyor (' || count(*) || ' xabar)' from public.arena_chat_messages;
 select '  jonli yangilanish rejimi: ' || mode from public.rt_settings;
-select '  Afsonalar: ' || coalesce(string_agg(p.username || ' #' || lpad(s.legend_no::text, 3, '0') || ' Prestige ' || s.level || ' (' || s.points || ' PO)', ', '), 'hali yo''q') from public.prestige s join public.profiles p on p.id = s.user_id;
+select '  Afsonalar: ' || coalesce(string_agg(p.username || ' Prestige ' || s.level || ' (' || s.points || ' PO)', ', '), 'hali yo''q') from public.prestige s join public.profiles p on p.id = s.user_id;
 SQL
 
 # 3) bot functions (Stars ticket packs)

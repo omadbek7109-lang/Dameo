@@ -4,7 +4,7 @@ import { useAuth } from '../auth/AuthProvider.tsx';
 import { useI18n } from '../i18n/index.tsx';
 import { Link } from '../router.tsx';
 import { closestToLegend, legendBoard, legendOf, useLegends } from '../services/legends.ts';
-import { LEGEND_RATING, legendClose, legendTag } from '../services/prestige.ts';
+import { LEGEND_RATING, legendClose } from '../services/prestige.ts';
 import { levelOf } from '../services/levels.ts';
 import { Avatar } from './Avatar.tsx';
 import { LegendAvatar, PrestigeProgress, PrestigeRules, PrestigeStars, prestigeTitleKey } from './Legend.tsx';
@@ -54,7 +54,7 @@ function LegendsBoardDefault() {
                 <span className="lgb-main">
                   <span className="lgb-name">{player.username}</span>
                   <span className="lgb-title-line">
-                    {t('lg.tag', { no: legendTag(state.legendNo) })} · <b>{t(prestigeTitleKey(state.level))}</b>
+                    <b>{t(prestigeTitleKey(state.level))}</b>
                   </span>
                   <PrestigeStars level={state.level} />
                   <PrestigeProgress state={state} />

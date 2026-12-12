@@ -22,7 +22,7 @@ export function LegendAvatar({ player, state, size = 84 }: { player: Pick<Player
   const left = Math.round(box * ART.cx - size / 2);
   const top = Math.round(box * ART.cy - size / 2);
   return (
-    <span className={`lgf ${art ? 'lgf-art' : 'lgf-code'} lgf-p${state.level}`} style={{ width: box, height: box, ['--s' as string]: `${size}px` }} aria-label={`${player.username} · ${t('lg.tag', { no: legendTag(state.legendNo) })}`} role="img">
+    <span className={`lgf ${art ? 'lgf-art' : 'lgf-code'} lgf-p${state.level}`} style={{ width: box, height: box, ['--s' as string]: `${size}px` }} aria-label={`${player.username}`} role="img">
       <span className="lgf-av" style={{ left, top, width: size, height: size }}>
         <Avatar name={player.username} seed={player.avatar} size={size} />
       </span>

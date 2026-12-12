@@ -1257,7 +1257,7 @@ export const en: Record<TKey, string> = {
   'lg.tab': 'Legends',
   'lg.title': 'Legends',
   'lg.sub': 'Players who reached Level 100. Now they climb the 6-step Prestige ladder.',
-  'lg.tag': 'Legend {no}',
+  'lg.tag': 'Legend',
   'lg.card': 'Prestige',
   'lg.lockedLevel': 'Level 100 · forever',
   'lg.po': '{n} / {need} PO',
