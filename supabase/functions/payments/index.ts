@@ -113,6 +113,29 @@ Deno.serve(async (req) => {
     return json({ ok: true, order_id: order.order_id, link: link.result, stars: order.stars, tickets: order.tickets });
   }
 
+  // Rating back to 1200 for Stars (0076): only below 1200, once every 30 days; changed only on successful_payment
+  if (body?.action === 'rating_reset') {
+    const { data: order, error } = await admin.rpc('rating_reset_order_create', { p_user: uid });
+    if (error || !order) {
+      const msg = error?.message ?? '';
+      return json({ ok: false, error: /restricted/.test(msg) ? 'restricted' : /too soon/.test(msg) ? 'too-soon' : /not below/.test(msg) ? 'not-below' : /too many/.test(msg) ? 'too-many' : 'server' }, 400);
+    }
+    const en = body.lang === 'en';
+    const title = en ? 'Rating back to 1200 ↺' : 'Reyting 1200 ga qaytarish ↺';
+    const description = en
+      ? `Your rating (${order.rating}) is set back to 1200. Games, wins, coins and items stay. Once every 30 days.`
+      : `Reytingingiz (${order.rating}) 1200 ga qaytariladi. O'yinlar, g'alabalar, tangalar va buyumlar saqlanadi. 30 kunda bir marta.`;
+    const link = await botApi(token, 'createInvoiceLink', {
+      title,
+      description,
+      payload: `rr:${order.order_id}`,
+      currency: 'XTR',
+      prices: [{ label: title, amount: order.stars }],
+    });
+    if (!link?.ok) return json({ ok: false, error: 'telegram', detail: link?.description ?? null }, 502);
+    return json({ ok: true, order_id: order.order_id, link: link.result, stars: order.stars });
+  }
+
   // Event rooms (0070): a player asked to join a room and its host is not in the app → the bot tells the host (once per request)
   if (body?.action === 'room_notify') {
     const code = String(body.code ?? '').toUpperCase();

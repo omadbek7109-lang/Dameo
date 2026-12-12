@@ -12,7 +12,8 @@ import { LANGS, useI18n, type TKey } from '../i18n/index.tsx';
 import { Link, useRoute } from '../router.tsx';
 import { adminMe } from '../services/admin.ts';
 import { coins } from '../services/shop.ts';
-import { inTelegram } from '../services/telegram.ts';
+import { inTelegram, tg } from '../services/telegram.ts';
+import { buyRatingReset, RATING_RESET_PRICE, RATING_RESET_TARGET } from '../services/ratingReset.ts';
 import { useTheme } from '../theme/ThemeProvider.tsx';
 import { useAuthDialog } from './AuthDialog.tsx';
 import { Avatar, LevelBadge } from './Avatar.tsx';
@@ -49,7 +50,8 @@ export function MenuSheet() {
   const { t, lang, setLang } = useI18n();
   const { toast } = useToast();
   const { theme, toggle } = useTheme();
-  const { me, mode, signedIn, signOut } = useAuth();
+  const { me, mode, signedIn, signOut, refresh } = useAuth();
+  const [resetBusy, setResetBusy] = useState(false);
   const worn = useWorn(me?.id);
   const { openAuth } = useAuthDialog();
   const cos = useCosmetics();
@@ -202,7 +204,28 @@ export function MenuSheet() {
                 </button>
               ))}
             </div>
-
+            {mode === 'live' && signedIn && inTelegram && me && me.rating < RATING_RESET_TARGET && (
+              <button
+                className="btn btn-secondary btn-sm rating-reset-btn"
+                disabled={resetBusy}
+                onClick={async () => {
+                  const msg = t('reset.confirm', { r: me.rating, n: RATING_RESET_PRICE });
+                  const ok = await new Promise<boolean>((res) => (tg?.showConfirm ? tg.showConfirm(msg, res) : res(window.confirm(msg))));
+                  if (!ok) return;
+                  setResetBusy(true);
+                  const r = await buyRatingReset(lang === 'en' ? 'en' : 'uz');
+                  setResetBusy(false);
+                  if (r.ok) {
+                    toast('success', t('reset.done', { r: r.rating }));
+                    void refresh();
+                  } else if (r.error === 'too-soon') toast('info', t('reset.tooSoon', { d: r.nextAt ? new Date(r.nextAt).toLocaleDateString() : '' }));
+                  else if (r.error === 'pending') toast('info', t('reset.pending'));
+                  else if (r.error !== 'cancelled') toast('error', t('reset.failed'));
+                }}
+              >
+                ↺ {RATING_RESET_TARGET} · {RATING_RESET_PRICE}⭐
+              </button>
+            )}
           </div>
 
           {account && !inTelegram && (
