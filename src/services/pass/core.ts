@@ -495,6 +495,8 @@ export const FRAME_FIT: Record<string, { x: number; y: number; w: number; h: num
   'f-royal-wings': { x: 0.1688, y: 0.1875, w: 0.5844, h: 0.5437 },
   'f-gold-wings': { x: 0.2094, y: 0.2406, w: 0.5875, h: 0.575 },
   'f-crown-wings': { x: 0.2375, y: 0.2906, w: 0.5219, h: 0.4875 },
+  // Afsona #001 (mercury): his hand-drawn personal frame — the avatar circle sits at (0.499, 0.472), radius 0.327
+  'f-afsona-001': { x: 0.172, y: 0.145, w: 0.654, h: 0.654 },
   // Season 02 frames: the hole's bounding box; the photo is cut to the hole's own shape (FRAME_MASK)
   'f-s2-ice': { x: 0.1993, y: 0.1844, w: 0.6164, h: 0.5959 },
   'f-s2-crown': { x: 0.2031, y: 0.2788, w: 0.5955, h: 0.5215 },
@@ -533,6 +535,7 @@ export const COSMETIC_ART: Record<string, string> = {
   'bg-throne': 'pass/hall-throne.webp',
   'bg-throne-hall': 'pass/bg-throne-hall.webp',
   'cb-ice': 'pass/combo-ice.webp',
+  'f-afsona-001': 'frames/afsona-001.webp',
   // Season 02
   'f-s2-ice': 'pass/s2-f-ice.webp',
   'f-s2-crown': 'pass/s2-f-crown.webp',

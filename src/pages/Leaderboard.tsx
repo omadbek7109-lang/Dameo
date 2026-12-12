@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { everyActive } from '../services/telegram.ts';
-import { LuChartNoAxesColumnIncreasing, LuChevronLeft, LuChevronRight, LuCrown, LuSearch, LuTrendingUp, LuTrophy } from 'react-icons/lu';
+import { LuChartNoAxesColumnIncreasing, LuChevronLeft, LuChevronRight, LuCrown, LuGem, LuSearch, LuTrendingUp, LuTrophy } from 'react-icons/lu';
+import { LegendsBoard } from '../components/LegendsBoard.tsx';
+import { TourBoards } from '../components/TourBoards.tsx';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { Avatar, LevelBadge } from '../components/Avatar.tsx';
 import { EmptyState, ErrorState, Spinner } from '../components/States.tsx';
@@ -17,7 +19,7 @@ import { isWinter } from '../services/season.ts';
 
 const PAGE_SIZE = 10;
 
-type View = 'all' | 'top100' | 'tournaments';
+type View = 'all' | 'top100' | 'legends' | 'tournaments';
 
 export function Leaderboard({ initialTab }: { initialTab?: View } = {}) {
   const { t, num } = useI18n();
@@ -25,7 +27,7 @@ export function Leaderboard({ initialTab }: { initialTab?: View } = {}) {
   const { query } = useRoute();
   const qTab = query.get('tab');
   const winter = isWinter();
-  const view: View = initialTab ?? (qTab === 'tournaments' || qTab === 'top100' ? (qTab as View) : 'all');
+  const view: View = initialTab ?? (qTab === 'tournaments' || qTab === 'top100' || qTab === 'legends' ? (qTab as View) : 'all');
   const scope: Scope = view === 'top100' ? 'top100' : 'all';
   const setView = (v: View) => navigate(v === 'all' ? '/leaderboard' : `/leaderboard?tab=${v}`);
   const [input, setInput] = useState('');
@@ -131,10 +133,12 @@ export function Leaderboard({ initialTab }: { initialTab?: View } = {}) {
   const tabs: Array<{ id: View; label: string; Icon?: typeof LuTrophy }> = winter ? [
     { id: 'all', label: t('wlb.tabAll'), Icon: LuChartNoAxesColumnIncreasing },
     { id: 'top100', label: t('lb.top100'), Icon: LuCrown },
+    { id: 'legends', label: t('wlb.tabLegends'), Icon: LuGem },
     { id: 'tournaments', label: t('wlb.tabTours'), Icon: LuTrophy },
   ] : [
     { id: 'all', label: t('common.seeAll') },
     { id: 'top100', label: t('lb.top100') },
+    { id: 'legends', label: t('lg.tab') },
     { id: 'tournaments', label: t('daily.tab') },
   ];
 
@@ -148,7 +152,7 @@ export function Leaderboard({ initialTab }: { initialTab?: View } = {}) {
         {status}
       </div>
 
-      {!winter && meRow && signedIn && view !== 'tournaments' && (
+      {!winter && meRow && signedIn && view !== 'tournaments' && view !== 'legends' && (
         <div ref={meCardRef}>
           <MeCard p={meRow} total={data?.total ?? 0} topPct={topPct} ctxMe={me} friendIds={friendIds} />
         </div>
@@ -164,8 +168,12 @@ export function Leaderboard({ initialTab }: { initialTab?: View } = {}) {
       </div>
 
 
-      {view === 'tournaments' ? (
+      {view === 'tournaments' && winter ? (
+        <TourBoards />
+      ) : view === 'tournaments' ? (
         <Tournaments embedded />
+      ) : view === 'legends' ? (
+        <LegendsBoard />
       ) : (
         <>
           {winter && podium.length === 3 && !search && page === 0 && <WinterPodium top={podium.map((p) => ({ ...p, value: num(p.rating) }))} />}
@@ -226,7 +234,7 @@ export function Leaderboard({ initialTab }: { initialTab?: View } = {}) {
 
       {winter && meRow && signedIn && view === 'all' && <WinterMeBar p={meRow} topPct={topPct} ctxMe={me} friendIds={friendIds} />}
 
-      {!winter && meRow && signedIn && view !== 'tournaments' && !meCardVisible && (
+      {!winter && meRow && signedIn && view !== 'tournaments' && view !== 'legends' && !meCardVisible && (
         <button type="button" className="lb-mebar" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>
           <span className="lb-mebar-rank">#{num(meRow.rank)}</span>
           <Avatar userId={meRow.id} name={meRow.username} seed={meRow.avatar} size={30} />

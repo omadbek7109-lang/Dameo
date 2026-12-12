@@ -25,6 +25,8 @@ import { botUsername, haptic, openTelegramUrl, tg } from '../services/telegram.t
 import { loadPublicProfile } from '../services/profiles.ts';
 import { SbError } from '../services/supabase.ts';
 import type { MatchSummary, Player, RatingPoint } from '../types/models.ts';
+import { legendOf, useLegends } from '../services/legends.ts';
+import { LegendChip, PrestigeCard } from '../components/Legend.tsx';
 
 const HUES = [212, 262, 330, 8, 32, 150, 180, 100];
 
@@ -89,7 +91,9 @@ function ProfileView({ view }: { view: View }) {
   const [editing, setEditing] = useState(false);
   const [period, setPeriod] = useState<Period>('week');
   const online = own ? true : isOnline(p);
-  const lv = levelOf(p.rating);
+  useLegends();
+  const legend = legendOf(p.id);
+  const lv = levelOf(p.rating, { legend: !!legend });
   // DAMEO Pass cosmetics: in the beta only this device's own profile has them
   const worn = useWorn(p.id, own || backendConfigured);
   const shortId = p.id === 'local' ? 'LOCAL' : p.id.replace(/-/g, '').slice(0, 8).toUpperCase();
@@ -170,7 +174,8 @@ function ProfileView({ view }: { view: View }) {
               <button type="button" className="pf2-chip pf2-idchip" onClick={copyId} aria-label={t('pf.copyId')}>
                 ID: {shortId} <LuCopy />
               </button>
-              <LevelBadge rating={p.rating} label={(n) => t('level.short', { n })} />
+              <LevelBadge rating={p.rating} legend={!!legend} userId={p.id} label={(n) => t('level.short', { n })} />
+              {legend && <LegendChip state={legend} />}
               {worn.badge && (
                 <span className="pf2-chip pf2-badge-chip">
                   <BadgeArt id={worn.badge} size={22} />
@@ -306,7 +311,8 @@ function ProfileView({ view }: { view: View }) {
         )}
       </section>
 
-      {<section className="card level-card" aria-label={t('level.title')}>
+      {legend && <PrestigeCard player={p} state={legend} />}
+      {!legend && <section className="card level-card" aria-label={t('level.title')}>
         <div>
           <div className="level-num">{t('level.name', { n: lv.level })}</div>
           <div className="muted small">{lv.next === null ? t('level.max') : t('level.toNext', { n: lv.next - p.rating, next: lv.level + 1 })}</div>

@@ -24,7 +24,7 @@ docker exec "$DB" pg_dump -U postgres -d postgres -Fc > "$BK"
 echo "✓ zaxira: $BK ($(du -h "$BK" | cut -f1))"
 
 # 2) migrations
-for m in 0068_pass_season2_rating_booster 0069_event_arena_chat 0070_event_rooms; do
+for m in 0068_pass_season2_rating_booster 0069_event_arena_chat 0070_event_rooms 0071_prestige_tournaments; do
   curl -fsS "$RAW/supabase/migrations/$m.sql" | docker exec -i -e PGOPTIONS='-c client_min_messages=warning' "$DB" psql -U postgres -d postgres -v ON_ERROR_STOP=1 -q
   echo "✓ SQL: $m"
 done
@@ -34,6 +34,7 @@ select '  hozirgi mavsum: ' || n || ' (tugaydi ' || to_char(t1 at time zone 'Asi
 select '  Event: chipta narxlari kings ' || public._ticket_cost('kings') || ', quiz ' || public._ticket_cost('quiz') || ', trivia ' || public._ticket_cost('trivia');
 select '  Arena chat: jadval tayyor (' || count(*) || ' xabar)' from public.arena_chat_messages;
 select '  jonli yangilanish rejimi: ' || mode from public.rt_settings;
+select '  Afsonalar: ' || coalesce(string_agg(p.username || ' #' || lpad(s.legend_no::text, 3, '0') || ' Prestige ' || s.level || ' (' || s.points || ' PO)', ', '), 'hali yo''q') from public.prestige s join public.profiles p on p.id = s.user_id;
 SQL
 
 # 3) bot functions (Stars ticket packs)

@@ -6,6 +6,8 @@ import { levelOf, levelTier } from '../services/levels.ts';
 import { useFrames } from '../cosmetics/FramesProvider.tsx';
 import { isArtFrame, type FrameId } from '../services/frames.ts';
 import { PassFrame } from './PassArt.tsx';
+import { PrestigeBadge } from './PrestigeBadge.tsx';
+import { legendOf } from '../services/legends.ts';
 
 /** DAMEO Pass frames are 'f-…'; shop frames are 'dameo', 'champion' and the art slugs */
 const isPassFrame = (f: string | null | undefined): f is string => !!f && f.startsWith('f-');
@@ -109,8 +111,10 @@ function ChampionCrown({ size }: { size: number }) {
 const TIER_ICON: Record<number, IconType> = { 9: LuShield, 10: LuStar, 11: LuFlame, 12: LuSparkles, 13: LuGem, 14: LuSun, 15: LuCrown };
 
 /** "Lv 12" badge; it grows richer with the level: blue → violet → pink → gold → emerald → ruby → diamond → legend → … → MAX. */
-export function LevelBadge({ rating, label }: { rating: number; label: (n: number) => string }) {
-  const { level } = levelOf(rating);
+export function LevelBadge({ rating, label, legend, userId }: { rating: number; label: (n: number) => string; legend?: boolean; userId?: string | null }) {
+  const st = legendOf(userId);
+  const { level } = levelOf(rating, { legend: legend || !!st });
+  if (level >= 100) return <PrestigeBadge level={st?.level ?? 0} size={22} className="level-badge-max" />;
   const tier = levelTier(level);
   const Icon = TIER_ICON[tier];
   return (
