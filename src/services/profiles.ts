@@ -16,10 +16,20 @@ export async function loadLiveProfile(userId: string): Promise<LiveProfileBundle
     db.select<any>('match_history', { filter: { user_id: `eq.${userId}` }, order: 'ended_at.desc', limit: 50 }),
     db.select<any>('rating_history', { select: 'created_at,rating', filter: { user_id: `eq.${userId}` }, order: 'created_at.asc', limit: 200 }),
   ]);
-  if (!lb[0]) return null;
+  // an Afsona (Level 100, in Prestige) is not in the rating list any more — read the profile itself
+  let row = lb[0];
+  if (!row) {
+    const pr = await db.select<any>('profiles', {
+      select: 'id,username,avatar,rating,wins,losses,draws,last_seen,country,last_delta',
+      filter: { id: `eq.${userId}` },
+      limit: 1,
+    });
+    if (!pr[0]) return null;
+    row = { ...pr[0], rank: null };
+  }
   return {
-    player: fromRow(lb[0]),
-    rank: lb[0].rank ?? null,
+    player: fromRow(row),
+    rank: row.rank ?? null,
     matches: matches.map(
       (m: any): MatchSummary => ({
         id: m.match_id,

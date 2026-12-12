@@ -132,14 +132,14 @@ export function Leaderboard({ initialTab }: { initialTab?: View } = {}) {
 
   const tabs: Array<{ id: View; label: string; Icon?: typeof LuTrophy }> = winter ? [
     { id: 'all', label: t('wlb.tabAll'), Icon: LuChartNoAxesColumnIncreasing },
-    { id: 'top100', label: t('lb.top100'), Icon: LuCrown },
-    { id: 'legends', label: t('wlb.tabLegends'), Icon: LuGem },
     { id: 'tournaments', label: t('wlb.tabTours'), Icon: LuTrophy },
+    { id: 'legends', label: t('wlb.tabLegends'), Icon: LuGem },
+    { id: 'top100', label: t('lb.top100'), Icon: LuCrown },
   ] : [
     { id: 'all', label: t('common.seeAll') },
-    { id: 'top100', label: t('lb.top100') },
-    { id: 'legends', label: t('lg.tab') },
     { id: 'tournaments', label: t('daily.tab') },
+    { id: 'legends', label: t('lg.tab') },
+    { id: 'top100', label: t('lb.top100') },
   ];
 
   const order = podium.length === 3 ? [podium[1], podium[0], podium[2]] : podium;

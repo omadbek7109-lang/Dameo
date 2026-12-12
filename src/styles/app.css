@@ -10665,6 +10665,59 @@ html.theme-winter .pd-close { background: rgba(150, 175, 230, 0.16) !important; 
 .achat-mine .achat-more { align-self: center; }
 .achat-menu-mine { right: 0; left: auto; }
 
+/* Winter Turnirlar (owner, 12 Dec 2026): same glass as the rest of the winter UI — no purple boxes */
+html.theme-winter .wlb-tours .wlb-day,
+html.theme-winter .tour-embedded .wk-hero,
+html.theme-winter .tour-embedded .card,
+html.theme-winter .tour-embedded .wk-me {
+  background: var(--wn-glass) !important;
+  border: 1px solid var(--wn-edge) !important;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+html.theme-winter .wlb-tours .wlb-day-titles strong,
+html.theme-winter .tour-embedded .wk-hero h2,
+html.theme-winter .tour-embedded .dr-y-label { color: var(--wn-gold); }
+html.theme-winter .wlb-tours .wlb-day-ico,
+html.theme-winter .wlb-tours .wlb-day-ico svg { color: var(--wn-gold); }
+html.theme-winter .wlb-tours .wlb-day-meta,
+html.theme-winter .wlb-tours .wlb-day-me,
+html.theme-winter .wlb-tours .wlb-day-rule,
+html.theme-winter .wlb-tours .wlb-win-day,
+html.theme-winter .wlb-tours .wlb-row,
+html.theme-winter .tour-embedded .wk-countdown,
+html.theme-winter .tour-embedded .dr-prize,
+html.theme-winter .tour-embedded .wk-player {
+  background: rgba(10, 16, 40, 0.55) !important;
+  border-color: rgba(190, 210, 255, 0.18) !important;
+}
+html.theme-winter .wlb-tours .wlb-row.is-lead { border-color: rgba(243, 195, 90, 0.6) !important; box-shadow: 0 0 14px rgba(243, 195, 90, 0.18); }
+html.theme-winter .wlb-tours .wlb-win-date { color: var(--wn-gold); }
+/* sub-tabs: gold like the main tabs, one line each */
+html.theme-winter .wlb-subs { gap: 6px; }
+html.theme-winter .wlb-sub {
+  background: rgba(10, 16, 40, 0.55) !important;
+  border: 1px solid var(--wn-edge) !important;
+  color: #dfe7ff !important;
+  font-size: 0.74rem;
+  line-height: 1.15;
+  padding: 7px 8px;
+  white-space: normal;
+}
+html.theme-winter .wlb-sub.is-on {
+  background: var(--gold-metal, linear-gradient(180deg, #ffe38a, #e9a923)) !important;
+  color: #1b1405 !important;
+  border-color: rgba(255, 230, 160, 0.8) !important;
+  box-shadow: 0 0 14px rgba(243, 195, 90, 0.35) !important;
+}
+html.theme-winter .wlb-sub.is-on svg { color: #1b1405; }
+html.theme-winter .wlb-tours .wlb-day-cta {
+  background: var(--gold-metal, linear-gradient(180deg, #ffe38a, #e9a923)) !important;
+  color: #1b1405 !important;
+}
+html.theme-winter .tour-embedded .wk-live { background: rgba(127, 29, 29, 0.55); }
+
 /* ---------- Winter Season 02 intro (boot splash): the owner's art + snow + a gold bar ---------- */
 .splash.splash-winter {
   position: fixed;

@@ -24,7 +24,7 @@ docker exec "$DB" pg_dump -U postgres -d postgres -Fc > "$BK"
 echo "✓ zaxira: $BK ($(du -h "$BK" | cut -f1))"
 
 # 2) migrations
-for m in 0068_pass_season2_rating_booster 0069_event_arena_chat 0070_event_rooms 0071_prestige_tournaments; do
+for m in 0068_pass_season2_rating_booster 0069_event_arena_chat 0070_event_rooms 0071_prestige_tournaments 0072_afsona_matchmaking; do
   curl -fsS "$RAW/supabase/migrations/$m.sql" | docker exec -i -e PGOPTIONS='-c client_min_messages=warning' "$DB" psql -U postgres -d postgres -v ON_ERROR_STOP=1 -q
   echo "✓ SQL: $m"
 done
