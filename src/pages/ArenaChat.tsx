@@ -352,7 +352,7 @@ export function ArenaChat() {
                 <div className="achat-bubble achat-bubble-mine">
                   {m.replyTo && (
                     <span className="achat-quote">
-                      <b>{m.replyTo.name}</b> {m.replyTo.body}
+                      <b>@{m.replyTo.name}</b> {m.replyTo.body}
                     </span>
                   )}
                   {m.body}
@@ -380,6 +380,11 @@ export function ArenaChat() {
                       setMenu(m.id, e.currentTarget);
                     }}
                   >
+                    {m.replyTo && (
+                      <span className={`achat-quote ${me && m.replyTo.name === me.username ? 'achat-quote-me' : ''}`}>
+                        <b>@{m.replyTo.name}</b> {m.replyTo.body}
+                      </span>
+                    )}
                     {m.body}
                   </div>
                   <button
