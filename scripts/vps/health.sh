@@ -53,7 +53,7 @@ select '  ✅ Hajmi: ' || pg_size_pretty(pg_database_size('postgres'));
 select '  ' || case when n < m * 0.8 then '✅' else '⚠️' end || ' Ulanishlar: ' || n || ' / ' || m
   from (select count(*) n, current_setting('max_connections')::int m from pg_stat_activity) x;
 select '  ' || case when n = 0 then '✅ Uzoq so''rovlar yo''q' else '⚠️ 30 soniyadan uzoq so''rovlar: ' || n end
-  from (select count(*) n from pg_stat_activity where state = 'active' and now() - query_start > interval '30 seconds') x;
+  from (select count(*) n from pg_stat_activity where state = 'active' and backend_type = 'client backend' and query not ilike 'START_REPLICATION%' and now() - query_start > interval '30 seconds') x;
 select '  ✅ Hozir onlayn (3 daq): ' || count(*) from public.profiles where last_seen > now() - interval '3 minutes';
 select '  ✅ Hozir ketayotgan o''yinlar: ' || count(*) from public.matches where status = 'active' and coalesce(started_at, created_at) > now() - interval '30 minutes';
 SQL
