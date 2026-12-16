@@ -9290,7 +9290,7 @@ button.wlb-banner { cursor: pointer; }
 .wlb-banner-compact .wlb-banner-cup { width: 26%; max-width: 104px; }
 
 /* podium on snow */
-.wlb-podium { position: relative; width: 100%; aspect-ratio: 900 / 560; margin-top: 2px; }
+.wlb-podium { position: relative; width: 100%; aspect-ratio: 900 / 650; margin-top: 2px; }
 .wlb-podium-img { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: auto; filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.4)); }
 .wlb-pod {
   position: absolute;
@@ -9298,18 +9298,32 @@ button.wlb-banner { cursor: pointer; }
   flex-direction: column;
   align-items: center;
   gap: 1px;
-  width: 30%;
+  width: 33%;
   transform: translateX(-50%);
   text-decoration: none;
   color: #fff;
 }
-/* bottoms of the avatars sit on each snow cap (podium.webp: 900×352 at the bottom of a 900×560 box) */
-.wlb-pod-1 { left: 50%; bottom: 55%; }
-.wlb-pod-2 { left: 22.5%; bottom: 45%; }
-.wlb-pod-3 { left: 79%; bottom: 43%; }
+/* bottoms of the avatars sit on each snow cap (podium.webp: 900×352 at the bottom of a 900×650 box) */
+.wlb-pod-1 { left: 50%; bottom: 47%; z-index: 1; }
+.wlb-pod-2 { left: 20.5%; bottom: 38%; }
+.wlb-pod-3 { left: 79.5%; bottom: 36%; }
 .wlb-pod-crown { color: #ffd76a; font-size: 1.3rem; filter: drop-shadow(0 0 6px rgba(255, 215, 106, 0.7)); margin-bottom: -2px; }
-.wlb-pod-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 800; font-size: 0.8rem; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8); }
-.wlb-pod-val { font-size: 0.74rem; font-weight: 800; color: #ffe39a; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8); white-space: nowrap; }
+/* name + rating on a dark plate, clear of the frame's lower ornament: readable on the white snow */
+.wlb-pod-plate {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: 100%;
+  margin-top: 11px;
+  padding: 3px 7px 4px;
+  border-radius: 11px;
+  background: rgba(8, 14, 40, 0.86);
+  border: 1px solid rgba(255, 215, 106, 0.38);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.4);
+  line-height: 1.2;
+}
+.wlb-pod-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 800; font-size: 0.72rem; }
+.wlb-pod-val { font-size: 0.82rem; font-weight: 800; color: #ffd76a; white-space: nowrap; }
 
 /* rows */
 .wlb-h2 { font-family: var(--wn-serif); font-size: 1.1rem; color: #ffe39a; margin: 6px 2px 0; }
