@@ -1,5 +1,6 @@
 import { cached, invalidateCache } from './cache.ts';
 import type { Player } from '../types/models.ts';
+import { legendBoard, loadLegends } from './legends.ts';
 import { appActive } from './telegram.ts';
 import { backendConfigured } from './config.ts';
 import { DEMO_PLAYERS, isOnline } from './demoData.ts';
@@ -74,28 +75,72 @@ export async function fetchLeaderboard(q: LeaderboardQuery, ctx: LeaderboardCont
     return { rows: ranked.slice(start, start + q.pageSize), total: ranked.length, updatedAt: Date.now(), source: 'demo', me };
   }
   // the same page for 15 s (leaderboard_page is one of the heavier reads; a rating change invalidates it)
-  const { rows, total } = await cached(`lb:${q.scope}:${q.search.trim()}:${q.page}:${q.pageSize}`, 15_000, () => liveRows(q));
+  const { rows, total } = await cached(`lb:${q.scope}:${q.search.trim()}:${q.page}:${q.pageSize}`, 15_000, () => (q.scope === 'top100' ? top100Rows(q) : liveRows(q)));
   let me: RankedPlayer | undefined;
   if (ctx.me) {
     const mine = await cached(`lb:me:${ctx.me.id}:${ctx.me.rating}`, 15_000, () => db.select<DbRow>('leaderboard', { filter: { id: `eq.${ctx.me!.id}` }, limit: 1 }));
     if (mine[0]) me = { ...fromRow(mine[0]), rank: mine[0].rank };
+    if (q.scope === 'top100') {
+      const tops = await top100Legends();
+      const mineLegend = tops.find((p) => p.id === ctx.me!.id);
+      if (mineLegend) me = mineLegend;
+      else if (me && me.rank + tops.length <= 100) me = { ...me, rank: me.rank + tops.length };
+    }
   }
   return { rows, total, updatedAt: Date.now(), source: 'live', me };
 }
 
 async function liveRows(q: LeaderboardQuery): Promise<{ rows: RankedPlayer[]; total: number }> {
-  const limit = q.scope === 'top100' ? Math.max(0, Math.min(q.pageSize, 100 - q.page * q.pageSize)) : q.pageSize;
   const res = await db.rpc<Array<DbRow & { total_count: number }>>('leaderboard_page', {
     p_scope: q.scope,
     p_search: q.search.trim(),
-    p_limit: limit,
+    p_limit: q.pageSize,
     p_offset: q.page * q.pageSize,
   });
-  return {
-    rows: res.map((r) => ({ ...fromRow(r), rank: r.rank })),
-    total: q.scope === 'top100' ? Math.min(100, res[0]?.total_count ?? 0) : (res[0]?.total_count ?? 0),
-  };
+  return { rows: res.map((r) => ({ ...fromRow(r), rank: r.rank })), total: res[0]?.total_count ?? 0 };
 }
+
+/**
+ * Top 100 = the Afsonas first (#1 …), then the normal rating, its places moved down by the number of Afsonas.
+ * The general list ("Umumiy") never shows Afsonas: the server's leaderboard leaves them out.
+ * `normal(offset, limit)` reads the normal rating (already filtered by the search).
+ */
+export async function mergeTop100(
+  q: Pick<LeaderboardQuery, 'search' | 'page' | 'pageSize'>,
+  tops: RankedPlayer[],
+  normal: (offset: number, limit: number) => Promise<{ rows: RankedPlayer[]; total: number }>,
+): Promise<{ rows: RankedPlayer[]; total: number }> {
+  const s = q.search.trim().toLowerCase();
+  const head = tops.filter((p) => p.rank <= 100 && (!s || p.username.toLowerCase().includes(s)));
+  const start = q.page * q.pageSize;
+  const end = Math.min(start + q.pageSize, 100);
+  const first = head.slice(start, end);
+  const limit = Math.max(0, end - start - first.length);
+  const rest = await normal(Math.max(0, start - head.length), Math.max(1, limit)); // at least 1 row: it carries the total
+  const rows = rest.rows.slice(0, limit).map((p) => ({ ...p, rank: p.rank + tops.length }));
+  return { rows: [...first, ...rows.filter((p) => p.rank <= 100)], total: Math.min(100, head.length + rest.total) };
+}
+
+/** the Afsonas as rating rows (wins / losses / last seen come from their profiles) */
+function top100Legends(): Promise<RankedPlayer[]> {
+  return cached('lb:legends', 60_000, async () => {
+    await loadLegends();
+    const list = legendBoard();
+    if (!list.length) return [];
+    const rows = await db.select<DbRow>('profiles', { filter: { id: `in.(${list.map((e) => e.player.id).join(',')})` } });
+    const byId = new Map(rows.map((r) => [r.id, r]));
+    return list.map((e, i) => {
+      const r = byId.get(e.player.id);
+      return { ...(r ? fromRow(r) : e.player), lastDelta: undefined, rank: i + 1 }; // their rating is locked: no +/- shown
+    });
+  });
+}
+
+const top100Rows = async (q: LeaderboardQuery) =>
+  mergeTop100(q, await top100Legends(), async (offset, limit) => {
+    const res = await db.rpc<Array<DbRow & { total_count: number }>>('leaderboard_page', { p_scope: 'top100', p_search: q.search.trim(), p_limit: limit, p_offset: offset });
+    return { rows: res.map((r) => ({ ...fromRow(r), rank: r.rank })), total: res[0]?.total_count ?? 0 };
+  });
 
 /** Subscribe to rating changes; callback is debounced. Returns an unsubscribe function. */
 export function subscribeLeaderboard(onUpdate0: () => void, onStatus?: (s: ConnectionState) => void, relevant?: (r: { id: string; rating: number }) => boolean): () => void {

@@ -50,6 +50,12 @@ export function Leaderboard({ initialTab }: { initialTab?: View } = {}) {
     return () => io.disconnect();
   });
 
+  // Umumiy and Top 100 have different first places: never show one's rows under the other tab while loading
+  useEffect(() => {
+    setData(null);
+    setPodium([]);
+  }, [scope]);
+
   // debounce search
   useEffect(() => {
     const id = setTimeout(() => {
@@ -69,7 +75,7 @@ export function Leaderboard({ initialTab }: { initialTab?: View } = {}) {
       setError(false);
       try {
         const ctx = { me, friendIds };
-        const [pageData, top] = await Promise.all([fetchLeaderboard({ scope, search, page, pageSize: PAGE_SIZE }, ctx), fetchLeaderboard({ scope: 'all', search: '', page: 0, pageSize: 3 }, ctx)]);
+        const [pageData, top] = await Promise.all([fetchLeaderboard({ scope, search, page, pageSize: PAGE_SIZE }, ctx), fetchLeaderboard({ scope, search: '', page: 0, pageSize: 3 }, ctx)]);
         if (seq.current !== my) return;
         setData(pageData);
         setPodium(top.rows);
@@ -154,7 +160,7 @@ export function Leaderboard({ initialTab }: { initialTab?: View } = {}) {
 
       {!winter && meRow && signedIn && view !== 'tournaments' && view !== 'legends' && (
         <div ref={meCardRef}>
-          <MeCard p={meRow} total={data?.total ?? 0} topPct={topPct} ctxMe={me} friendIds={friendIds} />
+          <MeCard scope={scope} p={meRow} total={data?.total ?? 0} topPct={topPct} ctxMe={me} friendIds={friendIds} />
         </div>
       )}
 
@@ -248,19 +254,19 @@ export function Leaderboard({ initialTab }: { initialTab?: View } = {}) {
 
 /** "Where am I" card: rank, rating, top-%, and how many points to climb one place. */
 /** points needed to pass the player one place above */
-function useClimbGap(p: RankedPlayer, ctxMe: any, friendIds: string[]) {
+function useClimbGap(p: RankedPlayer, ctxMe: any, friendIds: string[], scope: Scope = 'all') {
   const [gap, setGap] = useState<number | null>(null);
   useEffect(() => {
     let on = true;
     if (p.rank <= 1) return;
-    fetchLeaderboard({ scope: 'all', search: '', page: p.rank - 2, pageSize: 1 }, { me: ctxMe, friendIds }).then(
+    fetchLeaderboard({ scope: p.rank <= 100 ? scope : 'all', search: '', page: p.rank - 2, pageSize: 1 }, { me: ctxMe, friendIds }).then(
       (r) => on && r.rows[0] && setGap(Math.max(1, r.rows[0].rating - p.rating + 1)),
       () => undefined,
     );
     return () => {
       on = false;
     };
-  }, [p.rank, p.rating]);
+  }, [p.rank, p.rating, scope]);
   return gap;
 }
 
@@ -288,9 +294,9 @@ function WinterMeBar({ p, topPct, ctxMe, friendIds }: { p: RankedPlayer; topPct:
   );
 }
 
-function MeCard({ p, total, topPct, ctxMe, friendIds }: { p: RankedPlayer; total: number; topPct: number | null; ctxMe: any; friendIds: string[] }) {
+function MeCard({ p, total, topPct, ctxMe, friendIds, scope }: { scope: Scope; p: RankedPlayer; total: number; topPct: number | null; ctxMe: any; friendIds: string[] }) {
   const { t, num } = useI18n();
-  const gap = useClimbGap(p, ctxMe, friendIds);
+  const gap = useClimbGap(p, ctxMe, friendIds, scope);
   return (
     <section className="lb-me" aria-label={t('lb.yourPosition')}>
       <div className="lb-me-left">
