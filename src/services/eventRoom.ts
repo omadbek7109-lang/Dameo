@@ -9,7 +9,8 @@
  *   host  → 'host'  {mode, name, hid}          every 1.5 s while waiting
  *   guest → 'join'  {gid, name}                 every 1.5 s until started
  *   host  → 'start' {gid, seed, mode, hname, gname}   (a second guest gets 'full')
- * In the game: 'mv' {n, from, path} · 'pick' {qn, i} (i = -1: time ran out) · 'bomb' {target, hit} · 'ping' · 'bye'
+ * In the game: 'mv' {n, from, path} · 'pick' {qn, i} (i = -1: time ran out) · 'bomb' {target, hit} · 'ping' · 'bye' (I left)
+ * · 'claim' (you were silent for 25 s, the game is mine) · 'chat' {uid, k, b, id, at} — chat only comes from the database
  */
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from './config.ts';
 import { db, onMyTopic, type Subscription } from './supabase.ts';
@@ -49,6 +50,10 @@ export interface RoomConn {
   on(cb: (event: string, payload: any) => void): () => void;
   onStatus(cb: (s: RoomStatus) => void): () => void;
   close(): void;
+}
+/** a room connection that knows when it last really heard from the server (tells "he is silent" from "I am offline") */
+export interface GameRoom extends RoomConn {
+  aliveAt(): number;
 }
 
 /** one WebSocket + one Phoenix channel per room; reconnects with backoff and re-joins */
@@ -172,7 +177,7 @@ function openRealtimeRoom(code: string): RoomConn {
  * the live connection is down). Every message carries an id, so whichever copy arrives second is dropped.
  * The repeating hello messages go to the database at most every 3 s.
  */
-export function openRoom(code: string): RoomConn {
+export function openRoom(code: string): GameRoom {
   const rt = openRealtimeRoom(code);
   const me = Math.random().toString(36).slice(2, 10);
   const seen = new Set<string>();
@@ -182,6 +187,7 @@ export function openRoom(code: string): RoomConn {
   let dbOpen = false;
   let closed = false;
   let after = 0;
+  let alive = Date.now();
   let timer: ReturnType<typeof setTimeout> | undefined;
   const lastHello: Record<string, number> = {};
   const status = () => statusL.forEach((f) => f(rtOpen || dbOpen ? 'open' : 'connecting'));
@@ -200,7 +206,10 @@ export function openRoom(code: string): RoomConn {
       }
     });
   };
-  const offRt = rt.on(deliver);
+  const offRt = rt.on((ev, p) => {
+    alive = Date.now();
+    if (ev !== 'chat') deliver(ev, p); // chat only through the server (0079): it checks bans, mutes and limits
+  });
   const offRtS = rt.onStatus((st) => {
     rtOpen = st === 'open';
     status();
@@ -209,13 +218,14 @@ export function openRoom(code: string): RoomConn {
     if (closed) return;
     try {
       const rows = await db.rpc<Array<{ id: number; sender: string; kind: string; payload: any }>>('event_room_relay_poll', { p_code: code, p_after: after });
+      alive = Date.now();
       if (!dbOpen) {
         dbOpen = true;
         status();
       }
       for (const r of rows ?? []) {
         after = Math.max(after, r.id);
-        if (r.sender !== me) deliver(r.kind, r.payload);
+        if (r.sender !== me) deliver(r.kind, r.kind === 'chat' ? { ...r.payload, id: r.id } : r.payload);
       }
     } catch {
       if (dbOpen) {
@@ -245,6 +255,7 @@ export function openRoom(code: string): RoomConn {
       statusL.add(cb);
       return () => statusL.delete(cb);
     },
+    aliveAt: () => alive,
     close() {
       closed = true;
       clearTimeout(timer);
@@ -256,12 +267,17 @@ export function openRoom(code: string): RoomConn {
 }
 
 /** what EventGame needs to play a remote opponent */
+/** write to the opponent (migration 0079); the message comes back to both players with the room's messages */
+export const roomChatSend = (code: string, kind: 'text' | 'emoji', body: string) => db.rpc('event_room_chat', { p_code: code, p_kind: kind, p_body: body });
+
 export interface OnlineCtx {
-  room: RoomConn;
+  room: GameRoom;
   me: 'w' | 'b';
   oppName: string;
   seed: number;
   code: string;
+  /** trivia question set both phones have: 1 = the first 30, 2 = all (an app opened before the update only knows 1) */
+  qset: number;
 }
 
 /* ---------------------------------------------------------------- the room on the server (migration 0070) */

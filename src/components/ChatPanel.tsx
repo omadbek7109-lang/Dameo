@@ -22,12 +22,14 @@ interface Props {
   onIncoming?: () => void;
   open: boolean;
   setOpen: (v: boolean) => void;
+  /** the open button stands where the panel is placed (a page header) instead of floating over the page */
+  inlineButton?: boolean;
   /** render system rows (offers) */
   renderSystem?: (m: ChatMsg) => ReactNode;
 }
 
 /** Compact chat: a floating button with an unread badge; opens as a bottom sheet on phones, a side card on desktop. */
-export function ChatPanel({ title, messages, myId, names, onSend, actions, headerExtra, canWrite, placeholder, onIncoming, open, setOpen, renderSystem }: Props) {
+export function ChatPanel({ title, messages, myId, names, onSend, actions, headerExtra, canWrite, placeholder, onIncoming, open, setOpen, renderSystem, inlineButton }: Props) {
   const { t } = useI18n();
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
@@ -66,14 +68,15 @@ export function ChatPanel({ title, messages, myId, names, onSend, actions, heade
   };
 
   // rendered into <body>: inside a page it would share main's stacking context and sit under the footer / tab bar
-  return createPortal(
+  const openButton = (
+    <button type="button" className={inlineButton ? 'icon-btn ev-chat-btn' : 'chat-fab'} onClick={() => setOpen(!open)} aria-label={title} aria-expanded={open}>
+      <LuMessageCircle />
+      {unread > 0 && <span className="notif-count">{unread > 9 ? '9+' : unread}</span>}
+    </button>
+  );
+  const sheet = createPortal(
     <>
-      {!open && (
-        <button className="chat-fab" onClick={() => setOpen(true)} aria-label={title}>
-          <LuMessageCircle />
-          {unread > 0 && <span className="notif-count">{unread > 9 ? '9+' : unread}</span>}
-        </button>
-      )}
+      {!open && !inlineButton && openButton}
       {open && (
         <section className="chat-sheet" aria-label={title}>
           <header className="chat-head">
@@ -136,5 +139,13 @@ export function ChatPanel({ title, messages, myId, names, onSend, actions, heade
       )}
     </>,
     document.body,
+  );
+  return inlineButton ? (
+    <>
+      {openButton}
+      {sheet}
+    </>
+  ) : (
+    sheet
   );
 }

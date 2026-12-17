@@ -12,6 +12,7 @@ import {
   type OnlineCtx, type RoomStatus,
 } from '../services/eventRoom.ts';
 import { haptic } from '../services/telegram.ts';
+import { QSET } from '../services/triviaQuestions.ts';
 import { EventGame } from './EventGame.tsx';
 
 const ONLINE_MODES: TicketMode[] = ['quiz', 'kings', 'reverse', 'bomb', 'fog', 'trivia'];
@@ -147,7 +148,7 @@ export function EventRoom() {
     const hello = () => {
       if (started) return;
       if (host) r.send('host', { mode: qMode, name: myName, hid: myId });
-      else if (hostMode) r.send('join', { gid: myId, name: myName });
+      else if (hostMode) r.send('join', { gid: myId, name: myName, qset: QSET });
     };
     hello();
     const timer = window.setInterval(hello, 1500);
@@ -160,12 +161,13 @@ export function EventRoom() {
           return;
         }
         const name = String(p.name ?? '').slice(0, 32) || '—';
-        r.send('start', { gid: guest, seed, mode: qMode, hname: myName, gname: name });
+        const qset = Math.min(QSET, Number(p.qset) || 1);
+        r.send('start', { gid: guest, seed, mode: qMode, hname: myName, gname: name, qset });
         if (!started) {
           started = true;
           void roomStarted(code);
           haptic('win');
-          setCtx({ mode: qMode as TicketMode, online: { room: r, me: 'w', oppName: name, seed, code } });
+          setCtx({ mode: qMode as TicketMode, online: { room: r, me: 'w', oppName: name, seed, code, qset } });
           setSt('started');
         }
         return;
@@ -173,7 +175,7 @@ export function EventRoom() {
       if (ev === 'host' && !started && isMode(p.mode)) {
         hostMode = p.mode;
         setRoomMode(p.mode);
-        r.send('join', { gid: myId, name: myName });
+        r.send('join', { gid: myId, name: myName, qset: QSET });
       } else if (ev === 'start' && isMode(p.mode)) {
         if (p.gid !== myId) {
           if (!started) setSt('full');
@@ -183,7 +185,7 @@ export function EventRoom() {
           started = true;
           void roomStarted(code);
           haptic('win');
-          setCtx({ mode: p.mode, online: { room: r, me: 'b', oppName: String(p.hname ?? '').slice(0, 32) || '—', seed: Number(p.seed), code } });
+          setCtx({ mode: p.mode, online: { room: r, me: 'b', oppName: String(p.hname ?? '').slice(0, 32) || '—', seed: Number(p.seed), code, qset: Math.min(QSET, Number(p.qset) || 1) } });
           setSt('started');
         }
       } else if (ev === 'full' && p.gid === myId && !started) setSt('full');
@@ -192,10 +194,9 @@ export function EventRoom() {
       off();
       offS();
       window.clearInterval(timer);
-      if (!started) {
-        r.send('bye');
-        window.setTimeout(() => r.close(), 300);
-      }
+      // (a started game says 'bye' itself, EventGame) — the connection is closed either way, it used to keep polling
+      if (!started) r.send('bye');
+      window.setTimeout(() => r.close(), 600);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [code, st === 'wait' || st === 'asking' || st === 'started']);

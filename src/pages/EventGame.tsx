@@ -15,6 +15,7 @@ import { OutOfTickets, TicketIcon, TicketShop } from '../components/EventTickets
 import { TICKET_COST, enterWithPass, spendTickets, useTickets } from '../services/eventTickets.ts';
 import type { OnlineCtx } from '../services/eventRoom.ts';
 import { SWAPS_PER_TURN, triviaAt, triviaOrder, type TriviaQ } from '../services/triviaQuestions.ts';
+import { EventChat } from '../components/EventChat.tsx';
 
 /**
  * DAMEO Event games, vs the bot or online by room code (tickets are charged by the server, event_enter):
@@ -68,6 +69,8 @@ function giveawayMove(s: GameState): Move | null {
 }
 
 const ASK_MS = 10_000;
+/** no signal from the opponent for this long → he left */
+const AWAY_MS = 25_000;
 const MUSIC_KEY = 'dameo.event.music';
 
 const prefixMatches = (path: number[], prefix: number[]) => prefix.every((p, i) => path[i] === p);
@@ -120,7 +123,7 @@ export function EventGame({ mode, online }: { mode: EventMode; online?: OnlineCt
   const [selected, setSelected] = useState<number | null>(null);
   const [prefix, setPrefix] = useState<number[]>([]);
   const [lastMove, setLastMove] = useState<{ from: number; to: number; path: number[] } | null>(null);
-  const [phase, setPhase] = useState<Phase>(quiz ? 'ask' : trivia ? 'secret' : 'move');
+  const [phaseNow, setPhase] = useState<Phase>(quiz ? 'ask' : trivia ? 'secret' : 'move');
   const [mover, setMover] = useState<Color>('w');
   const [q, setQ] = useState<QuizQuestion | null>(null);
   /** whose question it is now */
@@ -150,7 +153,7 @@ export function EventGame({ mode, online }: { mode: EventMode; online?: OnlineCt
   const [boom, setBoom] = useState<{ sq: number; key: number; miss: boolean } | null>(null);
   const deck = useMemo(() => questionDeck(seed), [seed]);
   /* trivia: the question about the holder (the player who is NOT about to move), his hidden answer, the guess */
-  const order = useMemo(() => triviaOrder(seed), [seed]);
+  const order = useMemo(() => triviaOrder(seed, online?.qset), [seed, online?.qset]);
   const [tq, setTq] = useState<TriviaQ | null>(null);
   const [tk, setTk] = useState(0);
   const [tGuess, setTGuess] = useState<number | null>(null);
@@ -163,8 +166,15 @@ export function EventGame({ mode, online }: { mode: EventMode; online?: OnlineCt
   const remotePicks = useRef(new Map<number, number>());
   const inbox = useRef<Array<{ t: 'mv'; from: number; path: number[] } | { t: 'bomb'; target: number; hit: number }>>([]);
   const [rtick, setRtick] = useState(0);
-  const [gone, setGone] = useState(false);
+  /** who left an unfinished game: the opponent (I win) or me — away for 25 s, the opponent took the win */
+  const [gone, setGone] = useState<null | 'opp' | 'me'>(null);
+  // somebody left → over, whatever step a message that came together with it would start
+  const phase: Phase = gone ? 'over' : phaseNow;
+  const goneRef = useRef(gone);
+  goneRef.current = gone;
   const lastSeen = useRef(Date.now());
+  /** seconds until a silent opponent loses (null = he is here); 'offline' = my own connection is down */
+  const [silent, setSilent] = useState<number | 'offline' | null>(null);
   const gameRef = useRef(game);
   gameRef.current = game;
   const idsRef = useRef(ids);
@@ -312,6 +322,7 @@ export function EventGame({ mode, online }: { mode: EventMode; online?: OnlineCt
     setPhase('reveal');
     if (ok) setScore((sc) => (who === HUMAN ? { ...sc, me: sc.me + 1 } : { ...sc, bot: sc.bot + 1 }));
     window.setTimeout(() => {
+      if (goneRef.current) return; // he left meanwhile: the result stays on screen
       const g = gameRef.current;
       // clear the old question first, so the next 'ask' never sees a stale answer or deadline
       setQ(null);
@@ -356,11 +367,13 @@ export function EventGame({ mode, online }: { mode: EventMode; online?: OnlineCt
     if (!online) return;
     lastSeen.current = Date.now();
     const off = online.room.on((ev, p) => {
+      if (ev === 'chat') return; // EventChat's (my own messages come back here too)
       lastSeen.current = Date.now();
       if (ev === 'mv' && Array.isArray(p.path)) inbox.current.push({ t: 'mv', from: Number(p.from), path: p.path.map(Number) });
       else if (ev === 'bomb') inbox.current.push({ t: 'bomb', target: Number(p.target), hit: Number(p.hit) });
       else if (ev === 'pick') remotePicks.current.set(Number(p.qn), Number(p.i));
-      else if (ev === 'bye') setGone(true);
+      else if (ev === 'bye') setGone((g) => g ?? 'opp');
+      else if (ev === 'claim') setGone((g) => g ?? 'me');
       else if (ev === 'tready') tMsgs.current.ready.add(Number(p.qn));
       else if (ev === 'tswap') tMsgs.current.swap.set(Number(p.qn), Number(p.k));
       else if (ev === 'tguess') tMsgs.current.guess.set(Number(p.qn), { i: Number(p.i), k: Number(p.k ?? 0) });
@@ -370,8 +383,21 @@ export function EventGame({ mode, online }: { mode: EventMode; online?: OnlineCt
     });
     const ping = window.setInterval(() => online.room.send('ping'), 4000);
     const watch = window.setInterval(() => {
-      if (Date.now() - lastSeen.current > 25_000) setGone(true); // no signal for 25 s → the opponent left
-    }, 2000);
+      if (overRef.current) return setSilent(null);
+      const t0 = Date.now();
+      if (t0 - online.room.aliveAt() > 7000) {
+        // I am the one without a connection (or the app was in the background): his 25 s start again when I am back
+        lastSeen.current = t0;
+        return setSilent('offline');
+      }
+      const quiet = t0 - lastSeen.current;
+      if (quiet > AWAY_MS) {
+        online.room.send('claim'); // if he comes back later, he sees why the game is over
+        setGone((g) => g ?? 'opp');
+        return setSilent(null);
+      }
+      setSilent(quiet > 10_000 ? Math.ceil((AWAY_MS - quiet) / 1000) : null);
+    }, 1000);
     return () => {
       off();
       window.clearInterval(ping);
@@ -399,14 +425,28 @@ export function EventGame({ mode, online }: { mode: EventMode; online?: OnlineCt
   useEffect(() => {
     if (!gone) return;
     setPhase((p) => {
-      if (p !== 'over') playSound('win');
+      if (p !== 'over') playSound(gone === 'opp' ? 'win' : 'loss');
       return 'over';
     });
   }, [gone]);
-  const leave = () => {
-    online?.room.send('bye');
-    navigate('/event');
-  };
+  // leaving an unfinished game in any way (back arrow, tab bar, closing the app) tells the opponent at once
+  const overRef = useRef(false);
+  overRef.current = phase === 'over';
+  useEffect(() => {
+    if (!online) return;
+    let said = false;
+    const bye = () => {
+      if (said || overRef.current) return; // a finished game is not "left": the last move must count
+      said = true;
+      online.room.send('bye');
+    };
+    window.addEventListener('pagehide', bye);
+    return () => {
+      window.removeEventListener('pagehide', bye);
+      bye();
+    };
+  }, [online]);
+  const leave = () => navigate('/event');
 
   /* ---------------- trivia (owner, 12 Dec 2026) ----------------
      The question is about the holder. Phase 'secret': the guesser picks one of the 4 answers (the holder may swap the
@@ -440,6 +480,7 @@ export function EventGame({ mode, online }: { mode: EventMode; online?: OnlineCt
       if (ok) setScore((sc) => (guesser === HUMAN ? { ...sc, me: sc.me + 1 } : { ...sc, bot: sc.bot + 1 }));
       quizSound(ok ? 'right' : 'wrong');
       window.setTimeout(() => {
+        if (goneRef.current) return; // he left meanwhile: the result stays on screen
         setTq(null);
         if (!ok) {
           setAsker(opp(guesser)); // missed → the guesser can't move; the other player gets a question
@@ -681,7 +722,8 @@ export function EventGame({ mode, online }: { mode: EventMode; online?: OnlineCt
   const counts = countPieces(game.board);
   const over = phase === 'over';
   const res = game.result;
-  const forfeit = gone && res.status === 'playing'; // the opponent left
+  const forfeit = gone === 'opp' && res.status === 'playing'; // the opponent left
+  const iLeft = gone === 'me' && res.status === 'playing'; // I was away too long
   const won = forfeit || (res.status === 'won' && res.winner === HUMAN);
   const lim = LIMITS[mode] ?? 0;
   const plyLeft = Math.max(0, lim - game.history.length);
@@ -781,13 +823,33 @@ export function EventGame({ mode, online }: { mode: EventMode; online?: OnlineCt
       </div>
     );
 
+  const musicBtn = (
+    <button type="button" className={`icon-btn ev-music ${music ? 'is-on' : ''}`} onClick={() => setMusic((v) => !v)} aria-label={t('ev.music')} aria-pressed={music}>
+      {music ? <LuMusic /> : <LuMusic2 />}
+    </button>
+  );
+  const tools = online ? (
+    <span className="ev-tools">
+      {musicBtn}
+      <EventChat online={online} />
+    </span>
+  ) : (
+    musicBtn
+  );
+  const silentNode = online && !over && silent !== null && (
+    <p className="ev-silent" role="status">
+      {silent === 'offline' ? t('ev.offline') : t('ev.oppSilent', { a: oppName, n: silent })}
+    </p>
+  );
+
   const overNode = over && (
 
         <div className="ev-over">
           <div className="ev-over-card">
             <span className="ev-over-ico">{res.status === 'draw' ? '🤝' : won ? '🏆' : '🙂'}</span>
-            <strong>{res.status === 'draw' ? t('ev.draw') : won ? t('ev.win') : t('ev.loss')}</strong>
-            {forfeit && <span className="ev-over-sub">{t('ev.oppGone')}</span>}
+            <strong>{res.status === 'draw' ? t('ev.draw') : won ? t('ev.win') : t(online ? 'ev.lossOpp' : 'ev.loss')}</strong>
+            {forfeit && <span className="ev-over-sub ev-over-why">{t('ev.oppGone', { a: oppName })}</span>}
+            {iLeft && <span className="ev-over-sub ev-over-why">{t('ev.iGone')}</span>}
             {(quiz || trivia) && <span className="ev-over-sub">{t(online ? 'ev.answersOpp' : 'ev.answers', { me: score.me, bot: score.bot })}</span>}
             {(mode === 'kings' || mode === 'reverse' || mode === 'bomb') && <span className="ev-over-sub">{t(online ? 'ev.piecesLeftOpp' : 'ev.piecesLeft', { me: counts[HUMAN], bot: counts[BOT] })}</span>}
             <div className="ev-over-btns">
@@ -861,11 +923,10 @@ export function EventGame({ mode, online }: { mode: EventMode; online?: OnlineCt
               <small>{t('tv.sub')}</small>
             </span>
           </span>
-          <button type="button" className={`icon-btn ev-music ${music ? 'is-on' : ''}`} onClick={() => setMusic((v) => !v)} aria-label={t('ev.music')} aria-pressed={music}>
-            {music ? <LuMusic /> : <LuMusic2 />}
-          </button>
+          {tools}
         </div>
 
+        {silentNode}
         <div className="tv2-players">
           {card(true)}
           <span className="tv2-vs" aria-hidden="true">VS</span>
@@ -967,11 +1028,10 @@ export function EventGame({ mode, online }: { mode: EventMode; online?: OnlineCt
           <LuArrowLeft />
         </button>
         <span className="ev-top-title">{t(TITLES[mode])}</span>
-        <button type="button" className={`icon-btn ev-music ${music ? 'is-on' : ''}`} onClick={() => setMusic((v) => !v)} aria-label={t('ev.music')} aria-pressed={music}>
-          {music ? <LuMusic /> : <LuMusic2 />}
-        </button>
+        {tools}
       </div>
 
+      {silentNode}
       {bar('bot')}
       <div className={`ev-board ${armed ? 'is-armed' : ''} ${boom ? (boom.miss ? 'is-boom is-miss' : 'is-boom') : ''}`}>
         <Board

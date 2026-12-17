@@ -10862,3 +10862,35 @@ html.theme-winter .tour-embedded .wk-live { background: rgba(127, 29, 29, 0.55);
 
 /* 0076: "↺ 1200 · 25⭐" next to the language switch */
 .sheet-prefs .rating-reset-btn { white-space: nowrap; font-weight: 700; }
+
+/* ===================== Event games online: chat button in the header, peek bubble, "he is away" line ===================== */
+.ev-tools { position: relative; display: inline-flex; gap: 6px; }
+.page.tv2 .tv2-head { grid-template-columns: auto minmax(0, 1fr) auto; }
+.page.tv2 .tv2-head .icon-btn { width: 38px; height: 38px; }
+.page.tv2 .tv2-head .tv2-title { justify-content: center; text-align: center; }
+.page.tv2 .tv2-head .tv2-title img { display: none; } /* its place goes to the chat button */
+.page.tv2 .tv2-head .tv2-title strong { font-size: clamp(1rem, 4.9vw, 1.3rem); }
+.ev-chat-btn { color: #ffd76a; }
+.ev-chat-btn .notif-count { top: -4px; right: -4px; }
+.ev-chat-peek {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 40;
+  width: max-content;
+  max-width: min(250px, 70vw);
+  padding: 8px 12px;
+  border-radius: 14px 4px 14px 14px;
+  border: 1px solid rgba(243, 195, 90, 0.55);
+  background: #16244f;
+  color: #fff;
+  font: inherit;
+  font-size: 0.88rem;
+  text-align: left;
+  overflow-wrap: anywhere;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
+  animation: evQIn 0.2s ease both;
+}
+.ev-chat-peek b { color: #ffe39a; }
+.ev-silent { margin: 0; padding: 7px 12px; border-radius: 12px; text-align: center; font-size: 0.84rem; font-weight: 600; color: #ffe7b0; background: rgba(120, 70, 10, 0.55); border: 1px solid rgba(243, 195, 90, 0.5); }
+.ev-over-why { font-size: 0.98rem; font-weight: 700; color: #fff; }
