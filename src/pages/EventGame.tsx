@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { LuArrowLeft, LuCheck, LuMusic, LuMusic2, LuRotateCcw, LuX } from 'react-icons/lu';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import type { Difficulty } from '../bot/ai.ts';
-import { requestBotMove } from '../bot/botClient.ts';
+import { requestBotMove, requestGiveawayMove } from '../bot/botClient.ts';
+import { GIVEAWAY_PLIES } from '../bot/giveaway.ts';
 import { Avatar } from '../components/Avatar.tsx';
 import { Board } from '../components/Board.tsx';
 import { colorOf, commit, countPieces, initialBoard, initialState, legalMoves, positionKey, type Cell, type Color, type GameState, type Move } from '../engine/index.ts';
@@ -25,7 +26,7 @@ import { EventChat } from '../components/EventChat.tsx';
  *  - kings: "Damka jangi" — every piece starts as a king; 60 plies max, then the side with more pieces wins.
  */
 export type EventMode = 'quiz' | 'kings' | 'bomb' | 'fog' | 'reverse' | 'trivia';
-const LIMITS: Partial<Record<EventMode, number>> = { kings: 60, reverse: 80 };
+const LIMITS: Partial<Record<EventMode, number>> = { kings: 60, reverse: GIVEAWAY_PLIES };
 const opp = (c: Color): Color => (c === 'w' ? 'b' : 'w');
 const BOMB_MISS = 0; // owner, 12 Dec 2026: the bomb always hits exactly the piece you picked (was a 30% miss onto a neighbour)
 
@@ -48,24 +49,6 @@ export function bombLanding(target: number, roll: number, pick: number): number 
   const near = [[-1, -1], [-1, 1], [1, -1], [1, 1]].map(([dr, dc]) => [r + dr, c + dc]).filter(([y, x]) => y >= 0 && y < 8 && x >= 0 && x < 8);
   const [y, x] = near[Math.floor(pick * near.length) % near.length];
   return y * 8 + x;
-}
-
-/** Teskari shashka bot: give pieces away — prefer the move after which the opponent can capture the most */
-function giveawayMove(s: GameState): Move | null {
-  const ms = legalMoves(s);
-  if (!ms.length) return null;
-  let best = ms[0];
-  let bestScore = -1;
-  for (const m of ms) {
-    const ns = commit(s, m);
-    const theirs = legalMoves(ns).reduce((mx, x) => Math.max(mx, x.captures.length), 0);
-    const score = theirs * 10 - m.captures.length * 3 + Math.random() * 4;
-    if (score > bestScore) {
-      bestScore = score;
-      best = m;
-    }
-  }
-  return best;
 }
 
 const ASK_MS = 10_000;
@@ -601,7 +584,7 @@ export function EventGame({ mode, online }: { mode: EventMode; online?: OnlineCt
         return;
       }
     }
-    const pick: Promise<Move | null> = mode === 'reverse' ? Promise.resolve(giveawayMove(game)) : requestBotMove(game, level);
+    const pick: Promise<Move | null> = mode === 'reverse' ? requestGiveawayMove(game, level) : requestBotMove(game, level);
     pick.then((m) => {
       const wait = Math.max(0, 650 - (Date.now() - started));
       window.setTimeout(() => {

@@ -1,5 +1,6 @@
 import type { GameState, Move } from '../engine/types.ts';
 import { chooseMove, hintFor, type Difficulty } from './ai.ts';
+import { chooseGiveawayMove } from './giveaway.ts';
 
 let worker: Worker | null = null;
 let workerBroken = false;
@@ -34,17 +35,22 @@ function getWorker(): Worker | null {
   }
 }
 
-function request(kind: 'move' | 'hint', state: GameState, level: Difficulty): Promise<Move | null> {
+type Kind = 'move' | 'hint' | 'giveaway';
+/** without the worker: on the main thread, so the reverse-checkers search gets less time */
+const here = (kind: Kind, state: GameState, level: Difficulty) =>
+  kind === 'giveaway' ? chooseGiveawayMove(state, level, { timeMs: 350 }) : kind === 'hint' ? hintFor(state) : chooseMove(state, level);
+
+function request(kind: Kind, state: GameState, level: Difficulty): Promise<Move | null> {
   return new Promise((resolve) => {
     const w = getWorker();
     if (!w) {
       // main-thread fallback (still correct, just not off-thread)
-      setTimeout(() => resolve(kind === 'hint' ? hintFor(state) : chooseMove(state, level)), 20);
+      setTimeout(() => resolve(here(kind, state, level)), 20);
       return;
     }
     const id = ++seq;
     const local = () => {
-      if (pending.delete(id)) resolve(kind === 'hint' ? hintFor(state) : chooseMove(state, level));
+      if (pending.delete(id)) resolve(here(kind, state, level));
     };
     const timer = setTimeout(local, 4000); // worker silent for too long: answer on the main thread
     fallbacks.set(id, () => {
@@ -62,3 +68,5 @@ function request(kind: 'move' | 'hint', state: GameState, level: Difficulty): Pr
 
 export const requestBotMove = (state: GameState, level: Difficulty) => request('move', state, level);
 export const requestHint = (state: GameState) => request('hint', state, 'hard');
+/** Teskari shashka (Event): the side left without a move wins */
+export const requestGiveawayMove = (state: GameState, level: Difficulty) => request('giveaway', state, level);
