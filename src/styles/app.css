@@ -11167,3 +11167,12 @@ html.calm .fig-alive .fig-b, html.calm .fig .fig-c, html.calm .piece-crowned .fi
 @keyframes fcv-in { from { opacity: 0; } }
 @keyframes fcv-pop { from { opacity: 0; transform: scale(0.88); } }
 @media (prefers-reduced-motion: reduce) { .fcv, .fcv-win { animation: none; } }
+
+/* 3D board in a game: its near edge is wider than the flat board — keep it inside the screen. Without this the page became
+   wider than the phone: it could be dragged sideways and every window was stretched with it (19 Dec 2026). */
+.game-page { overflow-x: clip; }
+.game-main > .board-wrap.b3d { transform: perspective(1100px) scale(0.93) rotateX(var(--rx)) rotateZ(var(--rz)); margin-block: -5% -1%; }
+/* the result window: no green block behind the text, compact */
+.modal .result, .modal .result.result-win { background: none; color: #fff; gap: 10px; }
+.modal .result .result-crown { width: 72px; height: 72px; font-size: 1.9rem; }
+.modal .result .fair-liked p { color: #ffe7a6; text-wrap: balance; }
