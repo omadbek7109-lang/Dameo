@@ -11176,3 +11176,14 @@ html.calm .fig-alive .fig-b, html.calm .fig .fig-c, html.calm .piece-crowned .fi
 .modal .result, .modal .result.result-win { background: none; color: #fff; gap: 10px; }
 .modal .result .result-crown { width: 72px; height: 72px; font-size: 1.9rem; }
 .modal .result .fair-liked p { color: #ffe7a6; text-wrap: balance; }
+
+/* Afsonalar card: long "next title + PO" text stays inside the frame (19 Dec 2026); no page can be wider than the phone */
+.main { overflow-x: clip; }
+.wlg-list, .wlg-list > li, .wlg-card { min-width: 0; max-width: 100%; }
+.wlg-card .wlg-main { min-width: 0; padding-right: 6px; }
+.wlg-card .pr-prog { min-width: 0; }
+.wlg-card .pr-prog-head { flex-wrap: wrap; gap: 1px 8px; }
+.wlg-card .pr-prog-head b { white-space: nowrap; }
+.wlg-card .pr-prog > * { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+.wlg-card { padding-top: 32px; padding-bottom: 30px; }
+.wlg-card .lgf-stars { display: none; } /* the stars already stand next to the name */
