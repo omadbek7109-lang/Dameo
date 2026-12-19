@@ -51,6 +51,11 @@ export interface BoardStyle {
   /** ornamental frame from the artwork (`boards/<fr>.webp`, transparent centre) and where its opening is: [x0, y0, x1, y1] (0–1) */
   fr?: string;
   fi?: [number, number, number, number];
+  /** darkened silhouette of the frame (`boards/<ba>.webp`): stacked under the board it is the board's side in the 3D view */
+  ba?: string;
+  /** the whole 8×8 playing area as one picture (`boards/<gi>.webp`, straightened from the artwork): squares show it
+   * instead of tiles, so art that spans several squares (a whale under the ice) stays whole */
+  gi?: string;
 }
 export type FxKind = 'ripple' | 'sparkle' | 'fire' | 'lightning' | 'stardust' | 'trail' | 'royal';
 export interface EffectStyle {
@@ -245,6 +250,8 @@ function boardCss(scope: string, s: Partial<BoardStyle>): string {
   const dt = texUrl(s.dt);
   css += `.${scope} .sq-light{background-color:${light};background-image:${lt ?? squarePattern(oneOf(s.lp, SQ_PATTERNS, 'none'))};${lt ? 'background-size:cover;' : ''}}`;
   css += `.${scope} .sq-dark{background-color:${dark};background-image:${dt ?? squarePattern(oneOf(s.dp, SQ_PATTERNS, 'sheen'))};${dt ? 'background-size:cover;' : ''}}`;
+  const gi = texUrl(s.gi);
+  if (gi) css += `.${scope} .board{background:${dark} ${gi} 0 0/100% 100% no-repeat;}.${scope} .sq-light,.${scope} .sq-dark{background:transparent;}`;
   if (s.coord) css += `.${scope} .coord{color:${col(s.coord, '#ffffff')};opacity:.85;}`;
   css += frameCss(scope, s);
   return css;
@@ -262,7 +269,14 @@ function frameCss(scope: string, s: Partial<BoardStyle>): string {
   const k = (x1 - x0) / (y1 - y0); // vertical paddings are % of the width: scale so the opening is square
   const pc = (n: number) => `${(n * 100).toFixed(3)}%`;
   const sel = `.${scope}.board-wrap:not(.mini-skin)`;
+  const ba = texUrl(s.ba);
+  // 3D view: the side follows the frame's own outline (9 copies, 2px apart, toward the viewer)
+  const side = ba
+    ? `${sel}.b3d::before{inset:-24px;border-radius:0;box-shadow:none;background-color:transparent;background-repeat:no-repeat;background-size:calc(100% - 48px) calc(100% - 48px);` +
+      `background-image:${Array(9).fill(ba).join(',')};background-position:${Array.from({ length: 9 }, (_, i) => `calc(24px + var(--s) * ${(i + 1) * 2}px) calc(24px + var(--c) * ${(i + 1) * 2}px)`).join(',')};}`
+    : '';
   return (
+    side +
     `${sel}{position:relative;padding:${pc(y0 * k)} ${pc(1 - x1)} ${pc((1 - y1) * k)} ${pc(x0)};}` +
     `${sel}::after{content:'';position:absolute;inset:0;background:${url} 0 0/100% 100% no-repeat;pointer-events:none;z-index:4;}` +
     `${sel} .board{border-width:0;border-radius:10px;box-shadow:0 0 0 1px rgba(0,0,0,.35);}` +

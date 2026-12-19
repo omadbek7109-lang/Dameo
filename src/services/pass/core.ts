@@ -502,6 +502,15 @@ export const FRAME_FIT: Record<string, { x: number; y: number; w: number; h: num
   'f-s2-crown': { x: 0.2031, y: 0.2788, w: 0.5955, h: 0.5215 },
   'f-s2-king': { x: 0.2316, y: 0.2719, w: 0.5333, h: 0.4754 },
   'f-s2-wood': { x: 0.1939, y: 0.1973, w: 0.5867, h: 0.5476 },
+  // ❄️ Winter Fair frames (the owner's art, hole measured by tools)
+  'f-wf-butterfly': { x: 0.1544, y: 0.1907, w: 0.6915, h: 0.6196 },
+  'f-wf-lion': { x: 0.1828, y: 0.2269, w: 0.6336, h: 0.5456 },
+  'f-wf-phoenix': { x: 0.1836, y: 0.2079, w: 0.6328, h: 0.585 },
+  'f-wf-wolves': { x: 0.1952, y: 0.2261, w: 0.61, h: 0.5478 },
+  'f-wf-santa': { x: 0.1817, y: 0.1966, w: 0.6361, h: 0.6075 },
+  'f-wf-royal': { x: 0.1825, y: 0.1904, w: 0.6346, h: 0.6193 },
+  'f-wf-icecrown': { x: 0.1707, y: 0.1797, w: 0.6584, h: 0.6404 },
+  'f-wf-dragon': { x: 0.1793, y: 0.1812, w: 0.6399, h: 0.6382 },
 };
 
 /** Cosmetics that are not Pass rewards (personal gifts): their names for the inventory */
@@ -512,6 +521,15 @@ export const SPECIAL_COSMETICS: Record<string, { uz: string; en: string; note_uz
     note_uz: "Shaxsiy sovg'a: Level 100 ga birinchi bo'lib yetgani uchun. Faqat sizda bor.",
     note_en: 'A personal gift for being the first to reach Level 100. Only you have it.',
   },
+  // ❄️ Winter Fair frames (0080)
+  'f-wf-lion': { uz: "Muz Sher", en: "Ice Lion", note_uz: "Qishki yarmarka 2026", note_en: "Winter Fair 2026" },
+  'f-wf-phoenix': { uz: "Muz Feniks", en: "Ice Phoenix", note_uz: "Qishki yarmarka 2026", note_en: "Winter Fair 2026" },
+  'f-wf-dragon': { uz: "Muz Ajdar", en: "Frost Dragon", note_uz: "Qishki yarmarka 2026", note_en: "Winter Fair 2026" },
+  'f-wf-royal': { uz: "Qirollik Qishi", en: "Royal Winter", note_uz: "Qishki yarmarka 2026", note_en: "Winter Fair 2026" },
+  'f-wf-wolves': { uz: "Oy Bo'rilari", en: "Moon Wolves", note_uz: "Qishki yarmarka 2026", note_en: "Winter Fair 2026" },
+  'f-wf-butterfly': { uz: "Kristal Kapalaklar", en: "Crystal Butterflies", note_uz: "Qishki yarmarka 2026", note_en: "Winter Fair 2026" },
+  'f-wf-icecrown': { uz: "Muz Toj", en: "Ice Crown", note_uz: "Qishki yarmarka 2026", note_en: "Winter Fair 2026" },
+  'f-wf-santa': { uz: "Qorbobo Gulchambari", en: "Santa Wreath", note_uz: "Qishki yarmarka 2026", note_en: "Winter Fair 2026" },
 };
 
 /** Frames with extra living layers over the art (PassFrame). None in the main app yet. */
@@ -523,10 +541,26 @@ export const FRAME_MASK: Record<string, string> = {
   'f-s2-crown': 'pass/s2-f-crown-hole.webp',
   'f-s2-king': 'pass/s2-f-king-hole.webp',
   'f-s2-wood': 'pass/s2-f-wood-hole.webp',
+  'f-wf-butterfly': 'pass/fr-wf-butterfly-hole.webp',
+  'f-wf-lion': 'pass/fr-wf-lion-hole.webp',
+  'f-wf-phoenix': 'pass/fr-wf-phoenix-hole.webp',
+  'f-wf-wolves': 'pass/fr-wf-wolves-hole.webp',
+  'f-wf-santa': 'pass/fr-wf-santa-hole.webp',
+  'f-wf-royal': 'pass/fr-wf-royal-hole.webp',
+  'f-wf-icecrown': 'pass/fr-wf-icecrown-hole.webp',
+  'f-wf-dragon': 'pass/fr-wf-dragon-hole.webp',
 };
 
 /** picture of a cosmetic by id */
 export const COSMETIC_ART: Record<string, string> = {
+  'f-wf-butterfly': 'pass/fr-wf-butterfly.webp',
+  'f-wf-lion': 'pass/fr-wf-lion.webp',
+  'f-wf-phoenix': 'pass/fr-wf-phoenix.webp',
+  'f-wf-wolves': 'pass/fr-wf-wolves.webp',
+  'f-wf-santa': 'pass/fr-wf-santa.webp',
+  'f-wf-royal': 'pass/fr-wf-royal.webp',
+  'f-wf-icecrown': 'pass/fr-wf-icecrown.webp',
+  'f-wf-dragon': 'pass/fr-wf-dragon.webp',
   'f-laurel': 'pass/frame-free-laurel.webp',
   'f-wings': 'pass/frame-prem-wings.webp',
   'f-royal-wings': 'pass/frame-prem-royal.webp',

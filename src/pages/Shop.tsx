@@ -13,6 +13,8 @@ import { FramePicker } from '../components/FramePicker.tsx';
 import { LimitedShop } from '../components/LimitedBoards.tsx';
 import { StonesShop } from '../components/StonesShop.tsx';
 import { GiftShop } from '../components/GiftShop.tsx';
+import { WinterFair } from '../components/WinterFair.tsx';
+import { fairState } from '../services/fair.ts';
 import { boardStock, limitedStock, coins, equipItem, itemDesc, itemName, newKey, pricingSettings, shopBuy, shopCatalog, type BoardStock, type Catalog, type ShopItem } from '../services/shop.ts';
 import { registerSkins } from '../services/skins.ts';
 import { SbError } from '../services/supabase.ts';
@@ -58,7 +60,9 @@ export function Shop() {
 
   // the Football tab shows the football collection (those sets also stay on the main pieces page)
   // default tab: the server's first category (Toshlar)
-  const cat = picked ?? data?.categories[0]?.id ?? 'stones';
+  // ❄️ Winter Fair: its tab comes first and opens by default while the fair is on (hidden once it is over)
+  const fairOn = fairState() !== 'closed';
+  const cat = picked ?? (fairState() === 'open' ? 'fair' : (data?.categories.find((c) => c.id !== 'fair')?.id ?? 'stones'));
   // DAMEO Pass items (collection 'pass') are not sold: they only come from the Pass and live in the inventory
   const items = useMemo(() => (data?.items ?? []).filter((i) => i.collection !== 'pass' && (cat === 'football' ? i.collection === 'football' : i.category_id === cat)), [data, cat]);
   const groups = useMemo(() => {
@@ -78,7 +82,7 @@ export function Shop() {
           <h1 className="h1">
             <LuShoppingBag /> {t('shop.title')}
           </h1>
-          <p className="muted">{t('shop.sub')}</p>
+          {cat !== 'fair' && <p className="muted">{t('shop.sub')}</p>}
         </div>
         {signedIn && (
           <div className="shop-wallet">
@@ -91,7 +95,12 @@ export function Shop() {
       </div>
 
       <div className="chip-tabs" role="tablist" aria-label={t('shop.categories')}>
-        {(data?.categories ?? []).map((c) => (
+        {fairOn && (
+          <button role="tab" aria-selected={cat === 'fair'} className={`chip-tab chip-tab-fair ${cat === 'fair' ? 'chip-tab-on' : ''}`} onClick={() => setCat('fair')}>
+            {t('fair.tab')}
+          </button>
+        )}
+        {(data?.categories ?? []).filter((c) => c.id !== 'fair').map((c) => (
           <button key={c.id} role="tab" aria-selected={cat === c.id} className={`chip-tab ${cat === c.id ? 'chip-tab-on' : ''}`} onClick={() => setCat(c.id)}>
             {lang === 'uz' ? c.name_uz : c.name_en}
           </button>
@@ -105,6 +114,13 @@ export function Shop() {
         <ErrorState onRetry={load} />
       ) : !data ? (
         <Spinner />
+      ) : cat === 'fair' ? (
+        <WinterFair
+          onChanged={async () => {
+            await load();
+            await cos?.refreshWallet();
+          }}
+        />
       ) : cat === 'gifts' ? (
         <GiftShop balance={cos?.balance ?? null} onBalance={() => void cos?.refreshWallet()} />
       ) : cat === 'frames' ? (

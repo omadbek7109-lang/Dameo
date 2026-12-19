@@ -101,7 +101,12 @@ Deno.serve(async (req) => {
     const passId = String(pcq.invoice_payload ?? '').replace(/^pass:/, '');
     const tkId = String(pcq.invoice_payload ?? '').replace(/^tk:/, '');
     const rrId = String(pcq.invoice_payload ?? '').replace(/^rr:/, '');
-    if (String(pcq.invoice_payload ?? '').startsWith('rr:') && UUID.test(rrId)) {
+    const frId = String(pcq.invoice_payload ?? '').replace(/^fr:/, '');
+    if (String(pcq.invoice_payload ?? '').startsWith('fr:') && UUID.test(frId)) {
+      // Winter Fair item (0080)
+      const { data, error: e } = await db().rpc('fair_payment_precheck', { p_order: frId, p_stars: pcq.total_amount, p_currency: pcq.currency, p_tg: pcq.from?.id });
+      error = e ? 'Server error, please try again' : (data as string | null);
+    } else if (String(pcq.invoice_payload ?? '').startsWith('rr:') && UUID.test(rrId)) {
       // rating back to 1200 (0076)
       const { data, error: e } = await db().rpc('rating_reset_precheck', { p_order: rrId, p_stars: pcq.total_amount, p_currency: pcq.currency, p_tg: pcq.from?.id });
       error = e ? 'Server error, please try again' : (data as string | null);
@@ -143,6 +148,31 @@ Deno.serve(async (req) => {
 
   // ---- Stars: the payment went through → credit the coins (idempotent on the Telegram charge id)
   const paid = msg?.successful_payment;
+  if (paid && String(paid.invoice_payload ?? '').startsWith('fr:')) {
+    // Winter Fair (0080): handed over only here, once (unique Telegram charge id)
+    const id = String(paid.invoice_payload).slice(3);
+    const { data, error } = await db().rpc('fair_payment_complete', {
+      p_order: UUID.test(id) ? id : '00000000-0000-0000-0000-000000000000',
+      p_charge: paid.telegram_payment_charge_id, p_provider_charge: paid.provider_payment_charge_id ?? null,
+      p_stars: paid.total_amount, p_tg: msg.from?.id, p_raw: paid,
+    });
+    if (error) return new Response('retry', { status: 500 });
+    const en = msg.from?.language_code?.startsWith('en');
+    const r = data as { ok: boolean; duplicate?: boolean; name_uz?: string; name_en?: string };
+    if (r?.ok && !r.duplicate) {
+      await tg(token, 'sendMessage', {
+        chat_id: msg.chat.id,
+        text: en ? `❄️ “${r.name_en}” is yours forever! Open the fair and wear it.` : `❄️ «${r.name_uz}» abadiy sizniki! Yarmarkani ochib, kiyib oling.`,
+        reply_markup: { inline_keyboard: [[{ text: en ? '❄️ Open the fair' : '❄️ Yarmarkani ochish', web_app: { url: `${WEBAPP_URL}#/shop?cat=fair` } }]] },
+      });
+    } else if (r && !r.ok) {
+      await tg(token, 'sendMessage', {
+        chat_id: msg.chat.id,
+        text: en ? 'The payment needs a check — please write to @dameo_moderator.' : "To'lovni tekshirish kerak — iltimos, @dameo_moderator ga yozing.",
+      });
+    }
+    return new Response('ok');
+  }
   if (paid && String(paid.invoice_payload ?? '').startsWith('rr:')) {
     // rating back to 1200 (0076): changed only here, once (unique Telegram charge id)
     const id = String(paid.invoice_payload).slice(3);

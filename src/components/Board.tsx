@@ -1,5 +1,7 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Crown } from './Crown.tsx';
+import { DragonFx } from './DragonFx.tsx';
+import { EyeRig, eyeSides, gaze, rigClass } from './EyeRig.tsx';
 import { FxCanvas } from './FxCanvas.tsx';
 import { ComboFx, type ComboTier } from './ComboFx.tsx';
 import { isDark, rc, squareName, type Cell } from '../engine/index.ts';
@@ -30,6 +32,10 @@ interface Props {
   combo?: { from: number; path: number[]; captures: number[]; tier: ComboTier; key: string } | null;
   /** Event "Tumanli o'yin": squares hidden in fog (true = hidden) */
   fog?: boolean[];
+  /** the game is over and won: every living eye turns to the player */
+  stare?: boolean;
+  /** 3D view: the board leans back like on a table, the stones get real thickness */
+  tilt?: boolean;
   /** Event "Bomba": squares that are bomb targets right now */
   bombTargets?: number[];
 }
@@ -68,7 +74,7 @@ function hopOver(from: number, path: number[], sq: number): number {
   return -1;
 }
 
-function BoardImpl({ board, ids, flipped, selected, targets, pathMarks, mustMove, hint, lastMove, showLegal, disabled, shake, onSquare, skin, fx, combo, fog, bombTargets }: Props) {
+function BoardImpl({ board, ids, flipped, selected, targets, pathMarks, mustMove, hint, lastMove, showLegal, disabled, shake, onSquare, skin, fx, combo, fog, bombTargets, tilt, stare }: Props) {
   const t = useT();
   const cosmetics = useCosmetics();
   const skinClass = skin ?? cosmetics?.boardClass ?? '';
@@ -241,6 +247,42 @@ function BoardImpl({ board, ids, flipped, selected, targets, pathMarks, mustMove
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // living stones (Ajdar ko'zi): every eye follows the selected stone, else the last move; one blinks now and then
+  const eyes = eyeSides(skinClass);
+  const hasEyes = !!(eyes.w || eyes.b);
+  const focusSq = anim ? (anim.step < 0 ? anim.from : anim.stops[anim.step]) : (selected ?? lastMove?.to ?? null);
+  const focus = focusSq === null ? null : pos(focusSq);
+  const toMove: 'w' | 'b' = moverCell > 0 ? 'b' : 'w';
+  const [blink, setBlink] = useState<number | null>(null);
+  const eyeIds = useRef<number[]>([]);
+  eyeIds.current = hasEyes ? pieces.filter((p) => (p.cell > 0 ? eyes.w : eyes.b)).map((p) => p.id) : [];
+  useEffect(() => {
+    if (!hasEyes) return;
+    let off: number | undefined;
+    let left = 2; // two blinks after a move, then the board rests completely until the next one
+    const stop = everyActive(() => {
+      const l = eyeIds.current;
+      if (l.length === 0 || left-- <= 0) return;
+      setBlink(l[Math.floor(Math.random() * l.length)]);
+      off = window.setTimeout(() => setBlink(null), 900);
+    }, 4200);
+    return () => {
+      stop();
+      clearTimeout(off);
+      setBlink(null);
+    };
+  }, [hasEyes, lastMove]);
+
+  // a quiet move that ended on the last row made a king (a king moving there looks the same: the previous cell decides)
+  const cellBefore = useRef<{ key: string; crown: boolean }>({ key: '', crown: false });
+  const lastKinds = useRef<Map<number, number>>(new Map());
+  const moveKey = lastMove ? `${lastMove.from}-${lastMove.to}-${ids[lastMove.to]}` : '';
+  if (cellBefore.current.key !== moveKey) cellBefore.current = { key: moveKey, crown: !!lastMove && Math.abs(moverCell) === 2 && lastKinds.current.get(ids[lastMove.to]) === 1 };
+  const quietCrown = cellBefore.current.crown;
+  useEffect(() => {
+    lastKinds.current = new Map(pieces.map((p) => [p.id, Math.abs(p.cell)]));
+  }, [pieces]);
+
   // move trail for the last move (only visible for Premium Stones, see stoneMaterials.ts)
   const trail = useMemo(() => {
     if (!lastMove || moverCell === 0) return null;
@@ -259,7 +301,7 @@ function BoardImpl({ board, ids, flipped, selected, targets, pathMarks, mustMove
   };
 
   return (
-    <div className={`board-wrap fx-premium ${skinClass} ${lively === 'live' ? '' : lively === 'rest' ? 'st-rest' : 'st-rest st-off'}`}>
+    <div className={`board-wrap fx-premium ${skinClass} ${lively === 'live' ? '' : lively === 'rest' ? 'st-rest' : 'st-rest st-off'} ${hasEyes ? (stare ? 'eyes-stare' : `eyes-turn-${toMove}`) : ''} ${tilt ? 'b3d' : ''} ${(eyes.w && eyes.w !== 'eye') || (eyes.b && eyes.b !== 'eye') ? 'has-figs' : ''}`}>
       <div className={`board ${shake > 0 ? (shake % 2 ? 'board-shake' : 'board-shake board-shake-2') : ''} ${disabled ? 'board-disabled' : ''}`} role="grid" aria-label={t('board.label')}>
         {squares.map((i) => {
           const [r, c] = rc(i);
@@ -297,7 +339,7 @@ function BoardImpl({ board, ids, flipped, selected, targets, pathMarks, mustMove
           );
         })}
         <div className="pieces" aria-hidden="true">
-          {trail && lastMove && (
+          {trail && lastMove && !(trail.side === 'w' ? eyes.w : eyes.b) && (
             <span
               key={`t${lastMove.from}-${lastMove.to}`}
               className={`mv-trail mv-trail-${trail.side}`}
@@ -307,9 +349,10 @@ function BoardImpl({ board, ids, flipped, selected, targets, pathMarks, mustMove
           {gone.map(({ id, cell, i, k }) => {
             const p = pos(i);
             return (
-              <div key={`g${id}-${k}`} className={`piece piece-gone ${cell > 0 ? 'piece-w' : 'piece-b'} ${cell === 2 || cell === -2 ? 'piece-king' : ''}`} style={{ ['--x' as string]: p.x, ['--y' as string]: p.y }}>
+              <div key={`g${id}-${k}`} className={`piece piece-gone ${cell > 0 ? 'piece-w' : 'piece-b'} ${cell === 2 || cell === -2 ? 'piece-king' : ''} ${rigClass(cell > 0 ? eyes.w : eyes.b)}`} style={{ ['--x' as string]: p.x, ['--y' as string]: p.y }}>
                 <span className="piece-edge" />
                 <span className="piece-disc">
+                  {(cell > 0 ? eyes.w : eyes.b) && <EyeRig kind={(cell > 0 ? eyes.w : eyes.b)!} side={cell > 0 ? 'w' : 'b'} king={Math.abs(cell) === 2} />}
                   <i className="pfx" />
                   <i className="p-gloss" />
                 </span>
@@ -323,13 +366,14 @@ function BoardImpl({ board, ids, flipped, selected, targets, pathMarks, mustMove
             const p = pos(i);
             const white = cell > 0;
             const king = cell === 2 || cell === -2;
+            const rig = white ? eyes.w : eyes.b;
             return (
-              <div key={id} className={`piece ${white ? 'piece-w' : 'piece-b'} ${king ? 'piece-king' : ''} ${selected === i ? 'piece-selected' : ''} ${crowned === id ? 'piece-crowned' : ''} ${moving ? 'piece-moving' : ''}`} style={{ ['--x' as string]: p.x, ['--y' as string]: p.y }}>
+              <div key={id} data-pid={id} className={`piece ${white ? 'piece-w' : 'piece-b'} ${king ? 'piece-king' : ''} ${selected === i ? 'piece-selected' : ''} ${crowned === id ? 'piece-crowned' : ''} ${moving ? 'piece-moving' : ''} ${rigClass(rig)}`} style={{ ['--x' as string]: p.x, ['--y' as string]: p.y, ...(rig && rig !== 'eye' ? { zIndex: (moving ? 20 : 4) + p.y } : null) }}>
                 <span className="piece-edge" />
                 <span className="piece-disc">
                   <i className="pfx" />
                   <i className="p-gloss" />
-                  {king && <Crown />}
+                  {rig ? <EyeRig kind={rig} side={white ? 'w' : 'b'} king={king} look={focus && !stare ? gaze(p.x, p.y, focus.x, focus.y) : null} blink={blink === id} /> : king && <Crown />}
                 </span>
                 {crowned === id && <span className="crown-burst" />}
               </div>
@@ -338,6 +382,20 @@ function BoardImpl({ board, ids, flipped, selected, targets, pathMarks, mustMove
         </div>
         {lastFx !== null && lastMove && moverCell !== 0 && (
           <FxCanvas fxClass={lastFx || skinClass} from={pos(lastMove.from)} to={pos(lastMove.to)} trigger={`${lastMove.from}-${lastMove.to}-${ids[lastMove.to]}`} />
+        )}
+        {hasEyes && lastMove && (moverCell > 0 ? eyes.w : moverCell < 0 && eyes.b) && (
+          <DragonFx
+            theme={(moverCell > 0 ? eyes.w : eyes.b)!}
+            side={moverCell > 0 ? 'w' : 'b'}
+            king={Math.abs(moverCell) === 2}
+            from={pos(lastMove.from)}
+            to={pos(lastMove.to)}
+            id={ids[lastMove.to]}
+            hops={animRef}
+            posOf={pos}
+            trigger={`${lastMove.from}-${lastMove.to}-${ids[lastMove.to]}${quietCrown ? '-crown' : ''}`}
+            clawsOnly={lastFx !== null}
+          />
         )}
         {combo && (
           <ComboFx

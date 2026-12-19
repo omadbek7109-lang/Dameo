@@ -113,6 +113,34 @@ Deno.serve(async (req) => {
     return json({ ok: true, order_id: order.order_id, link: link.result, stars: order.stars, tickets: order.tickets });
   }
 
+  // Winter Fair (0080): a Stars invoice per item; the item is handed over only on successful_payment (telegram-bot)
+  if (body?.action === 'fair') {
+    const kind = String(body.kind ?? '');
+    const id = String(body.id ?? '');
+    if (!/^(piece|board|frame)$/.test(kind) || !/^[a-z0-9-]{2,40}$/.test(id)) return json({ ok: false, error: 'bad-item' }, 400);
+    const { data: order, error } = await admin.rpc('fair_order_create', { p_user: uid, p_kind: kind, p_id: id });
+    if (error || !order) {
+      const msg = error?.message ?? '';
+      return json({ ok: false, error: /closed/.test(msg) ? 'closed' : /owned/.test(msg) ? 'owned' : /restricted/.test(msg) ? 'restricted' : /too many/.test(msg) ? 'too-many' : 'server' }, 400);
+    }
+    const en = body.lang === 'en';
+    const what = en ? { piece: '3D pieces', board: 'board', frame: 'avatar frame' }[kind] : { piece: '3D donalar', board: 'doska', frame: 'avatar ramkasi' }[kind];
+    const title = `❄️ ${en ? order.name_en : order.name_uz}`.slice(0, 32);
+    const board = en ? order.board_en : order.board_uz;
+    const description = en
+      ? `DAMEO Winter Fair: ${what}${board ? ` + the "${board}" board as a gift` : ''}. Yours forever.`
+      : `DAMEO Qishki yarmarka: ${what}${board ? ` + "${board}" doskasi sovg'a` : ''}. Abadiy sizniki bo'ladi.`;
+    const link = await botApi(token, 'createInvoiceLink', {
+      title,
+      description,
+      payload: `fr:${order.order_id}`,
+      currency: 'XTR',
+      prices: [{ label: title, amount: order.stars }],
+    });
+    if (!link?.ok) return json({ ok: false, error: 'telegram', detail: link?.description ?? null }, 502);
+    return json({ ok: true, order_id: order.order_id, link: link.result, stars: order.stars });
+  }
+
   // Rating back to 1200 for Stars (0076): only below 1200, once every 30 days; changed only on successful_payment
   if (body?.action === 'rating_reset') {
     const { data: order, error } = await admin.rpc('rating_reset_order_create', { p_user: uid });

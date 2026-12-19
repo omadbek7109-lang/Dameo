@@ -13,6 +13,7 @@ import { SbError } from '../services/supabase.ts';
 import { haptic } from '../services/telegram.ts';
 import { useAuthDialog } from './AuthDialog.tsx';
 import { EditionBadge, EditionPlate, Remaining } from './LimitedBoards.tsx';
+import { EyeRig, rigClass, rigOf } from './EyeRig.tsx';
 import { Modal } from './Modal.tsx';
 import { FullPreview, RarityBadge } from './ShopParts.tsx';
 import { useToast } from './Toast.tsx';
@@ -30,11 +31,11 @@ function TypeBadge({ item, stock }: { item: ShopItem; stock?: BoardStock }) {
 export function StonePiece({ slug, side = 'w', king = false, size = 96 }: { slug: string; side?: 'w' | 'b'; king?: boolean; size?: number }) {
   return (
     <span className={`board-wrap stone-solo ${skinClasses({ piece: slug })}`} style={{ width: size, height: size }} aria-hidden="true">
-      <span className={`piece ${side === 'w' ? 'piece-w' : 'piece-b'} ${king ? 'piece-king' : ''}`}>
+      <span className={`piece ${side === 'w' ? 'piece-w' : 'piece-b'} ${king ? 'piece-king' : ''} ${rigClass(rigOf(slug))}`}>
         <span className="piece-edge" />
         <span className="piece-disc">
           <i className="pfx" />
-          {king && <Crown />}
+          {rigOf(slug) ? <EyeRig kind={rigOf(slug)!} side={side} king={king} /> : king && <Crown />}
         </span>
       </span>
     </span>
@@ -97,16 +98,18 @@ export function StoneSpin({ slug, style }: { slug: string; style?: unknown }) {
             <span key={k} className="st3d-edge" style={{ ['--z' as string]: `calc(var(--th) * ${(k / 8 - 0.5).toFixed(3)})` }} />
           ))}
           <span className="st3d-face st3d-front">
-            <span className="piece piece-w">
+            <span className={`piece piece-w ${rigClass(rigOf(slug))}`}>
               <span className="piece-disc">
                 <i className="pfx" />
+                {rigOf(slug) && <EyeRig kind={rigOf(slug)!} side="w" king={false} />}
               </span>
             </span>
           </span>
           <span className="st3d-face st3d-back">
-            <span className="piece piece-b">
+            <span className={`piece piece-b ${rigClass(rigOf(slug))}`}>
               <span className="piece-disc">
                 <i className="pfx" />
+                {rigOf(slug) && <EyeRig kind={rigOf(slug)!} side="b" king={false} />}
               </span>
             </span>
           </span>

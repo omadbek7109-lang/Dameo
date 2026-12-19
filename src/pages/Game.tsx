@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { LuArrowLeft, LuBookOpen, LuCrown, LuEye, LuEyeOff, LuFlag, LuHandshake, LuLightbulb, LuLoader, LuRotateCcw, LuSwords, LuTimer, LuUndo2, LuWifiOff } from 'react-icons/lu';
+import { LuArrowLeft, LuBookOpen, LuBox, LuCrown, LuEye, LuEyeOff, LuFlag, LuHandshake, LuLightbulb, LuLoader, LuRotateCcw, LuSwords, LuTimer, LuUndo2, LuWifiOff } from 'react-icons/lu';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import type { Difficulty } from '../bot/ai.ts';
 import { Avatar } from '../components/Avatar.tsx';
@@ -35,6 +35,9 @@ import { useWorn } from '../components/PassArt.tsx';
 import { VictoryFx } from '../components/VictoryFx.tsx';
 import { getPass, getPassRecent } from '../services/pass/index.ts';
 import { levelOf } from '../services/pass/core.ts';
+import { FAIR_ITEMS, FAIR_PIECE_ITEMS, fairOffer, fairTryBoard, type FairOffer } from '../services/fair.ts';
+import { readJSON, writeJSON } from '../services/localStore.ts';
+import { registerSkins, skinClasses } from '../services/skins.ts';
 
 /* ------------------------------------------------------------------ */
 
@@ -91,7 +94,16 @@ function LocalGame() {
   const level: Difficulty = kind === 'demo-rated' ? botLevelFor(demoOpp?.rating ?? 1200) : ((['easy', 'medium', 'hard'].includes(q.get('level') ?? '') ? q.get('level') : 'medium') as Difficulty);
   const humanColor: Color = kind === 'demo-rated' ? 'w' : q.get('side') === 'b' ? 'b' : 'w';
   // vs the computer: my set only on my pieces, the bot keeps the standard ones (practice / pass-and-play: all mine)
-  const skin = useMatchSkin(kind === 'bot' || kind === 'demo-rated' ? { white: humanColor === 'w' ? 'me' : null, black: humanColor === 'b' ? 'me' : null } : null);
+  const mySkin = useMatchSkin(kind === 'bot' || kind === 'demo-rated' ? { white: humanColor === 'w' ? 'me' : null, black: humanColor === 'b' ? 'me' : null } : null);
+  // Winter Fair: one game against the bot with a stone set that isn't bought yet (both sides wear it, on its show board)
+  const trial = useMemo(() => (kind === 'bot' ? (fairOffer('piece', q.get('try') ?? '') ?? null) : null), [kind, q]);
+  const trialSkin = useMemo(() => {
+    if (!trial) return undefined;
+    const board = fairTryBoard(trial.id);
+    registerSkins([...FAIR_PIECE_ITEMS, ...FAIR_ITEMS].filter((i) => i.slug === trial.id || i.slug === board).map((i) => ({ slug: i.slug, slot: i.slot, style: i.style })));
+    return { cls: skinClasses({ piece: trial.id, board }), fx: {} };
+  }, [trial]);
+  const skin = trialSkin ?? mySkin;
   const cfg: GameConfig = useMemo(() => ({ kind, difficulty: level, humanColor }), [kind, level, humanColor]);
 
   const g = useCheckers(cfg);
@@ -109,6 +121,10 @@ function LocalGame() {
       return;
     }
     const outcome: 'win' | 'loss' | 'draw' = r.status === 'draw' ? 'draw' : winnerColor === humanColor ? 'win' : 'loss';
+    if (trial) {
+      setResult({ outcome, winnerColor, reason: t(reasonKey(r)), rated: false, demo: false }); // nothing is recorded or paid
+      return;
+    }
     const rated = kind === 'demo-rated';
     const opponentName = kind === 'practice' ? t('mode.practice') : rated && demoOpp ? demoOpp.username : t(`bot.${level}` as 'bot.easy');
     const rec = recordDemoResult({
@@ -164,8 +180,10 @@ function LocalGame() {
       onRestart={restart}
       result={result}
       onPlayAgain={kind === 'demo-rated' ? () => navigate('/play?mode=quick') : restart}
-      onExit={() => navigate('/play')}
+      onExit={() => navigate(trial ? '/shop?cat=fair' : '/play')}
       skin={skin}
+      trial={trial}
+      banner={trial ? <div className="notice" role="status">{t('fair.tryNote')}</div> : undefined}
     />
   );
 }
@@ -639,9 +657,16 @@ interface ScreenProps {
   overlay?: ReactNode;
   /** per-player cosmetics of this game (undefined = my own cosmetics on both sides) */
   skin?: { cls: string; fx: { w?: string; b?: string } };
+  /** Winter Fair trial: the stone set being tried */
+  trial?: FairOffer | null;
 }
+const VIEW3D_KEY = 'dameo.view3d';
 
-function GameScreen({ g, kind, humanColor, top, bottom, canRestart, canUndo, canHint, canDraw, onResign, onRestart, result, onPlayAgain, onExit, banner, serverThinking, extraControls, aside, onRematch, skin, overlay }: ScreenProps) {
+function GameScreen({ g, kind, humanColor, top, bottom, canRestart, canUndo, canHint, canDraw, onResign, onRestart, result, onPlayAgain, onExit, banner, serverThinking, extraControls, aside, onRematch, skin, overlay, trial }: ScreenProps) {
+  // 3D view of the board: on in a fair trial, otherwise as the player left it; offered in games with a 3D stone set
+  const can3d = !!trial || /sk-p[wb]?-wf-/.test(skin?.cls ?? '');
+  const [view3d, setTilt] = useState<boolean>(() => !!trial || readJSON<boolean>(VIEW3D_KEY, false));
+  const tilt = can3d && view3d;
   const { t } = useI18n();
   const { settings } = useSettings();
   const [confirm, setConfirm] = useState<null | 'resign' | 'restart' | 'draw'>(null);
@@ -781,6 +806,8 @@ function GameScreen({ g, kind, humanColor, top, bottom, canRestart, canUndo, can
             skin={skin?.cls}
             fx={skin?.fx}
             combo={combo}
+            tilt={tilt}
+            stare={g.game.result.status === 'won' && (kind === 'local' || g.game.result.winner === humanColor)}
           />
           {bar(bottom, g.game.turn === bottom.color, bottom.color === 'w' ? counts.w : counts.b)}
           <p className={`msg-line ${g.message?.tone === 'error' ? 'msg-error' : ''}`} role="status" aria-live="polite" key={g.message?.n ?? 0}>
@@ -793,6 +820,19 @@ function GameScreen({ g, kind, humanColor, top, bottom, canRestart, canUndo, can
             {(g.thinking || serverThinking) && <LuLoader className="spin" />} {turnText}
           </div>
           <div className="game-actions">
+            {can3d && (
+              <button
+                className="ga"
+                aria-pressed={tilt}
+                onClick={() => {
+                  if (!trial) writeJSON(VIEW3D_KEY, !tilt);
+                  setTilt(!tilt);
+                }}
+              >
+                <span className="ga-ico"><LuBox /></span>
+                {t(tilt ? 'game.view2d' : 'game.view3d')}
+              </button>
+            )}
             {canHint && (
               <button className="ga" onClick={g.askHint} disabled={over || !g.humanTurn || g.thinking}>
                 <span className="ga-ico"><LuLightbulb /></span>
@@ -868,7 +908,7 @@ function GameScreen({ g, kind, humanColor, top, bottom, canRestart, canUndo, can
       <RulesDialog open={rules} onClose={() => setRules(false)} />
       {aside}
       {overlay}
-      {result && <ResultDialog passXp={gameXp} victory={worn.victory} open={resultOpen} onClose={() => setResultOpen(false)} result={result} onPlayAgain={onPlayAgain} onExit={onExit} kind={kind} onRematch={onRematch ? () => { setResultOpen(false); onRematch(); } : undefined} />}
+      {result && <ResultDialog trial={trial} passXp={trial ? null : gameXp} victory={worn.victory} open={resultOpen} onClose={() => setResultOpen(false)} result={result} onPlayAgain={onPlayAgain} onExit={onExit} kind={kind} onRematch={onRematch ? () => { setResultOpen(false); onRematch(); } : undefined} />}
       {over && !result && kind === 'online' && <div className="notice"><LuLoader className="spin" /> {t('online.finalizing')}</div>}
       {over && result && !resultOpen && (
         <div className="row-actions center">
@@ -892,8 +932,8 @@ interface PassGain {
   left: number;
   capped: boolean;
 }
-function ResultDialog({ open, onClose, result, onPlayAgain, onExit, kind, onRematch, victory, passXp }: { passXp?: PassGain | null; victory?: string; open: boolean; onClose: () => void; result: ResultInfo; onPlayAgain: () => void; onExit: () => void; kind: GameKind; onRematch?: () => void }) {
-  const { t, num } = useI18n();
+function ResultDialog({ trial, open, onClose, result, onPlayAgain, onExit, kind, onRematch, victory, passXp }: { trial?: FairOffer | null; passXp?: PassGain | null; victory?: string; open: boolean; onClose: () => void; result: ResultInfo; onPlayAgain: () => void; onExit: () => void; kind: GameKind; onRematch?: () => void }) {
+  const { t, num, lang } = useI18n();
   const win = result.outcome === 'win';
   useEffect(() => {
     if (!open) return;
@@ -929,6 +969,14 @@ function ResultDialog({ open, onClose, result, onPlayAgain, onExit, kind, onRema
             <b>{passXp.n > 0 ? t('pass.gameXp', { n: passXp.n }) : t('pass.gameXpCap')}</b>
             {passXp.left > 0 && <span>{t('pass.gameXpLv', { lv: passXp.lv, left: passXp.left })}</span>}
           </Link>
+        )}
+        {trial && (
+          <div className="fair-liked">
+            <p>{t('fair.liked', { name: lang === 'uz' ? trial.name_uz : trial.name_en, stars: trial.stars, price: trial.price.toLocaleString('ru-RU') })}</p>
+            <button className="btn btn-primary btn-block" onClick={onExit}>
+              ❄️ {t('fair.toFair')}
+            </button>
+          </div>
         )}
         <div className="row-actions center">
           {onRematch && (
