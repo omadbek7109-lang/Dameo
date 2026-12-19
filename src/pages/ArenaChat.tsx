@@ -59,6 +59,8 @@ export function ArenaChat() {
   const list = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const [online, setOnline] = useState(0);
+  /** only the project owner may send links / @usernames (the server checks it too, 0082) */
+  const [owner, setOwner] = useState(false);
 
   // the last messages, then live ones (+ a slow poll for anything missed, and on coming back to the app)
   const lastId = useRef(0);
@@ -89,7 +91,11 @@ export function ArenaChat() {
     const on = () => void onlineCount().then((n) => alive && setOnline(n));
     on();
     const onT = window.setInterval(on, 60_000);
-    if (signedIn) void adminMe().then((a) => alive && setMod(!!a.role && a.role !== 'support'), () => undefined);
+    if (signedIn) void adminMe().then((a) => {
+      if (!alive) return;
+      setMod(!!a.role && a.role !== 'support');
+      setOwner(a.role === 'super_admin');
+    }, () => undefined);
     return () => {
       alive = false;
       sub.close();
@@ -209,7 +215,7 @@ export function ArenaChat() {
       return;
     }
     // nothing that breaks the rules leaves the phone: card numbers, links, swear words / insults / begging / ads
-    const why = hasCardNumber(body) ? t('achat.noCards') : hasLink(body) ? t('achat.noLinks') : isBlockedText(body) ? t('achat.blockedWhy') : null;
+    const why = hasCardNumber(body) ? t('achat.noCards') : !owner && hasLink(body) ? t('achat.noLinks') : isBlockedText(body) ? t('achat.blockedWhy') : null;
     if (why) {
       setBlocked(why);
       setShake((n) => n + 1);
