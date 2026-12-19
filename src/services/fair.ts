@@ -14,7 +14,7 @@ const tashkent = (y: number, m: number, d: number, h = 0) => Date.UTC(y, m - 1, 
 
 export const FAIR = {
   id: 'winter-fair-1',
-  start: tashkent(2026, 12, 20, 8),
+  start: tashkent(2026, 12, 19, 22),
   end: tashkent(2026, 12, 23, 8), // 3 days. The server checks the same window (fair_settings, migration 0080)
 };
 

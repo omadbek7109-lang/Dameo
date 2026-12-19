@@ -1,4 +1,4 @@
--- DAMEO 0080 (Dec 19, 2026): ❄️ Qishki yarmarka (Winter Fair) — 20 Dec 08:00 … 23 Dec 08:00 (Tashkent), then never sold again.
+-- DAMEO 0080 (Dec 19, 2026): ❄️ Qishki yarmarka (Winter Fair) — 19 Dec 22:00 … 23 Dec 08:00 (Tashkent), then never sold again.
 -- 3 stone sets (each comes with its board), 7 boards, 8 avatar frames; every one for Telegram Stars or DAMEO Coins.
 --   coins: fair_buy (wallet + item in one transaction)
 --   Stars: payments (action 'fair') → fair_order_create → invoice 'fr:<order>' → telegram-bot pre_checkout →
@@ -13,7 +13,7 @@ create table if not exists public.fair_settings (
   ends_at   timestamptz not null,
   check (ends_at > starts_at)
 );
-insert into public.fair_settings (starts_at, ends_at) values ('2026-12-20 08:00+05', '2026-12-23 08:00+05')
+insert into public.fair_settings (starts_at, ends_at) values ('2026-12-19 22:00+05', '2026-12-23 08:00+05')
 on conflict (id) do update set starts_at = excluded.starts_at, ends_at = excluded.ends_at;
 
 insert into public.shop_categories (id, name_uz, name_en, sort, visible) values ('fair', 'Qishki yarmarka', 'Winter Fair', 99, true)
