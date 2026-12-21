@@ -26,6 +26,8 @@ const LEET: Record<string, string> = { '0': 'o', '1': 'i', '3': 'e', '4': 'a', '
 export function normalizeTokens(text: string): string[] {
   let s = text.toLowerCase().normalize('NFKC');
   s = s.replace(/[Ѐ-ӿ]/g, (c) => CYR[c] ?? c);
+  // Latin letters with accents (ö, ò, õ, ü, ı…) count as the plain letter, so "köt" is read as "kot"
+  s = s.normalize('NFD').replace(/\p{M}/gu, '').replace(/ı/g, 'i');
   s = s.replace(/['ʻʼ’‘`´]/g, '');
   // digits/symbols are read as letters only inside a word ("sk3", "p1zd"), never on their own ("3 daqiqa")
   s = s.replace(/(?<=[a-z])[013457@$]|[013457@$](?=[a-z])/g, (c) => LEET[c] ?? c);

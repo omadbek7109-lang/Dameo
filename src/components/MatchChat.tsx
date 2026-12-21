@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { LuBan, LuCheck, LuEyeOff, LuFlag, LuHandshake, LuRotateCcw, LuX } from 'react-icons/lu';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { LuBan, LuBell, LuBellOff, LuCheck, LuFlag, LuHandshake, LuRotateCcw, LuX } from 'react-icons/lu';
 import { useI18n } from '../i18n/index.tsx';
 import { navigate } from '../router.tsx';
 import { blockUser, chatErrorKey, matchChatHistory, matchChatSend, respondDraw, respondRematch, watchMatchChat, type ChatMsg } from '../services/live.ts';
@@ -24,11 +24,16 @@ interface Props {
 export function MatchChat({ matchId, myId, opponentId, names, active }: Props) {
   const { t } = useI18n();
   const { toast } = useToast();
-  const { settings, update } = useSettings();
+  const { settings } = useSettings();
   const [msgs, setMsgs] = useState<ChatMsg[]>([]);
   const [open, setOpen] = useState(false);
   const [confirmBlock, setConfirmBlock] = useState(false);
   const [busy, setBusy] = useState(false);
+  // mute (this game only): the opponent's chat messages that arrive while it is on are never shown; the red button turns it off
+  const [muted, setMuted] = useState(false);
+  const mutedRef = useRef(muted);
+  mutedRef.current = muted;
+  const dropped = useRef(new Set<number>());
 
   const load = useCallback(async () => {
     try {
@@ -40,6 +45,7 @@ export function MatchChat({ matchId, myId, opponentId, names, active }: Props) {
   useEffect(() => {
     void load();
     return watchMatchChat(matchId, (m) => {
+      if (mutedRef.current && m.user_id !== myId && (m.kind === 'text' || m.kind === 'emoji')) dropped.current.add(m.id);
       setMsgs((cur) => (cur.some((x) => x.id === m.id) ? cur : [...cur, m]));
       if (m.user_id !== myId) {
         if (m.kind === 'draw_offer' || m.kind === 'rematch_offer') {
@@ -67,7 +73,7 @@ export function MatchChat({ matchId, myId, opponentId, names, active }: Props) {
   const draw = active ? openOffer('draw') : null;
   const drawFresh = draw && Date.now() - Date.parse(draw.created_at) < 2 * 60_000 ? draw : null;
   const rematch = !active ? openOffer('rematch') : null;
-  const chatMsgs = useMemo(() => msgs.filter((m) => m.kind === 'text' || m.kind === 'emoji'), [msgs]);
+  const chatMsgs = useMemo(() => msgs.filter((m) => (m.kind === 'text' || m.kind === 'emoji') && !dropped.current.has(m.id)), [msgs]);
 
   const answer = async (kind: 'draw' | 'rematch', accept: boolean) => {
     setBusy(true);
@@ -149,14 +155,15 @@ export function MatchChat({ matchId, myId, opponentId, names, active }: Props) {
                 <LuFlag />
               </button>
               <button
-                className="icon-btn"
-                aria-label={t('chat.hide')}
+                className={`icon-btn ${muted ? 'chat-muted' : ''}`}
+                aria-label={t(muted ? 'chat.unmute' : 'chat.mute')}
+                aria-pressed={muted}
                 onClick={() => {
-                  update({ chatHidden: true });
-                  toast('info', t('chat.hiddenToast'));
+                  setMuted(!muted);
+                  toast('info', t(muted ? 'chat.unmutedToast' : 'chat.mutedToast'));
                 }}
               >
-                <LuEyeOff />
+                {muted ? <LuBellOff /> : <LuBell />}
               </button>
             </span>
           }

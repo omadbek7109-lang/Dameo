@@ -10,6 +10,8 @@ describe('chat word filter', () => {
     expect(normalizeTokens('d a m e o')).toEqual(['dameo']);
     expect(normalizeTokens('salooooom')).toEqual(['salom']);
     expect(normalizeTokens('Xush')).toEqual(['hush']);
+    expect(normalizeTokens('Köt kòt kõt')).toEqual(['kot', 'kot', 'kot']);
+    expect(normalizeTokens('Ўйин йўқ')).toEqual(['oyin', 'yok']);
   });
   test('the list ships as hashes only', () => {
     expect(blockedCount()).toBeGreaterThan(200);

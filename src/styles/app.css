@@ -4410,6 +4410,7 @@ html.calm .clock-warn { animation: none; }
 }
 .chat-head strong { flex: 1; }
 .chat-tools { display: inline-flex; gap: 2px; }
+.chat-tools .icon-btn.chat-muted { background: #c62828; border-color: #ef5350; color: #fff; }
 .chat-list {
   flex: 1;
   overflow-y: auto;

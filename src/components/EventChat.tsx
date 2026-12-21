@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { LuBan, LuEyeOff, LuFlag } from 'react-icons/lu';
+import { LuBan, LuBell, LuBellOff, LuFlag } from 'react-icons/lu';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { useI18n } from '../i18n/index.tsx';
 import { hasCardNumber, hasLink } from '../services/arenaChat.ts';
@@ -21,11 +21,15 @@ export function EventChat({ online }: { online: OnlineCtx }) {
   const { t } = useI18n();
   const { me } = useAuth();
   const { toast } = useToast();
-  const { settings, update } = useSettings();
+  const { settings } = useSettings();
   const [msgs, setMsgs] = useState<ChatMsg[]>([]);
   const [open, setOpen] = useState(false);
   const [peek, setPeek] = useState<ChatMsg | null>(null);
   const [blocked, setBlocked] = useState(false);
+  // mute (this game only): the opponent's messages are dropped while it is on; tapping the red button turns it off
+  const [muted, setMuted] = useState(false);
+  const mutedRef = useRef(muted);
+  mutedRef.current = muted;
   const openRef = useRef(open);
   openRef.current = open;
   const myId = me?.id ?? null;
@@ -36,6 +40,7 @@ export function EventChat({ online }: { online: OnlineCtx }) {
       online.room.on((ev, p) => {
         if (ev !== 'chat' || typeof p.b !== 'string' || typeof p.uid !== 'string') return;
         const mine = p.uid === myId;
+        if (!mine && mutedRef.current) return;
         // an altered app could skip the word filter when sending: the same rules hold when a message arrives
         if (!mine && p.k !== 'emoji' && (isBlockedText(p.b) || hasLink(p.b) || hasCardNumber(p.b))) return;
         const m: ChatMsg = { id: Number(p.id), user_id: p.uid, kind: p.k === 'emoji' ? 'emoji' : 'text', body: p.b, created_at: '' };
@@ -118,14 +123,16 @@ export function EventChat({ online }: { online: OnlineCtx }) {
             )}
             <button
               type="button"
-              className="icon-btn"
-              aria-label={t('chat.hide')}
+              className={`icon-btn ${muted ? 'chat-muted' : ''}`}
+              aria-label={t(muted ? 'chat.unmute' : 'chat.mute')}
+              aria-pressed={muted}
               onClick={() => {
-                update({ chatHidden: true });
-                toast('info', t('chat.hiddenToast'));
+                setMuted(!muted);
+                setPeek(null);
+                toast('info', t(muted ? 'chat.unmutedToast' : 'chat.mutedToast'));
               }}
             >
-              <LuEyeOff />
+              {muted ? <LuBellOff /> : <LuBell />}
             </button>
           </span>
         }
