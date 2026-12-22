@@ -383,6 +383,37 @@ function OnlineGame({ matchId }: { matchId: string }) {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [match?.botDueAt, match?.status, matchId]);
+  // practice bot: its reply normally comes back with my move. If that request broke on the way, the server's copy waits for
+  // the bot (or for its result) — ask the server to play it now, again every few seconds until it answers.
+  const practiceBot = !!match && match.vsBot && !match.virtual && match.status === 'active';
+  const myMoveNow = g.game.result.status === 'playing' && g.game.turn === humanColor;
+  useEffect(() => {
+    if (!practiceBot || myMoveNow || waitingServer) return;
+    let stopped = false;
+    let id: ReturnType<typeof setTimeout>;
+    const ask = async (tries: number) => {
+      if (appActive() && !sending.current) {
+        try {
+          const b = (await commitBotMove(matchId)).bot;
+          if (stopped) return;
+          if (b && gRef.current.game.history.length === b.ply) {
+            gRef.current.applyRemote(b.from, b.path);
+            setTimeout(() => playSound(moveSound(gRef.current.game.history[b.ply], false)), 30);
+          } else void load();
+        } catch {
+          if (stopped) return;
+          void load(); // it has already moved / the game is over / no internet → read the server's copy
+        }
+      }
+      if (!stopped) id = setTimeout(() => void ask(tries + 1), Math.min(15_000, 4_000 * (tries + 1)));
+    };
+    id = setTimeout(() => void ask(0), 3_000);
+    return () => {
+      stopped = true;
+      clearTimeout(id);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [practiceBot, myMoveNow, waitingServer, plies, matchId]);
   const lowWarned = useRef(-1);
   useEffect(() => {
     if (!view || !match?.clock || match.status !== 'active' || view.side !== humanColor) return;

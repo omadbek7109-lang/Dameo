@@ -7,6 +7,9 @@
 // - Virtual opponents (matches.virtual_id): timed on both sides. After the player's move the server plans the bot's move
 //   AND its thinking time (bot_pending / bot_due_at); action 'bot' commits it when due (SQL virtual_commit charges exactly
 //   the planned time to the bot's clock). If the app is gone, the 15 s sweep commits it instead.
+// - Practice bot (vs_bot without virtual_id): its reply is normally stored in the same request as the player's move. If that
+//   request died in between (worker restarted, database hiccup), the game would wait for the bot forever — so a retried
+//   move and action 'bot' both play the missing reply (botReplyNow; the (match_id, ply) key blocks doubles).
 // - Slow internet: the app sends think_ms (how long the player really thought) and the expected ply. The clock is
 //   charged up to the moment the request ARRIVED here (not after our own work), and up to 3 s of network delay per move
 //   is given back (SQL clock_take_turn_lag). A retried request for a move that is already stored answers ok (idempotent).
@@ -64,6 +67,51 @@ Deno.serve(async (req) => {
     else if (r.status === 'draw') await finish('draw', r.reason, plies);
   };
 
+  type Reply = { ply: number; from: number; path: number[] };
+  // practice bot: choose and store its move for this position; two requests at once → the one already stored is returned
+  const botReplyNow = async (st: GameState, ply: number): Promise<{ bot: Reply; state: GameState } | null> => {
+    const level = match.bot_level as Difficulty;
+    const m = chooseMove(st, level, { timeMs: BOT_TIME[level] ?? 400 });
+    if (!m) return null;
+    let mv = { from: m.from, path: m.path as number[] };
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const { error } = await admin.from('match_moves').insert({ match_id, ply, from_sq: mv.from, path: mv.path });
+      if (!error) break;
+      const { data: row } = await admin.from('match_moves').select('from_sq, path').eq('match_id', match_id).eq('ply', ply).maybeSingle();
+      if (row) {
+        mv = { from: row.from_sq, path: row.path as number[] };
+        break;
+      }
+      console.error('[match-action] bot move not stored', match_id, ply, attempt, error.message);
+      if (attempt === 2) return null;
+      await new Promise((res) => setTimeout(res, 150 * (attempt + 1)));
+    }
+    const applied = playMove(st, mv.from, mv.path);
+    return applied.ok ? { bot: { ply, from: mv.from, path: mv.path }, state: applied.state } : null;
+  };
+  // practice bot: the stored game waits for the bot (or for its result) → finish what the broken request left undone
+  const healBotGame = async (st: GameState, plies: number) => {
+    const r = st.result.status === 'playing' && st.turn !== myColor ? await botReplyNow(st, plies) : null;
+    const state = r?.state ?? st;
+    const count = plies + (r ? 1 : 0);
+    await admin.from('matches').update({ move_count: count }).eq('id', match_id).lt('move_count', count);
+    await finishIfOver(state.result, count);
+    return { bot: r?.bot ?? null, state };
+  };
+
+  // ---- practice bot: the app is still waiting for its reply → play it now
+  if (action === 'bot' && match.vs_bot && !match.virtual_id) {
+    const { data: rows, error } = await admin.from('match_moves').select('ply, from_sq, path').eq('match_id', match_id).order('ply', { ascending: true });
+    if (error) return json({ ok: false, error: 'server' }, 500);
+    const stored = (rows ?? []).map((r: any) => ({ from: r.from_sq, path: r.path as number[] }));
+    const replayed = replay(stored);
+    if (!replayed.ok) return json({ ok: false, error: 'corrupt-game' }, 500);
+    if (replayed.state.result.status === 'playing' && replayed.state.turn === myColor) return json({ ok: false, error: 'conflict' }, 409); // it has already moved
+    const h = await healBotGame(replayed.state, stored.length);
+    if (h.state.result.status === 'playing' && !h.bot) return json({ ok: false, error: 'server' }, 500);
+    return json({ ok: true, bot: h.bot, result: h.state.result });
+  }
+
   // ---- virtual opponent: commit its planned move when it is due
   if (action === 'bot') {
     const pending = match.bot_pending as { ply: number; from: number; path: number[]; think: number } | null;
@@ -104,11 +152,17 @@ Deno.serve(async (req) => {
     const mine = (wantPly % 2 === 0 ? 'w' : 'b') === myColor;
     if (mine && s.from === from && s.path.join() === path.join()) {
       const next = stored[wantPly + 1];
-      const botReply = match.vs_bot && !match.virtual_id && next ? { ply: wantPly + 1, from: next.from, path: next.path } : null;
+      let botReply = match.vs_bot && !match.virtual_id && next ? { ply: wantPly + 1, from: next.from, path: next.path } : null;
       const again = replay(stored);
+      let result = again.ok ? again.state.result : undefined;
+      if (match.vs_bot && !match.virtual_id && !next && again.ok) {
+        const h = await healBotGame(again.state, stored.length); // the first request died before the bot's reply
+        botReply = h.bot;
+        result = h.state.result;
+      }
       return json({
         ok: true, duplicate: true, bot: botReply, pending: match.bot_due_at ? { due_at: match.bot_due_at } : null,
-        result: again.ok ? again.state.result : undefined,
+        result,
         clock: match.turn_started_at ? { white_ms: match.white_ms, black_ms: match.black_ms, turn_started_at: match.turn_started_at } : null,
       });
     }
@@ -161,17 +215,11 @@ Deno.serve(async (req) => {
       if (upd && upd.length > 0) pending = { due_at: dueAt };
     }
   } else if (match.vs_bot && state.result.status === 'playing') {
-    const m = chooseMove(state, match.bot_level as Difficulty, { timeMs: BOT_TIME[match.bot_level as Difficulty] ?? 400 });
-    if (m) {
-      const applied = playMove(state, m.from, m.path);
-      if (applied.ok) {
-        const { error } = await admin.from('match_moves').insert({ match_id, ply, from_sq: m.from, path: m.path });
-        if (!error) {
-          bot = { ply, from: m.from, path: m.path };
-          ply++;
-          state = applied.state;
-        }
-      }
+    const r = await botReplyNow(state, ply);
+    if (r) {
+      bot = r.bot;
+      ply++;
+      state = r.state;
     }
   }
   // never move the counter backwards (the opponent may already have answered in a fast PvP game)
