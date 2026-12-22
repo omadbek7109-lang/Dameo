@@ -278,6 +278,8 @@ export interface LobbyPlayer {
   avatar: string;
   rating: number;
   waiting_seconds: number;
+  /** 0083: the time this player is searching with (a challenge to him plays with it) */
+  time_control?: number;
 }
 export interface IncomingChallenge {
   id: string;
@@ -286,6 +288,8 @@ export interface IncomingChallenge {
   avatar: string;
   rating: number;
   created_at: string;
+  /** 0083: seconds per player in the game if accepted */
+  time_control?: number;
 }
 /** Players searching for a game right now (pinging quick_match within the last 15 s). */
 export const lobby = () => db.rpc<LobbyPlayer[]>('lobby');

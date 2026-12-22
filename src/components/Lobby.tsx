@@ -481,7 +481,7 @@ export function LiveQuickPanel({ autoStart = 0, winter = false }: { autoStart?: 
                     <LevelBadge rating={p.rating} label={(n) => t('level.short', { n })} />
                     {num(p.rating)}
                   </span>
-                  <span className="row-sub">{t('lobby.waitingSec', { n: p.waiting_seconds })}</span>
+                  <span className="row-sub">{p.time_control ? `${t('tc.minutes', { n: p.time_control / 60 })} · ` : ''}{t('lobby.waitingSec', { n: p.waiting_seconds })}</span>
                 </span>
                 <button className="btn btn-primary btn-sm" onClick={() => challenge(p)} disabled={busy === p.id || sent?.to.id === p.id}>
                   {busy === p.id ? <LuLoader className="spin" /> : <LuSwords />} {sent?.to.id === p.id ? t('lobby.sentShort') : t('lobby.challenge')}
@@ -558,6 +558,11 @@ export function ChallengeInbox() {
           {t('common.rating')}: {num(c.rating)}
         </span>
         <p>{t('lobby.incomingBody', { name: c.username })}</p>
+        {c.time_control && (
+          <span className="badge tc-badge">
+            <LuClock /> {t('tc.minutes', { n: c.time_control / 60 })}
+          </span>
+        )}
         {inGame && <p className="muted small">{t('lobby.inGameNote')}</p>}
         <p className="muted small">{t('lobby.expiresIn', { n: secs })}</p>
         <div className="row-actions center">
