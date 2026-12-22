@@ -906,7 +906,7 @@ export const uz = {
   'virtual.recent': "So'nggi o'yinlar",
   'virtual.noGames': "Hali o'yinlar yo'q",
   'collection.football': "Futbol kolleksiyasi",
-  'virtual.rule': "Qoidalar: agar 20–35 soniya ichida bo'sh haqiqiy o'yinchi topilmasa, raqibingiz DAMEO virtual o'yinchilaridan biri bo'ladi. Bu o'yinlar ham reytingli.",
+  'virtual.rule': "Qoidalar: agar 20–35 soniya ichida bo'sh haqiqiy o'yinchi topilmasa, raqibingiz DAMEO virtual o'yinchilaridan biri bo'ladi. Bu o'yinlar ham reytingli. 5-levelgacha virtual raqib kuchingizga moslashadi, 1–2-levelda unga yutqazsangiz, ochkoning yarmi ketadi.",
   'vs.stats': "{g} o'yin · {w} g'alaba",
   'help.q.virtual': "Virtual o'yinchilar kimlar?",
   'help.a.virtual': "Onlayn o'yinchilar kam paytda raqib uzoq kutilmasligi uchun DAMEO virtual o'yinchilari ham o'ynaydi. Raqib 20–35 soniyada topilmasa, ulardan biri bilan o'ynaysiz. Ularning har birida o'z uslubi va reytingi bor, yurishlarini server tekshiradi. Bu o'yinlar reytingga ta'sir qiladi, lekin haftalik turnir hisobiga kirmaydi.",

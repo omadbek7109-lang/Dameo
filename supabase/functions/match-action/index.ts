@@ -16,7 +16,7 @@
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { playMove, replay } from '../_shared/engine/index.ts';
 import type { GameResult, GameState } from '../_shared/engine/index.ts';
-import { chooseMove, type Difficulty } from '../_shared/bot/ai.ts';
+import { chooseMove, noviceMove, type Difficulty } from '../_shared/bot/ai.ts';
 import { planVirtualMove, type VirtualLevel, type VirtualStyle } from '../_shared/bot/virtual.ts';
 
 const cors = {
@@ -206,6 +206,8 @@ Deno.serve(async (req) => {
       state, level: (vp?.level ?? 'normal') as VirtualLevel, style: (vp?.style ?? 'solid') as VirtualStyle,
       timeControl: match.time_control ?? 180, botMs: clock?.black_ms ?? match.black_ms ?? 180_000, humanRating: human?.rating ?? 1200,
     });
+    // 0084: against a player under Level 6 the move comes from a human-like opponent of matching strength (matches.bot_skill)
+    if (plan && match.bot_skill != null) plan.move = noviceMove(state, match.bot_skill) ?? plan.move;
     if (plan) {
       const start = clock?.turn_started_at ? Date.parse(clock.turn_started_at) : Date.now();
       const dueAt = new Date(start + plan.thinkMs).toISOString();

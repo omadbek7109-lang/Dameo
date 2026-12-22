@@ -273,6 +273,40 @@ export function chooseMove(state: GameState, level: Difficulty, opts: BotOptions
   return rankMoves(state.board, color, opts.timeMs ?? 700)[0].m;
 }
 
+/**
+ * A human-like opponent for players who are still learning (virtual players, matches.bot_skill): it looks a few moves ahead
+ * like a person, prefers sensible moves, but misjudges a little and sometimes overlooks a reply. Never a random move.
+ * skill 0 (just learned the rules) … 8 (a solid club player).
+ */
+export function noviceMove(state: GameState, skill: number, rnd: () => number = Math.random): Move | null {
+  const color = state.turn;
+  const moves = legalMovesFor(state.board, color);
+  if (moves.length <= 1) return moves[0] ?? null;
+  const k = Math.max(0, Math.min(8, Math.round(skill)));
+  if (rnd() < 0.25 + k * 0.06) {
+    const b = bookMove(state, rnd);
+    if (b) return b;
+  }
+  const overlooks = rnd() < (8 - k) * 0.035 + (k === 0 ? 0.15 : 0); // doesn't see the opponent's answer this time
+  const depth = overlooks ? 1 : k <= 2 ? 2 : k <= 5 ? 3 : 4;
+  const noise = 6 + (8 - k) * 7; // how far a move's value is misjudged (a man = 100)
+  const other: Color = color === 'w' ? 'b' : 'w';
+  const s = new Searcher(Date.now() + 350);
+  let best: Move | null = null;
+  let bestV = -Infinity;
+  for (const m of orderMoves(moves)) {
+    // full window: every move needs its real value, not just a bound
+    const v = -s.negamax(applyToBoard(state.board, m), other, depth - 1, -Infinity, Infinity, overlooks ? 24 : 1);
+    if (s.aborted) break;
+    const felt = v + (rnd() + rnd() + rnd() - 1.5) * 2 * noise;
+    if (felt > bestV) {
+      bestV = felt;
+      best = m;
+    }
+  }
+  return best ?? moves[Math.floor(rnd() * moves.length)];
+}
+
 /** Suggest a move for the human (used by the "hint" button). */
 export function hintFor(state: GameState): Move | null {
   return chooseMove(state, 'hard', { timeMs: 350 });

@@ -1,6 +1,6 @@
 // supabase/functions/_shared/bot/ai.ts
-// strong bot (opening book + endgame knowledge), generated from src/bot/ai.ts for scripts/vps/bot-strong.sh
-var { chooseMove, rankMoves } = (() => {
+// strong bot (opening book + endgame knowledge) + noviceMove, generated from src/bot/ai.ts for scripts/vps/newcomers.sh
+var { chooseMove, rankMoves, noviceMove } = (() => {
 // - src/engine/rules.ts
 var SIZE = 8;
 var DIRS = [
@@ -533,8 +533,38 @@ function chooseMove(state, level, opts = {}) {
   }
   return rankMoves(state.board, color, opts.timeMs ?? 700)[0].m;
 }
+function noviceMove(state, skill, rnd = Math.random) {
+  const color = state.turn;
+  const moves = legalMovesFor(state.board, color);
+  if (moves.length <= 1)
+    return moves[0] ?? null;
+  const k = Math.max(0, Math.min(8, Math.round(skill)));
+  if (rnd() < 0.25 + k * 0.06) {
+    const b = bookMove(state, rnd);
+    if (b)
+      return b;
+  }
+  const overlooks = rnd() < (8 - k) * 0.035 + (k === 0 ? 0.15 : 0);
+  const depth = overlooks ? 1 : k <= 2 ? 2 : k <= 5 ? 3 : 4;
+  const noise = 6 + (8 - k) * 7;
+  const other = color === "w" ? "b" : "w";
+  const s = new Searcher(Date.now() + 350);
+  let best = null;
+  let bestV = -Infinity;
+  for (const m of orderMoves(moves)) {
+    const v = -s.negamax(applyToBoard(state.board, m), other, depth - 1, -Infinity, Infinity, overlooks ? 24 : 1);
+    if (s.aborted)
+      break;
+    const felt = v + (rnd() + rnd() + rnd() - 1.5) * 2 * noise;
+    if (felt > bestV) {
+      bestV = felt;
+      best = m;
+    }
+  }
+  return best ?? moves[Math.floor(rnd() * moves.length)];
+}
 function hintFor(state) {
   return chooseMove(state, "hard", { timeMs: 350 });
 }
-return { chooseMove, rankMoves };
+return { chooseMove, rankMoves, noviceMove };
 })();
