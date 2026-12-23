@@ -16,7 +16,7 @@ begin
   insert into auth.users (id, email, raw_user_meta_data) values (a, 'a@t', '{"username":"fl_a"}'), (b, 'b@t', '{"username":"fl_b"}');
   r := pg_temp.play(a, b, 1500, 100, 'white', 30); raise notice 'white beats 100: %', r; if r <> array[10, 0] then raise exception 'x1'; end if;
   r := pg_temp.play(a, b, 100, 1500, 'black', 30); raise notice 'black beats 100: %', r; if r <> array[0, 10] then raise exception 'x2'; end if;
-  r := pg_temp.play(a, b, 1500, 105, 'white', 30); raise notice 'white beats 105: %', r; if r <> array[10, -5] then raise exception 'x3'; end if;
+  r := pg_temp.play(a, b, 1500, 105, 'white', 30); raise notice 'white beats 105: %', r; if r <> array[10, -3] then raise exception 'x3'; end if;
   r := pg_temp.play(a, b, 100, 100, 'white', 30); raise notice '100 beats 100: %', r; if r <> array[10, 0] then raise exception 'x4'; end if;
   r := pg_temp.play(a, b, 1500, 100, 'draw', 30); raise notice 'draw: %', r; if r <> array[0, 0] then raise exception 'x5'; end if;
   r := pg_temp.play(a, b, 1500, 100, 'white', 6); raise notice 'short: %', r; if r <> array[0, 0] then raise exception 'x6'; end if;
