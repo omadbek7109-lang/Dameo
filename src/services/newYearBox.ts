@@ -203,16 +203,28 @@ export async function nyShare(link: string, text: string): Promise<void> {
     shareText(fresh(link), text);
   }
 }
+/** The player has just let the bot write: it says hello once, so the bot is in their chat list and can be found again */
+const HELLO_KEY = 'dameo.ny.hello';
+function sayHello(lang: string): void {
+  if (readJSON<boolean>(HELLO_KEY, false)) return;
+  db.invokeFunction<{ hello?: boolean }>('newyear-notify', { action: 'hello', lang }, { timeoutMs: 12_000 }).then(
+    (r) => r?.hello === true && writeJSON(HELLO_KEY, true),
+    () => undefined, // not delivered: the next permission question tries again
+  );
+}
 /**
  * The bot must be able to tell the player that the box is open, so a box needs the right to write to them. People who
  * pressed Start already gave it (no window appears); others see Telegram's own question once.
  */
-export function nyAllowWrite(): Promise<boolean> {
+export function nyAllowWrite(lang = 'uz'): Promise<boolean> {
   const w = tg as any;
   if (!w?.requestWriteAccess || w.initDataUnsafe?.user?.allows_write_to_pm || w.isVersionAtLeast?.('6.9') === false) return Promise.resolve(true);
   return new Promise((ok) => {
     try {
-      w.requestWriteAccess((allowed: boolean) => ok(allowed === true));
+      w.requestWriteAccess((allowed: boolean) => {
+        if (allowed === true) sayHello(lang);
+        ok(allowed === true);
+      });
     } catch {
       ok(true); // the client cannot ask: do not stand in the way
     }

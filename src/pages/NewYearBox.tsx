@@ -72,7 +72,7 @@ export function NewYearBox() {
       copy: copyText,
       exit,
       home: () => history.replaceState(null, '', `${window.location.pathname}#/quti`),
-      allow: nyAllowWrite,
+      allow: () => nyAllowWrite(lang),
       tap: () => haptic('move'),
       active: appActive,
       music: readString(MUSIC_KEY) !== '0',

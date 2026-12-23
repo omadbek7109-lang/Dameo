@@ -3,6 +3,8 @@
 //  - Woken every minute by pg_cron (ny_notify_tick → pg_net) while somebody is waiting; safe to call by hand.
 //  - {action:'card'} from the signed-in owner of a box: saves the picture card with the "write a wish" button at Telegram
 //    (savePreparedInlineMessage) and returns its id for WebApp.shareMessage. The text is fixed here, only the name varies.
+//  - {action:'hello'} from a signed-in player who has just allowed the bot to write (opened by a direct link, never pressed
+//    Start): one short message to that player only, so the bot appears in their chat list and can be found again.
 //  - Otherwise it has no input: the database decides who gets a message and when (ny_notify_claim returns nobody before 23:59),
 //    and records the result (ny_notify_done), so nobody is messaged twice and nothing can be triggered from outside.
 //  - About 10 messages a second, so people open the app gradually. The bot token never reaches the browser.
@@ -47,6 +49,36 @@ async function isDirect(token: string): Promise<boolean> {
   return mainApp.on;
 }
 
+const greeted = new Map<string, number>(); // the app asks once per phone; this only stops quick repeats
+async function hello(req: Request, token: string, lang: 'uz' | 'en') {
+  const url = Deno.env.get('SUPABASE_URL')!;
+  const user = createClient(url, Deno.env.get('SUPABASE_ANON_KEY')!, { global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } } });
+  const { data, error } = await user.auth.getUser();
+  if (error || !data.user) return json({ ok: false, error: 'unauthorized' }, 401);
+  const id = data.user.id;
+  if (Date.now() - (greeted.get(id) ?? 0) < 10 * 60_000) return json({ ok: true, hello: true });
+  const db = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
+  const { data: p } = await db.from('profiles').select('tg_id').eq('id', id).maybeSingle();
+  if (!p?.tg_id) return json({ ok: false, error: 'no-tg' }, 404);
+  greeted.set(id, Date.now());
+  const en = lang === 'en';
+  const text = en
+    ? `🎁 <b>Your New Year box is here</b>\n\nCome back to it from this chat any time. The letters open on <b>31 December at 23:59</b>, and I will remind you 🔔\n\n♟ Until then, play checkers with real opponents!`
+    : `🎁 <b>Yangi yil qutingiz shu yerda</b>\n\nUnga istalgan payt shu chatdan qaytishingiz mumkin. Maktublar <b>31-dekabr 23:59</b> da ochiladi, o'zim eslataman 🔔\n\n♟ Ungacha haqiqiy raqiblar bilan shashka o'ynang!`;
+  const rows = [
+    [{ text: en ? '🎁 My box' : '🎁 Mening qutim', web_app: { url: `${WEBAPP_URL}#/quti` } }],
+    [{ text: en ? '♟ Play now' : "♟ O'yinni boshlash", web_app: { url: WEBAPP_URL } }],
+  ];
+  const base = { chat_id: Number(p.tg_id), text, parse_mode: 'HTML', link_preview_options: { is_disabled: true } };
+  let r = await tg(token, 'sendMessage', { ...base, reply_markup: { inline_keyboard: rows.map((x) => x.map((b) => ({ ...b, style: 'success' }))) } });
+  if (!r.ok && r.error_code === 400) r = await tg(token, 'sendMessage', { ...base, reply_markup: { inline_keyboard: rows } });
+  if (!r.ok) {
+    greeted.delete(id);
+    console.error('hello', r.error_code, r.description);
+  }
+  return json({ ok: r.ok, hello: r.ok });
+}
+
 async function card(req: Request, token: string, lang: 'uz' | 'en') {
   const url = Deno.env.get('SUPABASE_URL')!;
   const user = createClient(url, Deno.env.get('SUPABASE_ANON_KEY')!, { global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } } });
@@ -87,6 +119,7 @@ Deno.serve(async (req) => {
   const token = Deno.env.get('TELEGRAM_BOT_TOKEN');
   if (!token) return json({ ok: false, error: 'not-configured' }, 503);
   const body = await req.json().catch(() => null);
+  if (body?.action === 'hello') return hello(req, token, body.lang === 'en' ? 'en' : 'uz');
   if (body?.action === 'card') return card(req, token, body.lang === 'en' ? 'en' : 'uz');
   const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
   const started = Date.now();
