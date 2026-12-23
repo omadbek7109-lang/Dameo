@@ -1,4 +1,4 @@
--- run after all migrations: top players and Levels 1-5 don't see or challenge each other
+-- run after all migrations: everyone can challenge everyone (0088)
 \set ON_ERROR_STOP 1
 begin;
 create function pg_temp.mk(n text, r int) returns uuid language plpgsql as $$
@@ -16,8 +16,8 @@ declare seen boolean; begin
 do $$
 declare t uuid := pg_temp.mk('lg_top', 9624); l uuid := pg_temp.mk('lg_leg', 11200); n uuid := pg_temp.mk('lg_new', 1142); m uuid := pg_temp.mk('lg_1700', 1700); w uuid := pg_temp.mk('lg_1800', 1800);
 begin
-  if pg_temp.can(t, n) or pg_temp.can(n, t) or pg_temp.can(l, n) or pg_temp.can(n, l) then raise exception 'gap'; end if;
+  if not (pg_temp.can(t, n) and pg_temp.can(n, t) and pg_temp.can(l, n) and pg_temp.can(n, l)) then raise exception 'closed'; end if;
   if not (pg_temp.can(t, m) and pg_temp.can(m, t) and pg_temp.can(t, l) and pg_temp.can(n, m) and pg_temp.can(m, n) and pg_temp.can(w, n)) then raise exception 'ok pairs'; end if;
-  raise notice 'challenge gap: ok';
+  raise notice 'challenge open: ok';
 end $$;
 rollback;
