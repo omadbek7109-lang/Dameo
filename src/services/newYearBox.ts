@@ -116,6 +116,8 @@ export const nyCode = (s: string | null | undefined) => {
 export function startBoxCode(param = tg?.initDataUnsafe?.start_param ?? ''): string | null {
   return /^quti_/i.test(param) ? nyCode(param.slice(5)) : null;
 }
+/** t.me/<bot>?startapp=quti (no code, for channel posts and ads) → my own box: "Quti yaratish", or the box if it is made */
+export const startMyBox = (param = tg?.initDataUnsafe?.start_param ?? '') => /^quti$/i.test(param);
 /**
  * The link opens the writing page at once (owner, 23 Dec 2026: with the bot's Start in between too few people would
  * write). Needs the bot's Main Mini App switched on in BotFather. Links with ?start=quti_ still work through the bot.
