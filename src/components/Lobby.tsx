@@ -316,7 +316,7 @@ export function LiveQuickPanel({ autoStart = 0, winter = false }: { autoStart?: 
       toast('success', t('lobby.sent', { name: p.username }));
     } catch (e) {
       const msg = e instanceof SbError ? e.message : '';
-      toast('error', t(/offline/.test(msg) ? 'lobby.err.offline' : /too many/.test(msg) ? 'lobby.err.tooFast' : 'lobby.err.send'));
+      toast('error', t(/offline/.test(msg) ? 'lobby.err.offline' : /too many/.test(msg) ? 'lobby.err.tooFast' : /level gap/.test(msg) ? 'lobby.err.levelGap' : 'lobby.err.send'));
     } finally {
       setBusy(null);
     }

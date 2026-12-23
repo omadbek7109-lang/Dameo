@@ -486,6 +486,7 @@ export const en: Record<TKey, string> = {
   'lobby.expired': "{name} did not answer — the challenge expired.",
   'lobby.err.offline': "That player is not online now.",
   'lobby.err.tooFast': "Please wait a moment before sending again.",
+  'lobby.err.levelGap': "Top players can play Levels 1–5 only with a room code (not rated).",
   'lobby.err.send': "Could not send the challenge.",
   'lobby.err.answer': "That challenge is no longer valid.",
   'lobby.incomingTitle': "Game challenge",

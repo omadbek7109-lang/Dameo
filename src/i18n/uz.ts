@@ -484,6 +484,7 @@ export const uz = {
   'lobby.expired': "{name} javob bermadi — taklif eskirdi.",
   'lobby.err.offline': "Bu o'yinchi hozir onlayn emas.",
   'lobby.err.tooFast': "Biroz kuting va qayta yuboring.",
+  'lobby.err.levelGap': "Eng kuchli o'yinchilar 5-levelgacha bo'lganlar bilan faqat xona kodi orqali (reytingsiz) o'ynaydi.",
   'lobby.err.send': "Taklifni yuborib bo'lmadi.",
   'lobby.err.answer': "Taklif endi amal qilmaydi.",
   'lobby.incomingTitle': "O'yinga taklif",
