@@ -124,8 +124,12 @@ export function startBoxCode(param = tg?.initDataUnsafe?.start_param ?? ''): str
 export function nyLink(code: string): string {
   return `https://t.me/${botUsername() || DAMEO_BOT}?${direct ? 'startapp' : 'start'}=quti_${code}`;
 }
-/** false once the server says the Main Mini App is switched off: then the link goes through the bot's Start */
-let direct = true;
+/**
+ * Is the bot's Main Mini App on? The server says so with every card. Until it answers, the last known answer, and at
+ * first "no": a link through the bot's Start always works, a startapp link only while the Main Mini App is on.
+ */
+const DIRECT_KEY = 'dameo.ny.direct';
+let direct = readJSON<boolean>(DIRECT_KEY, false) === true;
 
 /**
  * The picture card (photo, text and a "write a wish" button) that the player sends to a chat. The server saves it at
@@ -133,17 +137,37 @@ let direct = true;
  * Without it (older Telegram, no answer) the plain text with the link is sent.
  */
 let card: Promise<string | null> = Promise.resolve(null);
+let cardAt = 0;
 const canCard = () => !!(tg as any)?.shareMessage && (tg as any).isVersionAtLeast?.('8.0') !== false;
+async function fetchCard(lang: string): Promise<string | null> {
+  // a sleeping server function or a weak connection: more tries before giving up on the picture
+  for (let i = 0; i < 3; i++) {
+    try {
+      const r = await db.invokeFunction<{ id?: string; direct?: boolean }>('newyear-notify', { action: 'card', lang }, { timeoutMs: 12_000 });
+      if (typeof r?.direct === 'boolean') writeJSON(DIRECT_KEY, (direct = r.direct));
+      if (!canCard()) return null;
+      if (r?.id) return r.id;
+    } catch {
+      /* next try */
+    }
+    await new Promise((ok) => setTimeout(ok, 600 * (i + 1)));
+  }
+  return null;
+}
+/** Called when the box page opens (so the card is ready before the tap) and again with the share sheet. */
 export async function nyPrepare(lang: string): Promise<boolean> {
-  card = db
-    .invokeFunction<{ id?: string; direct?: boolean }>('newyear-notify', { action: 'card', lang }, { timeoutMs: 8000 })
-    .then((r) => {
-      if (typeof r?.direct === 'boolean') direct = r.direct;
-      return canCard() ? (r?.id ?? null) : null;
-    })
-    .catch(() => null);
+  if (Date.now() - cardAt > 5 * 60_000) {
+    cardAt = Date.now();
+    const mine = fetchCard(lang);
+    card = mine;
+    void mine.then((id) => {
+      if (!id && card === mine) cardAt = 0; // failed: the next opening asks again
+    });
+  }
   return !!(await card);
 }
+/** the link was written before the server's answer: use the form that works now */
+const fresh = (link: string) => link.replace(/\?start(app)?=/, direct ? '?startapp=' : '?start=');
 function shareText(link: string, text: string): void {
   // Telegram puts the link first and the text under it
   const url = `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(`\n${text}`)}`;
@@ -153,10 +177,12 @@ function shareText(link: string, text: string): void {
 export async function nyShare(link: string, text: string): Promise<void> {
   const id = await card;
   const w = tg as any;
-  if (!id) return shareText(link.replace(/\?start(app)?=/, direct ? '?startapp=' : '?start='), text);
+  if (!id) return shareText(fresh(link), text);
+  cardAt = 0; // a new card for the next chat
+  // only when Telegram surely showed nothing: other errors can come after the card was already sent
   const failed = (e: { error?: string }) => {
     off();
-    if (e?.error !== 'USER_DECLINED') shareText(link, text);
+    if (e?.error === 'UNSUPPORTED' || e?.error === 'MESSAGE_EXPIRED') shareText(fresh(link), text);
   };
   const off = () => {
     w.offEvent?.('shareMessageFailed', failed);
@@ -168,7 +194,7 @@ export async function nyShare(link: string, text: string): Promise<void> {
     w.shareMessage(id);
   } catch {
     off();
-    shareText(link, text);
+    shareText(fresh(link), text);
   }
 }
 /**

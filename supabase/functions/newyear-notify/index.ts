@@ -63,8 +63,8 @@ async function card(req: Request, token: string, lang: 'uz' | 'en') {
   const who = esc(box.name);
   const caption =
     lang === 'en'
-      ? `🎁 <b>${who}'s New Year box</b>\n\nWhat do you think of me? Leave a wish, and hide your name if you like 🤫\n\n🔒 The letters open on <b>31 December at 23:59</b>`
-      : `🎁 <b>${who}ning yangi yil qutisi</b>\n\nMen haqimda nima deb o'ylaysiz? Tilagingizni yozib qoldiring, xohlasangiz ismingizni yashiring 🤫\n\n🔒 Maktublar <b>31-dekabr 23:59</b> da ochiladi`;
+      ? `🎁 <b>${who} made a New Year box</b>\n\nWhat do you think of me? Leave a wish, and hide your name if you like 🤫\n\n🔒 The letters open on <b>31 December at 23:59</b>`
+      : `🎁 <b>${who} yangi yil qutisini yaratdi</b>\n\nMen haqimda nima deb o'ylaysiz? Tilagingizni yozib qoldiring, xohlasangiz ismingizni yashiring 🤫\n\n🔒 Maktublar <b>31-dekabr 23:59</b> da ochiladi`;
   const button = { text: lang === 'en' ? '✍️ Write a wish' : '✍️ Tilak yozish', url: link };
   const photo = `${WEBAPP_URL}quti/share-${lang}.jpg`;
   const save = (b: Record<string, unknown>) =>

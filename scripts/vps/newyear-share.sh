@@ -19,8 +19,11 @@ docker restart "$FN" >/dev/null; sleep "${DAMEO_WAIT:-4}"
 bash "$T/fix.sh" </dev/null || { echo "✗ rasmli karta hozircha ishlamaydi — rasmini Claudega yuboring"; exit 1; }
 if command -v dameo-update >/dev/null; then dameo-update </dev/null; else echo "Endi: dameo-update"; fi
 # without a player's sign-in the card must be refused: that answer means the new code is running
-R=$(curl -sS -m 20 -X POST -H 'Content-Type: application/json' -d '{"action":"card"}' "$API/functions/v1/newyear-notify" 2>/dev/null || true)
-case "$R" in *unauthorized*) echo "✓ rasmli karta tayyor";; *) echo "⚠ karta javobi: ${R:0:160} — rasmini Claudega yuboring";; esac
+# asked several times in a row: every answer must come, not only the first after a restart
+G=0; R=""; for i in 1 2 3 4 5 6; do R=$(curl -sS -m 20 -X POST -H 'Content-Type: application/json' -d '{"action":"card"}' "$API/functions/v1/newyear-notify" 2>/dev/null || true); case "$R" in *unauthorized*) G=$((G+1));; *) BAD=$R;; esac; sleep "${DAMEO_WAIT:-4}"; done
+if [ "$G" = 6 ]; then echo "✓ rasmli karta tayyor (6/6)"; else
+  echo "⚠ karta $G/6 marta javob berdi: ${BAD:0:160} — rasmini Claudega yuboring"; docker logs --since 5m "$FN" 2>&1 | grep -iE "error|card|worker|limit" | tail -12 | cut -c1-220 || true
+fi
 case "$(curl -sS -m 20 "$API/functions/v1/telegram-bot?me=1" 2>/dev/null || true)" in
   *'"has_main_web_app":true'*) echo "✓ Mini App yoqilgan: havola yozish oynasini birdan ochadi";;
   *) echo "• Mini App BotFather'da o'chiq: havola hozircha botdagi Start orqali ishlaydi";;

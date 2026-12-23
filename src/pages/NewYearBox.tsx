@@ -53,7 +53,11 @@ export function NewYearBox() {
       lang,
       to,
       api: {
-        mine: nyMyBox,
+        mine: async () => {
+          const b = await nyMyBox();
+          if (b.code && !b.open && !to) void nyPrepare(lang);
+          return b;
+        },
         create: nyCreate,
         info: nyInfo,
         send: (code, _name, body, anon, style) => nySend(code, body, anon, style),
