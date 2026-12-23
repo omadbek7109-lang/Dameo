@@ -352,7 +352,9 @@ $('send').onclick=async()=>{if(sending)return;const x=$('txt').value.trim().repl
  if(dead)return;$('k').textContent=n;thud();$('sheet').classList.add('gone');$('txt').value='';len();
  await sentText();if(dead)return;
  later(async()=>{if(st.view!='write')return;inside();await peek();
-  const e=new Image;e.src='quti/env.webp';e.alt='';$('flyers').append(e);const w=$('art').clientWidth/100;hum(.6,.16,900);A(e,[{transform:`translate(${12*w}px,${-52*w}px) scale(2) rotate(24deg)`},{transform:`translate(${-5*w}px,${-20*w}px) scale(1.25) rotate(-14deg)`,offset:.55,easing:'cubic-bezier(.5,0,1,.8)'},{transform:`translate(0,${15*w}px) scale(.8) rotate(4deg)`}],{duration:760,easing:'ease-out'});await wait(740);spark(30);sfx([74,78,81,86]);await wait(160);await shut()},RM?0:200)};
+  const e=new Image;e.src='quti/env.webp';e.alt='';$('flyers').append(e);const w=$('art').clientWidth/100;hum(.6,.16,900);A(e,[{transform:`translate(${12*w}px,${-52*w}px) scale(2) rotate(24deg)`},{transform:`translate(${-5*w}px,${-20*w}px) scale(1.25) rotate(-14deg)`,offset:.55,easing:'cubic-bezier(.5,0,1,.8)'},{transform:`translate(0,${15*w}px) scale(.8) rotate(4deg)`}],{duration:760,easing:'ease-out'});await wait(740);spark(30);sfx([74,78,81,86]);await wait(160);await shut();
+  /* xat yetib bordi; endi (majburiy emas) bot yozishiga ruxsat so'raymiz */
+  later(()=>{if(st.view=='write'||st.view=='box')void o.allow()},900)},RM?0:200)};
 $('mine').onclick=()=>{o.home();load()};
 $('openb').onclick=$('burst').onclick=()=>{if(!all().length)return o.exit();if(!busy&&!st.opened)openBox()};
 $('seald').onclick=unseal;$('next').onclick=following;

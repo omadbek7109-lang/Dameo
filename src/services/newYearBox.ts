@@ -117,11 +117,12 @@ export function startBoxCode(param = tg?.initDataUnsafe?.start_param ?? ''): str
   return /^quti_/i.test(param) ? nyCode(param.slice(5)) : null;
 }
 /**
- * Main DAMEO: the link goes through the bot's Start on purpose (owner, 23 Dec 2026): the bot can write only to people
- * who pressed Start. The bot answers with one button that opens the writing page.
+ * The link opens the writing page at once (owner, 23 Dec 2026: with the bot's Start in between too few people would
+ * write). Needs the bot's Main Mini App switched on in BotFather. Links with ?start=quti_ still work through the bot.
+ * The right to message the writer is asked after the letter is sent (nyAllowWrite), a "no" changes nothing.
  */
 export function nyLink(code: string): string {
-  return `https://t.me/${botUsername() || DAMEO_BOT}?start=quti_${code}`;
+  return `https://t.me/${botUsername() || DAMEO_BOT}?startapp=quti_${code}`;
 }
 /** Telegram's own "choose a chat" window with the text and the link */
 export function nyShare(link: string, text: string): void {
