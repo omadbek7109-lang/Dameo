@@ -43,7 +43,7 @@ export interface BoxOptions {
 
 const CSS = `:host{all:initial;position:fixed;inset:0;z-index:60;display:block;overflow:hidden;background:#071226;color-scheme:dark;--ink:#f1efe9;--gold:#f0cf8c;--pen:#2a2130;color:var(--ink);font:500 16px/1.4 Lora,Georgia,serif;-webkit-user-select:none;user-select:none;-webkit-text-size-adjust:100%}
 #app{position:absolute;top:var(--top,0px);bottom:0;left:50%;width:100%;max-width:480px;transform:translateX(-50%);isolation:isolate}
-textarea,input{-webkit-user-select:text;user-select:text}
+textarea,input{-webkit-user-select:text;user-select:text}#txt:focus,#txt:focus-visible,#nm:focus,#nm:focus-visible{outline:none;box-shadow:none}#txt{caret-color:#8d211d;-webkit-tap-highlight-color:transparent}
 
 /* Tun #071226, qor #e9eefb, oltin #f0cf8c, muhr #9c2220, siyoh #2a2130 */
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
