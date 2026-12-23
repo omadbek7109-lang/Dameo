@@ -193,6 +193,10 @@ export async function nyShare(link: string, text: string): Promise<void> {
     w.onEvent?.('shareMessageSent', off);
     w.shareMessage(id);
   } catch {
+    // Telegram for Android does not tell the page that the last card was sent (bugs.telegram.org/c/66081), so the SDK
+    // believes its window is still open and refuses every next card. Send Telegram the same request directly.
+    const view = (window as any).Telegram?.WebView;
+    if (view?.postEvent) return void view.postEvent('web_app_send_prepared_message', false, { id });
     off();
     shareText(fresh(link), text);
   }
