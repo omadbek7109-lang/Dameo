@@ -908,7 +908,7 @@ export const en: Record<TKey, string> = {
   'virtual.recent': "Recent games",
   'virtual.noGames': "No games yet",
   'collection.football': "Football Collection",
-  'virtual.rule': "Rules: if no free real player is found within 20–35 seconds, your opponent will be one of DAMEO's virtual players. These games are rated too. Up to Level 5 the virtual opponent adapts to your strength, and on Levels 1–2 a loss to it costs half the points.",
+  'virtual.rule': "Rules: if no free real player is found within 20–35 seconds, your opponent will be one of DAMEO's virtual players. These games are rated too. Your first online game is against an easy virtual opponent. Up to Level 5 the virtual opponent adapts to your strength, and on Levels 1–2 a loss to it costs half the points.",
   'vs.stats': "{g} games · {w} wins",
   'help.q.virtual': "Who are the virtual players?",
   'help.a.virtual': "So nobody waits long when few players are online, DAMEO's virtual players also play. If no opponent is found in 20–35 seconds you play one of them. Each has its own style and rating and their moves are checked by the server. These games are rated but don't count for the weekly tournament.",

@@ -197,6 +197,8 @@ export function LiveQuickPanel({ autoStart = 0, winter = false }: { autoStart?: 
           pokeFairPlay();
           return;
         }
+        // 0085: the very first online game → an easy virtual player after 4–7 s
+        if (r.first_game && virtualAsked === 0) virtualAt = Math.min(virtualAt, Date.now() + 4000 + Math.random() * 3000);
         if (deadline.current === null) {
           const since = r.searching_since ? Date.parse(r.searching_since) : NaN;
           const server = r.server_now ? Date.parse(r.server_now) : NaN;

@@ -14,7 +14,7 @@ declare r json; begin
 do $$
 declare top uuid; n uuid; mid uuid; o uuid; o2 uuid; leg uuid; r json; m public.matches; v public.virtual_players; i int; res text; b0 int; b1 int; d int; last uuid;
 begin
-  top := pg_temp.mk('n_top', 7000); n := pg_temp.mk('n_new', 1200, 0); mid := pg_temp.mk('n_mid', 1699); o := pg_temp.mk('n_1700', 1700); leg := pg_temp.mk('n_leg', 11100);
+  top := pg_temp.mk('n_top', 7000); n := pg_temp.mk('n_new', 1200, 1); mid := pg_temp.mk('n_mid', 1699); o := pg_temp.mk('n_1700', 1700); leg := pg_temp.mk('n_leg', 11100);
   if pg_temp.pair(top, n) or pg_temp.pair(n, top) or pg_temp.pair(mid, top) or pg_temp.pair(leg, n) or pg_temp.pair(n, leg) then raise exception 'top met a newcomer'; end if;
   if not pg_temp.pair(top, o) or not pg_temp.pair(leg, top) or not pg_temp.pair(n, mid) or not pg_temp.pair(leg, o) then raise exception 'should be paired'; end if;
   if public._novice_skill(n) <> 0 or public._novice_skill(o) is not null or public._novice_skill(mid) <> 6 then raise exception 'skill'; end if;

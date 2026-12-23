@@ -141,7 +141,7 @@ export const myOpenGame = () => db.rpc<OpenGame | null>('my_open_game');
 export const joinRoom = (code: string) => db.rpc<{ match_id: string }>('join_room', { p_code: code.trim().toUpperCase() });
 /** match_id when paired; otherwise the server-side search start + server clock (for a server-anchored countdown). */
 export const quickMatch = (timeControl: TimeControl) =>
-  db.rpc<{ match_id: string | null; searching_since?: string; server_now?: string; time_control?: number; blocked_until?: string; reason?: string }>('quick_match', { p_time: timeControl });
+  db.rpc<{ match_id: string | null; searching_since?: string; server_now?: string; time_control?: number; blocked_until?: string; reason?: string; first_game?: boolean }>('quick_match', { p_time: timeControl });
 /** Fair play (0045): early quits in 24 h, an active warning, a playban (quick match closed until ban_until). */
 export interface FairPlay {
   early_24h: number;
