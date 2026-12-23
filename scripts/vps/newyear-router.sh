@@ -1,8 +1,8 @@
 #!/bin/bash
 # DAMEO (Dec 23, 2026): the server's functions router only knows the functions on its own list, so newyear-notify (the
-# 23:59 "your box is open" message, 0086) answered "function not found". This adds that one name next to daily-winner,
+# 23:59 "your box is open" message, 0086) answered "function not found". This adds that one name next to daily-winner (in both lists),
 # keeps a backup, restarts the functions and checks the answer. If the answer is still wrong, the backup is put back.
-#   curl -fsS https://raw.githubusercontent.com/omadbek7109-lang/dameo/main/scripts/vps/newyear-notify-fix.sh | bash
+#   curl -fsS https://raw.githubusercontent.com/omadbek7109-lang/dameo/main/scripts/vps/newyear-router.sh | bash
 set -euo pipefail
 D=${DAMEO_DIR:-/opt/dameo}; API=${DAMEO_API:-https://api.dameo.uz}
 TS=$(date +%Y%m%d%H%M%S)
@@ -25,7 +25,9 @@ import re, sys
 p = sys.argv[1]; s = open(p, encoding='utf-8').read()
 # a list / Set of names: 'daily-winner' followed by , ] or )
 n, k = re.subn(r"""(['"`])daily-winner\1(?=\s*[,\])])""", lambda m: f"{m[0]}, {m[1]}newyear-notify{m[1]}", s)
-if k != 1: sys.exit(1)
+# the server has two lists: FUNCTIONS (known names) and NO_VERIFY (no sign-in needed: the database timer calls it; the
+# picture card checks the player's sign-in itself). daily-winner is in both, so newyear-notify goes into both.
+if k != (2 if 'NO_VERIFY' in s else 1): sys.exit(1)
 open(p, 'w', encoding='utf-8').write(n)
 PY
 fi
