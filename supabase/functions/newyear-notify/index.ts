@@ -63,8 +63,8 @@ async function hello(req: Request, token: string, lang: 'uz' | 'en') {
   greeted.set(id, Date.now());
   const en = lang === 'en';
   const text = en
-    ? `🎁 <b>Your New Year box is here</b>\n\nCome back to it from this chat any time. The letters open on <b>31 December at 23:59</b>, and I will remind you 🔔\n\n♟ Until then, play checkers with real opponents!`
-    : `🎁 <b>Yangi yil qutingiz shu yerda</b>\n\nUnga istalgan payt shu chatdan qaytishingiz mumkin. Maktublar <b>31-dekabr 23:59</b> da ochiladi, o'zim eslataman 🔔\n\n♟ Ungacha haqiqiy raqiblar bilan shashka o'ynang!`;
+    ? `🎁 <b>The DAMEO New Year box is here</b>\n\nMake your own box and let your friends write you wishes. The letters open on <b>31 December at 23:59</b> 🔔\n\n♟ Until then, play checkers with real opponents!`
+    : `🎁 <b>DAMEO yangi yil qutisi shu yerda</b>\n\nO'z qutingizni yarating, do'stlaringiz sizga tilak yozsin. Maktublar <b>31-dekabr 23:59</b> da ochiladi 🔔\n\n♟ Ungacha haqiqiy raqiblar bilan shashka o'ynang!`;
   const rows = [
     [{ text: en ? '🎁 My box' : '🎁 Mening qutim', web_app: { url: `${WEBAPP_URL}#/quti` } }],
     [{ text: en ? '♟ Play now' : "♟ O'yinni boshlash", web_app: { url: WEBAPP_URL } }],

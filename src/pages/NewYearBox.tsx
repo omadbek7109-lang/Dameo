@@ -4,11 +4,13 @@ import { useI18n } from '../i18n/index.tsx';
 import { mountBox } from '../newyear/boxScene.ts';
 import { navigate, useRoute } from '../router.tsx';
 import { readString, writeString } from '../services/localStore.ts';
-import { nyAllowWrite, nyCode, nyCreate, nyInfo, nyLink, nyMyBox, nyPrepare, nyReport, nySend, nyShare } from '../services/newYearBox.ts';
+import { nyAllowWrite, nyCode, nyCreate, nyInfo, nyLink, nyMyBox, nyPrepare, nyReport, nySend, nyShare, startBoxCode, startMyBox } from '../services/newYearBox.ts';
 import { appActive, haptic, tg } from '../services/telegram.ts';
 
 const FONTS = 'https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Lora:ital,wght@0,500;0,600;0,700;1,600;1,700&family=Marck+Script&family=Pacifico&display=swap';
 const MUSIC_KEY = 'dameo.ny.music';
+
+let askedAtStart = false; // one question per app start
 
 async function copyText(text: string): Promise<boolean> {
   try {
@@ -44,6 +46,17 @@ export function NewYearBox() {
       document.head.append(l);
     }
   }, []);
+
+  // Opened by a box link: Telegram's "may the bot write to you?" comes right away (owner, 23 Dec 2026), so also people who
+  // leave without making a box keep the bot in their chats. A "no" closes nothing: it is asked again when it is needed.
+  useEffect(() => {
+    if (waiting || askedAtStart || !(startMyBox() || startBoxCode())) return;
+    const id = setTimeout(() => {
+      askedAtStart = true;
+      void nyAllowWrite(lang);
+    }, 900);
+    return () => clearTimeout(id);
+  }, [waiting, lang]);
 
   useEffect(() => {
     const host = ref.current;
