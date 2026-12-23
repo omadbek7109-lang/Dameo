@@ -4,7 +4,7 @@ import { useI18n } from '../i18n/index.tsx';
 import { mountBox } from '../newyear/boxScene.ts';
 import { navigate, useRoute } from '../router.tsx';
 import { readString, writeString } from '../services/localStore.ts';
-import { nyAllowWrite, nyCode, nyCreate, nyInfo, nyLink, nyMyBox, nyReport, nySend, nyShare } from '../services/newYearBox.ts';
+import { nyAllowWrite, nyCode, nyCreate, nyInfo, nyLink, nyMyBox, nyPrepare, nyReport, nySend, nyShare } from '../services/newYearBox.ts';
 import { appActive, haptic, tg } from '../services/telegram.ts';
 
 const FONTS = 'https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Lora:ital,wght@0,500;0,600;0,700;1,600;1,700&family=Marck+Script&family=Pacifico&display=swap';
@@ -63,6 +63,7 @@ export function NewYearBox() {
       askName: false,
       name: '',
       link: nyLink,
+      prepare: () => nyPrepare(lang),
       share: nyShare,
       copy: copyText,
       exit,

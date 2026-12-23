@@ -25,7 +25,9 @@ export interface BoxOptions {
   askName: boolean;
   name: string;
   link(code: string): string;
-  share(link: string, text: string): void;
+  /** get Telegram's picture card ready; true: it will be sent instead of the plain text and link */
+  prepare(): Promise<boolean>;
+  share(link: string, text: string): Promise<void>;
   copy(text: string): Promise<boolean>;
   exit(): void;
   /** leave the friend's address (the page is now my own box) */
@@ -92,8 +94,8 @@ p{margin:0;font-size:clamp(13px,min(calc(var(--ch,7px)*2.2),calc(var(--cw,4px)*4
 
 #shade{position:absolute;inset:calc(-1*var(--top,0px)) 0 0;z-index:10;background:#030817c4;display:flex;align-items:flex-end}
 #msg{width:100%;padding:20px 16px 12px;border-radius:26px 26px 0 0;background:#101c3a;border-top:1px solid #c99f5c88;animation:up .3s ease-out}@keyframes up{from{transform:translateY(60%)}}
-#msg h2{margin-bottom:12px}#post{border-radius:16px;overflow:hidden;background:#1b2a4f;margin-bottom:8px}#post img{display:block;width:100%;height:150px;object-fit:cover;object-position:50% 19%}
-#post p{padding:11px 14px 13px;white-space:pre-line;text-align:left;font-size:16px;text-wrap:wrap}#post u{color:#8fc1ff;text-decoration:none}
+#msg h2{margin-bottom:12px}#post{border-radius:16px;overflow:hidden;background:#1b2a4f;margin-bottom:8px}#post img{display:block;width:100%;aspect-ratio:1280/819;max-height:calc(var(--ch,7px)*30);object-fit:cover;object-position:50% 30%}
+#post p{padding:11px 14px 12px;white-space:pre-line;text-align:left;font-size:15.5px;line-height:1.35;text-wrap:wrap}#post p::first-line{font-weight:700}#post b{display:block;margin:0 8px 8px;padding:9px;border-radius:10px;background:#35508a;text-align:center;font-size:15.5px;font-weight:600}#tg:disabled{filter:saturate(.5) brightness(.8)}#post u{color:#8fc1ff;text-decoration:none}
 #msg .btn{position:relative;top:0;height:84px;width:100%;font-size:20px}#msg .no{width:100%;min-height:44px;color:#c0c9de}
 .wh{width:100%;padding:max(16px,calc(var(--ch,7px)*3.4)) 66px 0;flex:none}.wh p{margin:4px -44px 0}.wh h1{font-size:min(calc(var(--ch,7px)*4.2),calc(var(--cw,4px)*7.2))}
 .paper{position:relative;background:url(quti/paper.webp) center/100% 100%;filter:drop-shadow(0 16px 22px #0009);color:var(--pen)}
@@ -201,8 +203,7 @@ root.innerHTML=`<style>${CSS}</style><main id="app">
   <button class="btn" id="next">${t.next}</button></div>
 </section>
 <div id="shade" hidden><div id="msg" role="dialog" aria-label="${t.share}"><h2>${t.msgT}</h2>
- <div id="post"><img src="quti/bg.jpg" alt=""><p>${t.msg}
-<u id="lk"></u></p></div>
+ <div id="post"><img src="quti/${t.pic}.jpg" alt=""><p><span id="pm"></span><u id="lk"></u></p><b id="pb" hidden>${t.wishB}</b></div>
  <button class="btn" id="tg"><svg class="s" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 3L10 14M21 3l-7 18-4-7-7-4z"/></svg>${t.inTg}</button><button class="no" id="no">${t.copy}</button></div></div>
 <div id="ten" hidden></div><div id="wait"><i></i><p></p><button hidden></button></div>${o.preview ? `<button id="test" hidden>${t.test}</button>` : ''}
 <div id="toast" role="status"></div>
@@ -333,13 +334,15 @@ every(()=>{if(st.view=='box'&&made()&&mine.count&&!busy&&o.active()&&$('shade').
 
 /* tugmalar */
 $('box').onclick=()=>{nudge();toast(made()?t.patience:t.first)};
-$('share').onclick=async()=>{if(made()){sfx([81,86]);$('lk').textContent=o.link(mine.code).replace(/^https?:\/\//,'');$('shade').hidden=false;return}
+$('share').onclick=async()=>{if(made()){sfx([81,86]);card(false);$('shade').hidden=false;o.prepare().then(y=>{if(!dead)card(y)});return}
  if(busy)return;o.tap();busy=true;const yes=await o.allow();busy=false;if(dead)return;if(!yes){toast(t.allow);return}
  const go=o.api.create();go.catch(()=>{});await peek();spark(26);sfx([74,78,81,86]);
  try{const b=await go;if(dead)return;mine=b}catch(e){light(0,300);await shut();toast(errText(e));return}
  later(()=>{count();replay($('n'),'pop');toast(t.sealed);if($('test'))$('test').hidden=false},900);await shut()};
 $('no').onclick=async()=>{const ok=await o.copy(o.link(mine.code));$('shade').hidden=true;toast(ok?t.copied:t.err.net)};$('shade').onclick=e=>{if(e.target==$('shade'))$('shade').hidden=true};
-$('tg').onclick=()=>{$('shade').hidden=true;o.share(o.link(mine.code),t.msg)};
+/* rasmli karta tayyor bo'lsa tugmasi, bo'lmasa oddiy havola ko'rinadi */
+const card=y=>{$('pm').textContent=t.msg(mine.name||'DAMEO');$('lk').textContent='\n\n'+o.link(mine.code).replace(/^https?:\/\//,'');$('lk').hidden=y;$('pb').hidden=!y};
+$('tg').onclick=async()=>{$('tg').disabled=true;try{await o.share(o.link(mine.code),t.msg(mine.name||'DAMEO'))}finally{if(!dead){$('tg').disabled=false;$('shade').hidden=true}}};
 const pen=()=>{const f=FONTS[st.style];$('txt').style.font=`${f.w} ${f.s}px/32px ${f.f}`;$('font').querySelector('b').style.fontFamily=f.f;$('font').querySelector('span').textContent=`${st.style+1}/${FONTS.length}`};
 $('font').onclick=()=>{st.style=(st.style+1)%FONTS.length;pen();sfx([83],0,.06)};pen();
 const len=()=>{const n=$('txt').value.length;$('len').textContent=`${n}/${MAX}`;$('len').classList.toggle('full',n>=MAX)};$('txt').oninput=len;

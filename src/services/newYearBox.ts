@@ -122,12 +122,54 @@ export function startBoxCode(param = tg?.initDataUnsafe?.start_param ?? ''): str
  * The right to message the writer is asked after the letter is sent (nyAllowWrite), a "no" changes nothing.
  */
 export function nyLink(code: string): string {
-  return `https://t.me/${botUsername() || DAMEO_BOT}?startapp=quti_${code}`;
+  return `https://t.me/${botUsername() || DAMEO_BOT}?${direct ? 'startapp' : 'start'}=quti_${code}`;
 }
-/** Telegram's own "choose a chat" window with the text and the link */
-export function nyShare(link: string, text: string): void {
-  const url = `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(text)}`;
+/** false once the server says the Main Mini App is switched off: then the link goes through the bot's Start */
+let direct = true;
+
+/**
+ * The picture card (photo, text and a "write a wish" button) that the player sends to a chat. The server saves it at
+ * Telegram for this player (newyear-notify, action "card") and Telegram gives an id for WebApp.shareMessage (8.0+).
+ * Without it (older Telegram, no answer) the plain text with the link is sent.
+ */
+let card: Promise<string | null> = Promise.resolve(null);
+const canCard = () => !!(tg as any)?.shareMessage && (tg as any).isVersionAtLeast?.('8.0') !== false;
+export async function nyPrepare(lang: string): Promise<boolean> {
+  card = db
+    .invokeFunction<{ id?: string; direct?: boolean }>('newyear-notify', { action: 'card', lang }, { timeoutMs: 8000 })
+    .then((r) => {
+      if (typeof r?.direct === 'boolean') direct = r.direct;
+      return canCard() ? (r?.id ?? null) : null;
+    })
+    .catch(() => null);
+  return !!(await card);
+}
+function shareText(link: string, text: string): void {
+  // Telegram puts the link first and the text under it
+  const url = `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(`\n${text}`)}`;
   if (!openTelegramUrl(url)) window.open(url, '_blank', 'noopener,noreferrer');
+}
+/** Telegram's own "choose a chat" window, with the card or with the text and the link */
+export async function nyShare(link: string, text: string): Promise<void> {
+  const id = await card;
+  const w = tg as any;
+  if (!id) return shareText(link.replace(/\?start(app)?=/, direct ? '?startapp=' : '?start='), text);
+  const failed = (e: { error?: string }) => {
+    off();
+    if (e?.error !== 'USER_DECLINED') shareText(link, text);
+  };
+  const off = () => {
+    w.offEvent?.('shareMessageFailed', failed);
+    w.offEvent?.('shareMessageSent', off);
+  };
+  try {
+    w.onEvent?.('shareMessageFailed', failed);
+    w.onEvent?.('shareMessageSent', off);
+    w.shareMessage(id);
+  } catch {
+    off();
+    shareText(link, text);
+  }
 }
 /**
  * The bot must be able to tell the player that the box is open, so a box needs the right to write to them. People who

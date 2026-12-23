@@ -1,16 +1,19 @@
 // Edge Function `newyear-notify` (Deno): on 31 December at 23:59 the bot tells every owner of a New Year box with letters
 // that it is open (migration 0086).
 //  - Woken every minute by pg_cron (ny_notify_tick → pg_net) while somebody is waiting; safe to call by hand.
-//  - It has no input: the database decides who gets a message and when (ny_notify_claim returns nobody before 23:59),
+//  - {action:'card'} from the signed-in owner of a box: saves the picture card with the "write a wish" button at Telegram
+//    (savePreparedInlineMessage) and returns its id for WebApp.shareMessage. The text is fixed here, only the name varies.
+//  - Otherwise it has no input: the database decides who gets a message and when (ny_notify_claim returns nobody before 23:59),
 //    and records the result (ny_notify_done), so nobody is messaged twice and nothing can be triggered from outside.
 //  - About 10 messages a second, so people open the app gradually. The bot token never reaches the browser.
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 
 const WEBAPP_URL = (Deno.env.get('DAMEO_WEBAPP_URL') ?? 'https://dameo.uz/').replace(/\/*$/, '/');
-const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type' };
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
 const esc = (s: unknown) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-type TgResult = { ok: boolean; error_code?: number; description?: string; parameters?: { retry_after?: number } };
+type TgResult = { ok: boolean; result?: any; error_code?: number; description?: string; parameters?: { retry_after?: number } };
 
 async function tg(token: string, method: string, body: unknown): Promise<TgResult> {
   try {
@@ -34,10 +37,57 @@ async function send(token: string, chat: number, name: string, n: number): Promi
   return r;
 }
 
+/** "startapp" links open the app only while the bot's Main Mini App is on (BotFather); otherwise through the bot's Start */
+let mainApp = { on: false, at: 0 };
+async function isDirect(token: string): Promise<boolean> {
+  if (Date.now() - mainApp.at > 60_000) {
+    const me = await tg(token, 'getMe', {});
+    if (me.ok) mainApp = { on: me.result?.has_main_web_app === true, at: Date.now() };
+  }
+  return mainApp.on;
+}
+
+async function card(req: Request, token: string, lang: 'uz' | 'en') {
+  const url = Deno.env.get('SUPABASE_URL')!;
+  const user = createClient(url, Deno.env.get('SUPABASE_ANON_KEY')!, { global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } } });
+  const { data, error } = await user.auth.getUser();
+  if (error || !data.user) return json({ ok: false, error: 'unauthorized' }, 401);
+  const db = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
+  const [{ data: box }, { data: p }] = await Promise.all([
+    db.from('ny_boxes').select('code,name').eq('owner', data.user.id).maybeSingle(),
+    db.from('profiles').select('tg_id').eq('id', data.user.id).maybeSingle(),
+  ]);
+  if (!box || !p?.tg_id) return json({ ok: false, error: 'no-box' }, 404);
+  const direct = await isDirect(token);
+  const link = `https://t.me/${Deno.env.get('DAMEO_BOT_USERNAME') ?? 'Dameo_game'}?${direct ? 'startapp' : 'start'}=quti_${box.code}`;
+  const who = esc(box.name);
+  const caption =
+    lang === 'en'
+      ? `🎁 <b>${who}'s New Year box</b>\n\nWhat do you think of me? Leave a wish, and hide your name if you like 🤫\n\n🔒 The letters open on <b>31 December at 23:59</b>`
+      : `🎁 <b>${who}ning yangi yil qutisi</b>\n\nMen haqimda nima deb o'ylaysiz? Tilagingizni yozib qoldiring, xohlasangiz ismingizni yashiring 🤫\n\n🔒 Maktublar <b>31-dekabr 23:59</b> da ochiladi`;
+  const button = { text: lang === 'en' ? '✍️ Write a wish' : '✍️ Tilak yozish', url: link };
+  const photo = `${WEBAPP_URL}quti/share-${lang}.jpg`;
+  const save = (b: Record<string, unknown>) =>
+    tg(token, 'savePreparedInlineMessage', {
+      user_id: Number(p.tg_id),
+      result: { type: 'photo', id: `quti-${box.code}`, photo_url: photo, thumbnail_url: photo, photo_width: 1280, photo_height: 819, caption, parse_mode: 'HTML', reply_markup: { inline_keyboard: [[b]] } },
+      allow_user_chats: true,
+      allow_group_chats: true,
+      allow_channel_chats: true,
+    });
+  let r = await save({ ...button, style: 'success' });
+  if (!r.ok && r.error_code === 400) r = await save(button); // older Bot API refuses the button colour
+  if (!r.ok) console.error('card', r.error_code, r.description);
+  return json({ ok: r.ok, id: r.result?.id ?? null, direct, link, error: r.ok ? undefined : r.description });
+}
+
 Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
   if (req.method !== 'POST') return json({ ok: false, error: 'method' }, 405);
   const token = Deno.env.get('TELEGRAM_BOT_TOKEN');
   if (!token) return json({ ok: false, error: 'not-configured' }, 503);
+  const body = await req.json().catch(() => null);
+  if (body?.action === 'card') return card(req, token, body.lang === 'en' ? 'en' : 'uz');
   const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
   const started = Date.now();
   let sent = 0;
