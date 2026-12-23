@@ -80,11 +80,16 @@ export const blockedCount = () => BLOCKED.size;
 
 const has = (kind: string, s: string, set: Set<string>) => set.has(h53(`${kind}:${s}`));
 
+/** in an English sentence "it" and "am" are ordinary words, not the Uzbek insults */
+const ENGLISH = /\b(the|you|your|is|was|of|and|to|for|my|with|this|that|will|have|make|wish|are|so)\b/i;
+
 /** true when the message must not be sent */
 export function isBlockedText(text: string, set: Set<string> = BLOCKED): boolean {
   // "mol-mulk" (wealth) is a common good wish, but its first half alone is on the list
   const toks = normalizeTokens(text.replace(/(^|[^\p{L}])(mol|мол)[\s-]*(u[\s-]+|у[\s-]+)?(?=mulk|мулк)/giu, '$1'));
+  const english = ENGLISH.test(text);
   for (const t of toks) {
+    if (english && (t === 'it' || t === 'am')) continue;
     if (has('E', t, set)) return true;
     for (let n = 2; n <= t.length; n++) if (has('P', t.slice(0, n), set)) return true;
     for (let a = 0; a < t.length; a++) for (let n = 3; n <= 8 && a + n <= t.length; n++) if (has('C', t.slice(a, a + n), set)) return true;
