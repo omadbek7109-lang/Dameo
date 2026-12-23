@@ -33,6 +33,7 @@ describe('chat word filter', () => {
       'amal qildim', 'jala quyyapti', 'kotiba', 'Nigora', 'skin oldim', 'Nigeria', 'bugun 3 ta yutdim', 'kanalga qo\'shildim',
       "kanalga obuna bo'ldim", "pul yo'q", 'DAMEO Pass oldim', 'seksiya', 'skibidi', 'skype', 'pashol', 'sxema', 'qotib qoldim',
       'ammo', 'skamya', 'blyudo', 'debyut', 'Afsona ramkasini ko\'rdingizmi? 👑', 'Bir o\'yin? Men Level 4 man', 'Hammaga omad! 🍀',
+      "Mol-mulking ko'paysin", 'Мол-мулк ва барака', "Onangni asra", 'Chumolidek mehnatkash', "Hayvonot bog'i", 'Seni oldinda baxt kutyapti',
     ];
     for (const m of ok) expect(isBlockedText(m)).toBe(false);
   });
