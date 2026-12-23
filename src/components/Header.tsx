@@ -1,4 +1,4 @@
-import { LuArrowLeft, LuBell, LuCheck, LuGlobe, LuMenu, LuMoon, LuSun, LuTrophy, LuUser, LuHouse, LuSwords, LuStore, LuPartyPopper } from 'react-icons/lu';
+import { LuArrowLeft, LuBell, LuCheck, LuGlobe, LuMenu, LuMoon, LuSun, LuTrophy, LuUser, LuHouse, LuSwords, LuStore, LuPartyPopper, LuMail } from 'react-icons/lu';
 import type { IconType } from 'react-icons';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { LANGS, useI18n, type TKey } from '../i18n/index.tsx';
@@ -14,6 +14,8 @@ import { Popover } from './Popover.tsx';
 import { MenuSheet } from './MenuSheet.tsx';
 import { openMainMenu, useMainMenuOpen } from './menuStore.ts';
 import { CoinBadge } from './ShopParts.tsx';
+import { useNyBadge } from './NewYearCover.tsx';
+import { nyBoxSeason } from '../services/newYearBox.ts';
 import { useCosmetics } from '../cosmetics/CosmeticsProvider.tsx';
 
 export const NAV: Array<{ to: string; key: TKey; short?: TKey; icon: IconType; match: (p: string) => boolean; menu?: boolean }> = [
@@ -27,6 +29,10 @@ export const NAV: Array<{ to: string; key: TKey; short?: TKey; icon: IconType; m
   // the Profil tab opens the main menu (coins, places, settings); the header avatar opens the profile page itself
   { to: '/profile', key: 'nav.profile', icon: LuUser, match: (p) => p.startsWith('/profile') || p.startsWith('/friends') || p.startsWith('/achievements'), menu: true },
 ];
+
+/** until 3 January the bottom bar shows the New Year box in the Shop's place (the Shop keeps its tile on the Arena) */
+const NY_TAB: (typeof NAV)[number] = { to: '/quti', key: 'nyb.tab', icon: LuMail, match: (p) => p.startsWith('/quti') };
+const bottomNav = () => (nyBoxSeason() ? NAV.map((n) => (n.to === '/shop' ? NY_TAB : n)) : NAV);
 
 export function Header() {
   const { t, lang, setLang, relative } = useI18n();
@@ -175,9 +181,10 @@ export function BottomNav() {
   const t = useI18n().t;
   const { path } = useRoute();
   const menuOpen = useMainMenuOpen();
+  const letters = useNyBadge();
   return (
     <nav className="bottom-nav" aria-label={t('a11y.mainNav')}>
-      {NAV.map((n) => {
+      {bottomNav().map((n) => {
         const Icon = n.icon;
         if (n.menu) {
           const active = menuOpen || n.match(path);
@@ -192,6 +199,7 @@ export function BottomNav() {
         return (
           <Link key={n.to} to={n.to} className={`bn-item ${active ? 'bn-active' : ''}`} aria-current={active ? 'page' : undefined}>
             <Icon />
+            {n === NY_TAB && letters > 0 && <span className="notif-count bn-count">{letters > 99 ? '99+' : letters}</span>}
             <span>{t(n.short ?? n.key)}</span>
           </Link>
         );

@@ -1709,6 +1709,20 @@ export const uz = {
   'fair.failed': "Sotib olib bo'lmadi, qayta urinib ko'ring",
   'fair.only': "Faqat yarmarkada",
   'fair.testClosed': "Yopiq",
+  'nyb.tab': "Maktublar",
+  'nyb.badge': "🎁 Yangi yil qutisi",
+  'nyb.t1': "Do'stlaringiz",
+  'nyb.t2': "nima tilaydi?",
+  'nyb.sub': "Quti yarating, havolani yuboring. Maktublar 31-dekabr 23:59 da ochiladi.",
+  'nyb.btn': "Ochish",
+  'nyb.coverT': "Yangi yil qutisi",
+  'nyb.coverS': "Do'stlaringiz siz haqingizda tilak yozadi. Hammasi 31-dekabr 23:59 da ochiladi!",
+  'nyb.coverB': "Quti yaratish",
+  'nyb.openT': "Qutingiz ochildi!",
+  'nyb.openS': "Do'stlaringiz nima yozganini hozir o'qing.",
+  'nyb.openB': "Maktublarni o'qish",
+  'nyb.inTg': "Tilak yozish uchun DAMEO ni Telegramda oching",
+  'nyb.inTgB': "Telegramda ochish",
 } as const;
 
 export type TKey = keyof typeof uz;

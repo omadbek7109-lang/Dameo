@@ -320,6 +320,34 @@ Deno.serve(async (req) => {
       }
       return new Response('ok');
     }
+    // "/start quti_CODE" (New Year box link): the picture of the box and one button that opens the writing page
+    const boxCode = /^quti_([A-Z0-9]{8})$/i.exec(text.split(' ')[1] ?? '')?.[1]?.toUpperCase();
+    if (boxCode) {
+      const { data: box } = await db().from('ny_boxes').select('name').eq('code', boxCode).maybeSingle();
+      const closed = Date.now() >= Date.parse('2026-12-31T23:59:00+05:00');
+      const who = escapeHtml(box?.name ?? '');
+      let caption: string;
+      let button: Record<string, unknown>;
+      if (box && !closed) {
+        caption = en
+          ? `🎁 <b>${who}</b> is waiting for your New Year wish!\n\nYour letter stays sealed and opens on 31 December at 23:59. You can hide your name 🤫`
+          : `🎁 <b>${who}</b> sizdan yangi yil tilagini kutyapti!\n\nMaktubingiz muhrlanadi va 31-dekabr 23:59 da ochiladi. Ismingizni yashirsangiz ham bo'ladi 🤫`;
+        button = { text: en ? '✍️ Write a wish' : '✍️ Tilak yozish', web_app: { url: `${WEBAPP_URL}#/quti?to=${boxCode}` }, style: 'success' };
+      } else {
+        caption = closed
+          ? en ? '🎄 The time for wishes is over. Happy New Year!' : '🎄 Tilak yozish vaqti tugadi. Yangi yilingiz bilan!'
+          : en ? '⚠️ This box was not found. Create your own and ask your friends for wishes!' : "⚠️ Bunday quti topilmadi. O'zingizga quti yarating va do'stlaringizdan tilak so'rang!";
+        button = { text: en ? '🎁 My box' : '🎁 Mening qutim', web_app: { url: `${WEBAPP_URL}#/quti` }, style: 'success' };
+      }
+      const { style: _b, ...plainBtn } = button;
+      const base = { chat_id: msg.chat.id, parse_mode: 'HTML' };
+      const photo = { ...base, photo: `${WEBAPP_URL.replace(/\/*$/, "/")}quti/invite.jpg`, caption };
+      // with the picture and a green button; without the colour; and, if the picture cannot be loaded, as plain text
+      let ok = (await tg(token, 'sendPhoto', { ...photo, reply_markup: { inline_keyboard: [[button]] } }))?.ok;
+      if (!ok) ok = (await tg(token, 'sendPhoto', { ...photo, reply_markup: { inline_keyboard: [[plainBtn]] } }))?.ok;
+      if (!ok) await tg(token, 'sendMessage', { ...base, text: caption, reply_markup: { inline_keyboard: [[plainBtn]] } });
+      return new Response('ok');
+    }
     // "/start join_ABC123" (deep link) opens the game straight into that room
     const param = text.split(' ')[1] ?? '';
     // "/start ref_CODE" (invite link): remember the code; the Mini App sign-in links the friend (referral_pending)
