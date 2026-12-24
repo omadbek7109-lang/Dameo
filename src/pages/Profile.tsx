@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { backendConfigured } from '../services/config.ts';
 import { BadgeArt, NameEmoji, PassFrame, ProfileBg, TitleTag, useWorn } from '../components/PassArt.tsx';
-import { LuCamera, LuChartColumn, LuCheck, LuChevronDown, LuChevronRight, LuCopy, LuCrown, LuGamepad2, LuHistory, LuImage, LuLayers, LuLoader, LuPencil, LuSettings, LuShare2, LuTrophy, LuUsers, LuX, LuFootprints } from 'react-icons/lu';
+import { LuCamera, LuChartColumn, LuCheck, LuChevronDown, LuChevronRight, LuCopy, LuCrown, LuGamepad2, LuHistory, LuImage, LuLayers, LuLoader, LuPencil, LuSettings, LuShare2, LuShieldCheck, LuTrophy, LuUsers, LuX, LuFootprints } from 'react-icons/lu';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { Avatar, LevelBadge, isPhoto } from '../components/Avatar.tsx';
 import { Modal } from '../components/Modal.tsx';
@@ -26,6 +26,7 @@ import { loadPublicProfile } from '../services/profiles.ts';
 import { SbError } from '../services/supabase.ts';
 import type { MatchSummary, Player, RatingPoint } from '../types/models.ts';
 import { legendOf, useLegends } from '../services/legends.ts';
+import { useModerators } from '../services/moderators.ts';
 import { LegendChip, PrestigeCard } from '../components/Legend.tsx';
 import { FRAME_FIT } from '../services/pass/core.ts';
 
@@ -91,6 +92,8 @@ function ProfileView({ view }: { view: View }) {
   const { player: p, rank, total, matches, history, own } = view;
   const [editing, setEditing] = useState(false);
   const [period, setPeriod] = useState<Period>('week');
+  // a moderator account: no online state, level or rating on the page (0092)
+  const isMod = useModerators()(p.id);
   const online = own ? true : isOnline(p);
   useLegends();
   const legend = legendOf(p.id);
@@ -122,7 +125,7 @@ function ProfileView({ view }: { view: View }) {
   const share = async () => {
     const bot = botUsername();
     const link = bot ? `https://t.me/${bot}` : window.location.href.split('#')[0];
-    const text = t('pf.shareText', { name: p.username, rating: num(p.rating) });
+    const text = isMod ? p.username : t('pf.shareText', { name: p.username, rating: num(p.rating) });
     if (openTelegramUrl(`https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(text)}`)) return;
     try {
       if (navigator.share) return void (await navigator.share({ text, url: link }));
@@ -167,7 +170,7 @@ function ProfileView({ view }: { view: View }) {
         <div className="pf2-top" style={{ ['--av-w' as string]: `${avBox}px` }}>
           <div className={`pf2-avatar ${worn.frame ? 'has-frame' : ''}`}>
             <PassFrame id={worn.frame} size={avSize}>
-              <Avatar name={p.username} seed={p.avatar} size={avSize} online={online} ring={rank === 1 ? 'gold' : undefined} userId={p.id} />
+              <Avatar name={p.username} seed={p.avatar} size={avSize} online={isMod ? undefined : online} ring={rank === 1 ? 'gold' : undefined} userId={p.id} />
             </PassFrame>
           </div>
           {/* mockup: three compact rows — name (+ emoji, badge) · ID + level · online + title */}
@@ -181,7 +184,13 @@ function ProfileView({ view }: { view: View }) {
               <button type="button" className="pf2-chip pf2-idchip" onClick={copyId} aria-label={t('pf.copyId')}>
                 ID: {shortId} <LuCopy />
               </button>
-              <LevelBadge rating={p.rating} legend={!!legend} userId={p.id} label={(n) => t('level.short', { n })} />
+              {isMod ? (
+                <span className="achat-lv achat-lv-mod">
+                  <LuShieldCheck aria-hidden="true" /> {t('achat.moderator')}
+                </span>
+              ) : (
+                <LevelBadge rating={p.rating} legend={!!legend} userId={p.id} label={(n) => t('level.short', { n })} />
+              )}
               {legend && <LegendChip state={legend} />}
               {worn.badge && (
                 <span className="pf2-chip pf2-badge-chip">
@@ -190,9 +199,11 @@ function ProfileView({ view }: { view: View }) {
               )}
             </div>
             <div className="pf2-chips pf2-chips2">
-              <span className={`pf2-chip pf2-online ${online ? 'is-on' : ''}`}>
-                <span className={`dot ${online ? 'dot-on' : 'dot-off'}`} /> {online ? t('common.online') : `${t('common.offline')} · ${relative(p.lastSeen)}`}
-              </span>
+              {!isMod && (
+                <span className={`pf2-chip pf2-online ${online ? 'is-on' : ''}`}>
+                  <span className={`dot ${online ? 'dot-on' : 'dot-off'}`} /> {online ? t('common.online') : `${t('common.offline')} · ${relative(p.lastSeen)}`}
+                </span>
+              )}
               {worn.title && (
                 <span className="pf2-title">
                   <TitleTag id={worn.title} lang={lang} />
@@ -213,7 +224,7 @@ function ProfileView({ view }: { view: View }) {
         </div>
       </section>
 
-      <section className="pf2-strip-card" aria-label={t('common.rating')}>
+      {!isMod && <section className="pf2-strip-card" aria-label={t('common.rating')}>
       <div className="pf2-strip">
         <div className="pf2-strip-cell">
           <img className="pf2-strip-ico" src="boards/v6/trophy.webp" alt="" width={24} height={24} />
@@ -235,7 +246,7 @@ function ProfileView({ view }: { view: View }) {
           <LeagueBadge rating={p.rating} topPct={pct} size={34} />
         </div>
       </div>
-      </section>
+      </section>}
 
       {own && (
         <nav className="pf2-tiles" aria-label={t('nav.profile')}>
@@ -300,7 +311,7 @@ function ProfileView({ view }: { view: View }) {
                   <span className="pf2-res-dot" /> {t(`result.${m.result}` as 'result.win')}
                 </span>
                 <span className={`pf2-delta ${m.delta > 0 ? 'up' : m.delta < 0 ? 'down' : ''}`}>
-                  {m.rated ? (
+                  {isMod ? null : m.rated ? (
                     <>
                       <LuTrophy /> {m.delta > 0 ? `+${num(m.delta)}` : num(m.delta)}
                     </>
@@ -319,7 +330,7 @@ function ProfileView({ view }: { view: View }) {
       </section>
 
       {legend && <PrestigeCard player={p} state={legend} />}
-      {!legend && <section className="card level-card" aria-label={t('level.title')}>
+      {!legend && !isMod && <section className="card level-card" aria-label={t('level.title')}>
         <div>
           <div className="level-num">{t('level.name', { n: lv.level })}</div>
           <div className="muted small">{lv.next === null ? t('level.max') : t('level.toNext', { n: lv.next - p.rating, next: lv.level + 1 })}</div>
@@ -329,7 +340,7 @@ function ProfileView({ view }: { view: View }) {
         </div>
       </section>}
 
-      <section className="card">
+      {!isMod && <section className="card">
         <SectionHead title={t('profile.ratingHistory')} sub={own && mode === 'demo' ? t('profile.demoRatingHint') : undefined} />
         {history.length === 0 ? <EmptyState title={t('profile.noHistory')} /> : <RatingChart points={history} />}
         {history.length === 1 && <p className="muted small">{t('profile.playToSee')}</p>}
@@ -337,7 +348,7 @@ function ProfileView({ view }: { view: View }) {
           <summary>{t('rating.how')}</summary>
           <p className="muted small">{t('rating.explain')}</p>
         </details>
-      </section>
+      </section>}
         </>
       )}
 

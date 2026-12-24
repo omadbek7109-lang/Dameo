@@ -10,12 +10,14 @@ import { useI18n, type TKey } from '../i18n/index.tsx';
 import { Link, navigate, useRoute } from '../router.tsx';
 import { isOnline } from '../services/demoData.ts';
 import { demoRelations, demoSearch, inviteFriendLive, liveRelations, liveSearch, removeFriendLive, respondRequestLive, sendRequestLive, type Relations } from '../services/friends.ts';
+import { useModerators } from '../services/moderators.ts';
 import { onMyTopic, subscribeChanges, subscribeLive } from '../services/supabase.ts';
 import type { Player } from '../types/models.ts';
 
 type Tab = 'friends' | 'requests' | 'find';
 
 export function Friends() {
+  const isMod = useModerators();
   const { t, num } = useI18n();
   const { mode, signedIn, local, mutateLocal } = useAuth();
   const { toast } = useToast();
@@ -166,13 +168,13 @@ export function Friends() {
   const PlayerLine = ({ p, children }: { p: Player; children?: React.ReactNode }) => (
     <li className="row row-static">
       <Link to={`/profile/${p.id}`} className="row-link">
-        <Avatar name={p.username} seed={p.avatar} size={40} online={isOnline(p)} userId={p.id} />
+        <Avatar name={p.username} seed={p.avatar} size={40} online={isMod(p.id) ? undefined : isOnline(p)} userId={p.id} />
         <span className="row-main">
           <span className="row-title">
             {p.username} {p.demo && <span className="badge badge-demo">{t('demo.badge')}</span>}
           </span>
           <span className="row-sub">
-            {num(p.rating)} · {isOnline(p) ? t('common.online') : t('common.offline')}
+            {isMod(p.id) ? t('achat.moderator') : `${num(p.rating)} · ${isOnline(p) ? t('common.online') : t('common.offline')}`}
           </span>
         </span>
       </Link>

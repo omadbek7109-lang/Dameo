@@ -1,3 +1,4 @@
+import { isModerator } from '../services/moderators.ts';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { LuArrowLeft, LuBookOpen, LuBox, LuCrown, LuEye, LuEyeOff, LuFlag, LuHandshake, LuLightbulb, LuLoader, LuRotateCcw, LuSwords, LuTimer, LuUndo2, LuWifiOff } from 'react-icons/lu';
 import { useAuth } from '../auth/AuthProvider.tsx';
@@ -780,7 +781,7 @@ function GameScreen({ g, kind, humanColor, top, bottom, canRestart, canUndo, can
         </span>
         <span className="muted small">
           <span className={`mini-piece ${p.color === 'w' ? 'mini-w' : 'mini-b'}`} /> {t(p.color === 'w' ? 'side.white' : 'side.black')}
-          {p.rating !== undefined && ` · ${p.rating}`}
+          {p.rating !== undefined && !isModerator(p.id) && ` · ${p.rating}`}
         </span>
       </div>
       {p.clock && (
