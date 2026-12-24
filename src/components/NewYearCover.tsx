@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { useI18n } from '../i18n/index.tsx';
 import { navigate } from '../router.tsx';
@@ -18,6 +18,15 @@ export function useNyBadge(): number {
     return () => window.removeEventListener(NY_EVENT, on);
   }, []);
   return n;
+}
+
+/** The words must end above the box's bow. Phones with large text (Android scales any size) get a smaller font until they do. */
+function fitText(win: HTMLElement): void {
+  const p = win.querySelector('p')!;
+  for (let k = 1; k >= 0.5; k -= 0.04) {
+    win.style.setProperty('--k', k.toFixed(2));
+    if (p.offsetTop + p.offsetHeight <= win.clientWidth * 0.4) return;
+  }
 }
 
 const OPEN_KEY = 'dameo.ny.cover.open';
@@ -70,11 +79,20 @@ export function NewYearCover({ home }: { home: boolean }) {
   useEffect(() => {
     if (!home) setKind(null);
   }, [home]);
+  const win = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (!kind) return;
+    const fit = () => win.current && fitText(win.current);
+    fit();
+    void document.fonts?.ready.then(fit);
+    window.addEventListener('resize', fit);
+    return () => window.removeEventListener('resize', fit);
+  }, [kind]);
   if (!kind) return null;
   const title = kind === 'open' ? t('nyb.openT') : kind === 'new' ? t('nyb.coverT') : count ? t('nyb.fewT', { n: count }) : t('nyb.emptyT');
   return (
     <div className="nyc" role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.target === e.currentTarget && setKind(null)}>
-      <div className="nyc-win">
+      <div className="nyc-win" ref={win}>
         {/* the envelopes fly out of the box and float, snow, sparks: CSS transform and opacity only, so phones stay cool */}
         <div className="nyc-fx" aria-hidden="true">
           <b />
