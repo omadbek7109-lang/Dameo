@@ -11199,8 +11199,30 @@ html.calm .fig-alive .fig-b, html.calm .fig .fig-c, html.calm .piece-crowned .fi
 .bn-count { top: 1px; right: calc(50% - 22px); background: #c3322d; }
 .wn-slide-quti .wn-hero-sub { max-width: 52%; }
 .nyc { position: fixed; inset: 0; z-index: 280; display: grid; place-items: center; padding: calc(var(--tg-top, 0px) + 12px) 16px 16px; background: rgba(10, 24, 62, 0.42); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); animation: fcv-in 0.25s ease-out both; }
-.nyc-win { position: relative; width: min(100%, 380px, calc((100dvh - var(--tg-top, 0px) - 28px) * 0.6667)); aspect-ratio: 2 / 3; padding: 56px 24px 24px; display: flex; flex-direction: column; align-items: center; gap: 8px; border-radius: 30px; border: 1.5px solid #e6c078; background: url('../quti/cover-2.webp') center / cover #12295a; box-shadow: 0 18px 50px #0008, 0 0 46px #4f83ff52; text-align: center; color: #f1efe9; animation: fcv-pop 0.45s cubic-bezier(0.2, 1.2, 0.35, 1) both; }
-.nyc-win .nyc-go { margin-top: auto; }
+.nyc-win { position: relative; --nw: min(100vw - 32px, 380px, calc((100dvh - var(--tg-top, 0px) - 28px) * 0.6667)); width: var(--nw); aspect-ratio: 2 / 3; padding: 56px 24px 24px; display: flex; flex-direction: column; align-items: center; gap: 8px; border-radius: 30px; border: 1.5px solid #e6c078; background: url('../quti/cover-3.webp') center / cover #12295a; box-shadow: 0 18px 50px #0008, 0 0 46px #4f83ff52; text-align: center; color: #f1efe9; animation: fcv-pop 0.45s cubic-bezier(0.2, 1.2, 0.35, 1) both; }
+.nyc-win > h2, .nyc-win > p { position: relative; }
+.nyc-win .nyc-go { position: relative; overflow: hidden; margin-top: auto; }
+.nyc-win .nyc-go::after { content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 34%; background: linear-gradient(100deg, transparent, #fffbea5c, transparent); transform: translateX(-120%); animation: nyc-shine 4s 1.4s ease-in-out infinite; }
+.nyc-fx { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; pointer-events: none; }
+.nyc-fx > b { position: absolute; left: 14%; top: 38%; width: 72%; height: 30%; background: radial-gradient(closest-side, #ffd97a7a, #ffb83a2e 55%, transparent); animation: nyc-glow 2.8s ease-in-out infinite alternate; }
+.nyc-e { position: absolute; animation: nyc-out 1.1s 0.25s cubic-bezier(0.2, 0.8, 0.3, 1) both; }
+.nyc-e img { display: block; width: 100%; animation: nyc-float 3.6s ease-in-out infinite alternate; }
+.nyc-e1 { left: 70.23%; top: 27.98%; width: 16.4%; --dx: -0.284; --dy: 0.351; }
+.nyc-e2 { left: 65.93%; top: 38.53%; width: 17.33%; --dx: -0.246; --dy: 0.192; animation-delay: 0.45s; }
+.nyc-e3 { left: 6.51%; top: 36.74%; width: 11.98%; --dx: 0.375; --dy: 0.24; animation-delay: 0.6s; }
+.nyc-e4 { left: 81.4%; top: 46.67%; width: 8.72%; --dx: -0.357; --dy: 0.115; animation-delay: 0.7s; }
+.nyc-e2 img { animation-duration: 3s; animation-delay: -1.2s; }
+.nyc-e3 img { animation-duration: 4.4s; animation-delay: -2s; }
+.nyc-e4 img { animation-duration: 4s; animation-delay: -3s; }
+.nyc-fx > i { position: absolute; top: -8px; width: var(--s); height: var(--s); border-radius: 50%; background: #fff; opacity: 0.75; animation: nyc-snow linear infinite; }
+.nyc-fx > u { position: absolute; top: 56%; width: 4px; height: 4px; border-radius: 50%; background: #ffe39a; box-shadow: 0 0 6px 1px #ffc64d; animation: nyc-spark ease-out infinite; }
+@keyframes nyc-out { from { transform: translate(calc(var(--nw) * var(--dx)), calc(var(--nw) * var(--dy))) rotate(-50deg) scale(0.2); opacity: 0; } 35% { opacity: 1; } to { transform: none; opacity: 1; } }
+@keyframes nyc-float { from { transform: translateY(-5px) rotate(-3deg); } to { transform: translateY(6px) rotate(4deg); } }
+@keyframes nyc-glow { from { opacity: 0.35; transform: scale(0.94); } to { opacity: 1; transform: scale(1.06); } }
+@keyframes nyc-snow { to { transform: translate(18px, calc(var(--nw) * 1.55)); } }
+@keyframes nyc-spark { 0% { transform: none; opacity: 0; } 20% { opacity: 1; } 100% { transform: translate(var(--x), calc(var(--nw) * -0.42)); opacity: 0; } }
+@keyframes nyc-shine { 0% { transform: translateX(-120%); } 35%, 100% { transform: translateX(320%); } }
+@media (prefers-reduced-motion: reduce) { .nyc-win, .nyc-fx *, .nyc-win .nyc-go::after { animation: none !important; } .nyc-fx > i, .nyc-fx > u { display: none; } }
 .nyc-win h2 { margin: 0; font-family: 'DAMEO Serif', Georgia, serif; font-size: 1.75rem; line-height: 1.15; color: #f0cf8c; text-shadow: 0 2px 10px #071226; }
 .nyc-win p, .ny-gate p { margin: 0; font-size: 1rem; line-height: 1.45; text-wrap: balance; }
 .nyc-go { width: 100%; min-height: 54px; margin-top: 6px; display: grid; place-items: center; border: 1px solid #8c6424; border-radius: 28px; background: linear-gradient(176deg, #f3dfae, #dcb569 46%, #c5974a); box-shadow: inset 0 1px 0 #fff6dc, 0 10px 24px #0008; color: #2b1b05; font-family: 'DAMEO Serif', Georgia, serif; font-size: 1.2rem; font-weight: 700; cursor: pointer; text-decoration: none; }

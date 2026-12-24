@@ -7,7 +7,7 @@ import { myOpenGame } from '../services/online.ts';
 import { readJSON, writeJSON } from '../services/localStore.ts';
 import { nyBoxSeason, nyCached, nyCoverDue, nyCoverKind, nyCoverSeen, nyMyBox, NY_EVENT, NY_OPENS_AT } from '../services/newYearBox.ts';
 
-const ART = 'quti/cover-2.webp';
+const ART = 'quti/cover-3.webp';
 
 /** letters waiting in my box, as last seen (the box page keeps it fresh) */
 export function useNyBadge(): number {
@@ -75,6 +75,21 @@ export function NewYearCover({ home }: { home: boolean }) {
   return (
     <div className="nyc" role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.target === e.currentTarget && setKind(null)}>
       <div className="nyc-win">
+        {/* the envelopes fly out of the box and float, snow, sparks: CSS transform and opacity only, so phones stay cool */}
+        <div className="nyc-fx" aria-hidden="true">
+          <b />
+          {[1, 2, 3, 4].map((n) => (
+            <span key={n} className={`nyc-e nyc-e${n}`}>
+              <img src={`quti/cover-e${n}.webp`} alt="" />
+            </span>
+          ))}
+          {Array.from({ length: 12 }, (_, i) => (
+            <i key={i} style={{ left: `${(i * 37 + 5) % 100}%`, ['--s' as string]: `${2 + (i % 3)}px`, animationDuration: `${7 + (i % 5) * 1.3}s`, animationDelay: `${-i * 1.7}s` }} />
+          ))}
+          {Array.from({ length: 7 }, (_, i) => (
+            <u key={i} style={{ left: `${32 + i * 6}%`, ['--x' as string]: `${(i - 3) * 9}px`, animationDuration: `${2.6 + (i % 3) * 0.7}s`, animationDelay: `${-i * 0.9}s` }} />
+          ))}
+        </div>
         <button className="nyc-x" onClick={() => setKind(null)} aria-label={t('common.close')}>
           ×
         </button>
