@@ -39,7 +39,9 @@ export function NewYearBox() {
   const send = useRef(route.query.get('send') === '1');
   const waiting = !signedIn;
 
-  useEffect(nyCoverSeen, []); // just been here: no reminder on the Arena for the next hours
+  useEffect(() => {
+    nyCoverSeen(); // braces: an effect must not return the value of the call (React would run it as the clean-up)
+  }, []); // just been here: no reminder on the Arena for the next hours
 
   useEffect(() => {
     if (!document.querySelector('link[data-ny]')) {

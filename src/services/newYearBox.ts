@@ -97,7 +97,9 @@ function box(r: any): NyBox {
 /** the reminder window on the Arena (NewYearCover): when it was last shown, or the box page last opened */
 const COVER_KEY = 'dameo.ny.cover.at';
 export const NY_COVER_EVERY = 5 * 3600_000; // owner, 25 Dec 2026
-export const nyCoverSeen = () => writeJSON(COVER_KEY, Date.now());
+export const nyCoverSeen = (): void => {
+  writeJSON(COVER_KEY, Date.now());
+};
 export const nyCoverDue = (now = Date.now()) => {
   const at = readJSON<number>(COVER_KEY, 0);
   return now - at >= NY_COVER_EVERY || at > now; // a phone clock that was set back must not hide it for long
