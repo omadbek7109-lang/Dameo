@@ -11199,11 +11199,14 @@ html.calm .fig-alive .fig-b, html.calm .fig .fig-c, html.calm .piece-crowned .fi
 .bn-count { top: 1px; right: calc(50% - 22px); background: #c3322d; }
 .wn-slide-quti .wn-hero-sub { max-width: 52%; }
 .nyc { position: fixed; inset: 0; z-index: 280; display: grid; place-items: center; padding: calc(var(--tg-top, 0px) + 12px) 16px 16px; background: rgba(10, 24, 62, 0.42); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); animation: fcv-in 0.25s ease-out both; }
+/* Lora (SIL Open Font License), the letters of the box page: a Latin subset, 700 italic and 600 */
+@font-face { font-family: 'DAMEO Lora'; src: url('../quti/lora-italic.woff') format('woff'); font-style: italic; font-weight: 700; font-display: swap; }
+@font-face { font-family: 'DAMEO Lora'; src: url('../quti/lora.woff') format('woff'); font-style: normal; font-weight: 600; font-display: swap; }
 .nyc-win { position: relative; --nw: min(100vw - 32px, 380px, calc((100dvh - var(--tg-top, 0px) - 28px) * 0.6667)); width: var(--nw); aspect-ratio: 2 / 3; padding: calc(var(--nw) * 0.125) 14px 24px; display: flex; flex-direction: column; align-items: center; gap: 5px; border-radius: 30px; border: 1.5px solid #e6c078; background: url('../quti/cover-3.webp') center / cover #12295a; box-shadow: 0 18px 50px #0008, 0 0 46px #4f83ff52; text-align: center; color: #f1efe9; animation: fcv-pop 0.45s cubic-bezier(0.2, 1.2, 0.35, 1) both; }
 .nyc-win > h2, .nyc-win > p { position: relative; }
 /* sizes follow the window, and the art's bow starts at 0.417 of its width; --k: fitText() in NewYearCover, for phones with large text */
-.nyc-win > p { font-size: calc(var(--nw) * 0.041 * var(--k, 1)); line-height: 1.35; white-space: pre-line; text-wrap: wrap; text-shadow: 0 1px 6px #071226; }
-.nyc-win .nyc-go { position: relative; overflow: hidden; width: calc(100% - 20px); margin-top: auto; }
+.nyc-win > p { font-family: 'DAMEO Lora', Georgia, serif; font-weight: 600; font-variant-numeric: lining-nums; font-size: calc(var(--nw) * 0.043 * var(--k, 1)); line-height: 1.35; white-space: pre-line; text-wrap: wrap; text-shadow: 0 1px 6px #071226; }
+.nyc-win .nyc-go { font-family: 'DAMEO Lora', Georgia, serif; font-weight: 600; position: relative; overflow: hidden; width: calc(100% - 20px); margin-top: auto; }
 .nyc-win .nyc-go::after { content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 34%; background: linear-gradient(100deg, transparent, #fffbea5c, transparent); transform: translateX(-120%); animation: nyc-shine 4s 1.4s ease-in-out infinite; }
 .nyc-fx { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; pointer-events: none; }
 .nyc-fx > b { position: absolute; left: 14%; top: 38%; width: 72%; height: 30%; background: radial-gradient(closest-side, #ffd97a7a, #ffb83a2e 55%, transparent); animation: nyc-glow 2.8s ease-in-out infinite alternate; }
@@ -11225,7 +11228,7 @@ html.calm .fig-alive .fig-b, html.calm .fig .fig-c, html.calm .piece-crowned .fi
 @keyframes nyc-spark { 0% { transform: none; opacity: 0; } 20% { opacity: 1; } 100% { transform: translate(var(--x), calc(var(--nw) * -0.42)); opacity: 0; } }
 @keyframes nyc-shine { 0% { transform: translateX(-120%); } 35%, 100% { transform: translateX(320%); } }
 @media (prefers-reduced-motion: reduce) { .nyc-win, .nyc-fx *, .nyc-win .nyc-go::after { animation: none !important; } .nyc-fx > i, .nyc-fx > u { display: none; } }
-.nyc-win h2 { margin: 0; font-family: 'DAMEO Serif', Georgia, serif; font-size: calc(var(--nw) * 0.068 * var(--k, 1)); line-height: 1.15; color: #f0cf8c; text-shadow: 0 2px 10px #071226; }
+.nyc-win h2 { margin: 0 0 -0.16em; padding: 0 0.12em 0.16em; font: italic 700 calc(var(--nw) * 0.078 * var(--k, 1)) / 1.2 'DAMEO Lora', Georgia, serif; background: linear-gradient(#fff3d6 14%, #f3d28f 58%, #dfae5e); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 2px 5px #071226cc); }
 .nyc-win p, .ny-gate p { margin: 0; font-size: 1rem; line-height: 1.45; text-wrap: balance; }
 .nyc-go { width: 100%; min-height: 54px; margin-top: 6px; display: grid; place-items: center; border: 1px solid #8c6424; border-radius: 28px; background: linear-gradient(176deg, #f3dfae, #dcb569 46%, #c5974a); box-shadow: inset 0 1px 0 #fff6dc, 0 10px 24px #0008; color: #2b1b05; font-family: 'DAMEO Serif', Georgia, serif; font-size: 1.2rem; font-weight: 700; cursor: pointer; text-decoration: none; }
 .nyc-go:active { transform: scale(0.98); }

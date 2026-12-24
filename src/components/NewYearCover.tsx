@@ -66,6 +66,9 @@ export function NewYearCover({ home }: { home: boolean }) {
       const im = new Image();
       im.src = ART;
       await im.decode();
+      // its letters too (small files of our own), but never wait long for them
+      const letters = Promise.all(["italic 700 20px 'DAMEO Lora'", "600 20px 'DAMEO Lora'"].map((f) => document.fonts?.load(f))).catch(() => undefined);
+      await Promise.race([letters, new Promise((ok) => setTimeout(ok, 1500))]);
       if (!alive) return;
       if (k === 'open') writeJSON(OPEN_KEY, true);
       nyCoverSeen();
