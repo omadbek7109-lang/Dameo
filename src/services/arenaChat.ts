@@ -1,6 +1,6 @@
 /**
  * Arena chat: one public room for all players (server: migration 0069, arena_chat_*).
- * Rules (the server enforces them too): slow mode 1 message / 10 s, max 200 characters, no links / @usernames,
+ * Rules (the server enforces them too): slow mode 1 message / 10 s, max 200 characters (2000 with line breaks for the owner and chosen accounts, 0090), no links / @usernames,
  * no bank card numbers, no repeats; swear words / insults / begging / channel ads are stopped in the app before
  * sending (./chatFilter.ts — the list ships only as hashes). 3 reports from different players hide a message.
  * A message can carry an Event room invite (code + mode): the chat shows a button that opens the room.
@@ -31,6 +31,10 @@ const REPORTED_KEY = 'dameo.arenaChat.reported';
 
 const LINK = /(https?:\/\/|www\.|t\.me\/|\b[a-z0-9-]+\.(uz|com|ru|net|org|me|io|app|xyz)\b|@[a-z0-9_]{4,})/i;
 export const hasLink = (s: string) => LINK.test(s);
+/** links without @names: for the accounts that may write long messages and address players by name (0090) */
+export const hasUrl = (s: string) => LINK.test(s.replace(/@[a-z0-9_]{4,}/gi, ' '));
+/** how long my message may be (the server decides and checks it again); 200 when it does not answer */
+export const myLimit = () => db.rpc<number>('arena_chat_limit').then((n) => Math.max(MAX_LEN, Number(n) || 0), () => MAX_LEN);
 /** bank card numbers (16 digits, also with spaces/dashes/dots) are never sent — no begging for money */
 const CARD = /(?:\d[\s.-]*){15}\d/;
 export const hasCardNumber = (s: string) => CARD.test(s.replace(/[ -‏ ]/g, ' '));
@@ -91,10 +95,11 @@ export async function sendMessage(
   body: string,
   replyId: string | null,
   invite?: { code: string; mode: TicketMode } | null,
+  max = MAX_LEN,
 ): Promise<{ ok: true; message: ArenaMsg } | { ok: false; error: SendError; waitMs?: number }> {
   try {
     const r = await db.rpc<{ ok: boolean; message?: ServerMsg; error?: SendError; wait_ms?: number }>('arena_chat_send', {
-      p_body: body.slice(0, MAX_LEN),
+      p_body: body.slice(0, max),
       p_reply: replyId && /^\d+$/.test(replyId) ? Number(replyId) : null,
       p_code: invite?.code ?? null,
       p_mode: invite?.mode ?? null,

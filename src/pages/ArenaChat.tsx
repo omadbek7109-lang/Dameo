@@ -10,7 +10,7 @@ import { isBlockedText } from '../services/chatFilter.ts';
 import { haptic } from '../services/telegram.ts';
 import { levelOf } from '../services/levels.ts';
 import {
-  MAX_LEN, SLOW_MS, deleteMessage, hasCardNumber, hasLink, hideMessage, inviteOpen, loadRecent, mergeMessages, onChat, onlineCount, reportMessage, reportedIds, sendMessage,
+  MAX_LEN, SLOW_MS, deleteMessage, hasCardNumber, hasLink, hasUrl, hideMessage, inviteOpen, loadRecent, mergeMessages, myLimit, onChat, onlineCount, reportMessage, reportedIds, sendMessage,
   type ArenaMsg, type SendError,
 } from '../services/arenaChat.ts';
 import { adminMe } from '../services/admin.ts';
@@ -57,10 +57,13 @@ export function ArenaChat() {
   const [wait, setWait] = useState(0); // ms left in slow mode
   const lastSent = useRef(0);
   const list = useRef<HTMLDivElement>(null);
-  const input = useRef<HTMLInputElement>(null);
+  const input = useRef<HTMLInputElement & HTMLTextAreaElement>(null);
   const [online, setOnline] = useState(0);
   /** only the project owner may send links / @usernames (the server checks it too, 0082) */
   const [owner, setOwner] = useState(false);
+  /** 200, or 2000 with line breaks for the owner and chosen accounts (the server checks it too, 0090) */
+  const [max, setMax] = useState(MAX_LEN);
+  const long = max > MAX_LEN;
 
   // the last messages, then live ones (+ a slow poll for anything missed, and on coming back to the app)
   const lastId = useRef(0);
@@ -91,6 +94,7 @@ export function ArenaChat() {
     const on = () => void onlineCount().then((n) => alive && setOnline(n));
     on();
     const onT = window.setInterval(on, 60_000);
+    if (signedIn) void myLimit().then((n) => alive && setMax(n));
     if (signedIn) void adminMe().then((a) => {
       if (!alive) return;
       setMod(!!a.role && a.role !== 'support');
@@ -176,6 +180,14 @@ export function ArenaChat() {
   /** buttons near the input keep the keyboard open (like in messengers) */
   const keep = (e: { preventDefault: () => void }) => e.preventDefault();
 
+  // the long-message box grows with its text (CSS limits it)
+  useEffect(() => {
+    const el = input.current;
+    if (!long || !el) return;
+    el.style.height = 'auto';
+    el.style.height = `${el.scrollHeight}px`;
+  }, [text, long]);
+
   // slow-mode countdown
   useEffect(() => {
     if (wait <= 0) return;
@@ -215,7 +227,7 @@ export function ArenaChat() {
       return;
     }
     // nothing that breaks the rules leaves the phone: card numbers, links, swear words / insults / begging / ads
-    const why = hasCardNumber(body) ? t('achat.noCards') : !owner && hasLink(body) ? t('achat.noLinks') : isBlockedText(body) ? t('achat.blockedWhy') : null;
+    const why = hasCardNumber(body) ? t('achat.noCards') : !owner && (long ? hasUrl(body) : hasLink(body)) ? t('achat.noLinks') : isBlockedText(body) ? t('achat.blockedWhy') : null;
     if (why) {
       setBlocked(why);
       setShake((n) => n + 1);
@@ -223,7 +235,7 @@ export function ArenaChat() {
       return;
     }
     setSending(true);
-    const r = await sendMessage(body, reply?.id ?? null);
+    const r = await sendMessage(body, reply?.id ?? null, null, max);
     setSending(false);
     if (!r.ok) {
       if (r.error === 'slow') {
@@ -453,7 +465,7 @@ export function ArenaChat() {
         {emoji && (
           <div className="achat-emoji">
             {QUICK.map((e) => (
-              <button key={e} type="button" onMouseDown={keep} onClick={() => setText((s) => (s + e).slice(0, MAX_LEN))}>
+              <button key={e} type="button" onMouseDown={keep} onClick={() => setText((s) => (s + e).slice(0, max))}>
                 {e}
               </button>
             ))}
@@ -469,7 +481,7 @@ export function ArenaChat() {
         )}
         {canWrite ? (
           <form
-            className={`achat-input ${blocked ? 'is-blocked' : ''}`}
+            className={`achat-input ${long ? 'achat-input-long' : ''} ${blocked ? 'is-blocked' : ''}`}
             onSubmit={(e) => {
               e.preventDefault();
               void send();
@@ -478,19 +490,35 @@ export function ArenaChat() {
             <button type="button" className="achat-emoji-btn" onMouseDown={keep} onClick={() => setEmoji((v) => !v)} aria-label="Emoji">
               <LuSmile />
             </button>
-            <input
-              ref={input}
-              onFocus={onFocus}
-              onBlur={onBlur}
-              value={text}
-              maxLength={MAX_LEN}
-              onChange={(e) => {
-                setText(e.target.value);
-                if (blocked) setBlocked(null);
-              }}
-              placeholder={wait > 0 ? t('achat.wait', { n: Math.ceil(wait / 1000) }) : t('achat.placeholder')}
-              enterKeyHint="send"
-            />
+            {long ? (
+              <textarea
+                ref={input}
+                rows={1}
+                onFocus={onFocus}
+                onBlur={onBlur}
+                value={text}
+                maxLength={max}
+                onChange={(e) => {
+                  setText(e.target.value);
+                  if (blocked) setBlocked(null);
+                }}
+                placeholder={wait > 0 ? t('achat.wait', { n: Math.ceil(wait / 1000) }) : t('achat.placeholder')}
+              />
+            ) : (
+              <input
+                ref={input}
+                onFocus={onFocus}
+                onBlur={onBlur}
+                value={text}
+                maxLength={MAX_LEN}
+                onChange={(e) => {
+                  setText(e.target.value);
+                  if (blocked) setBlocked(null);
+                }}
+                placeholder={wait > 0 ? t('achat.wait', { n: Math.ceil(wait / 1000) }) : t('achat.placeholder')}
+                enterKeyHint="send"
+              />
+            )}
             <button type="submit" className="achat-send" onMouseDown={keep} disabled={!text.trim() || wait > 0 || sending} aria-label={t('achat.send')}>
               {wait > 0 ? <span className="achat-send-n">{Math.ceil(wait / 1000)}</span> : <LuSend />}
             </button>

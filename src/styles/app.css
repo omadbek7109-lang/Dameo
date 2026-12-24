@@ -8713,7 +8713,9 @@ img.league-shield { object-fit: contain; }
   box-shadow: 0 10px 30px rgba(8, 4, 30, 0.5); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
 }
 .achat-input input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: #fff; font: inherit; font-size: 1rem; padding: 10px 4px; }
-.achat-input input::placeholder { color: #a5a1d6; }
+.achat-input input::placeholder, .achat-input textarea::placeholder { color: #a5a1d6; }
+.achat-input-long { align-items: flex-end; border-radius: 26px; }
+.achat-input textarea { flex: 1; min-width: 0; max-height: 34vh; border: 0; outline: 0; resize: none; overflow-y: auto; background: none; color: #fff; font: inherit; font-size: 1rem; line-height: 1.35; padding: 10px 4px; }
 .achat-emoji-btn { flex: none; width: 40px; height: 40px; border: 0; border-radius: 50%; background: none; color: #ddd6fe; display: grid; place-items: center; font-size: 1.3rem; cursor: pointer; }
 .achat-send {
   flex: none; width: 46px; height: 46px; border: 0; border-radius: 50%; display: grid; place-items: center; font-size: 1.2rem; color: #fff; cursor: pointer;
