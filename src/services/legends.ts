@@ -12,6 +12,11 @@ import { LEGEND_RATING, type PrestigeState } from './prestige.ts';
 
 /** Players who own a hand-drawn Afsona frame (the number → artwork). Others get the drawn-in-code frame. */
 export const LEGEND_ART: Record<number, string> = { 1: 'frames/afsona-001.webp' };
+/** Personal frames given to one player by id. cx, cy, r: the avatar circle in the square art (fractions of its width). */
+export const LEGEND_ART_BY_ID: Record<string, { src: string; cx: number; cy: number; r: number }> = {
+  // Gofur1984: blue and gold, his name is part of the picture
+  '32db0b34-9dc0-4001-8711-a94aa6688d49': { src: 'frames/afsona-gofur.webp', cx: 0.5007, cy: 0.4949, r: 0.303 },
+};
 
 export interface LegendEntry {
   player: Player;

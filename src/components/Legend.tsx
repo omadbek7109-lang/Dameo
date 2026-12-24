@@ -1,7 +1,7 @@
 import { LuCrown, LuFlame, LuGift, LuStar, LuSwords, LuCalendarDays } from 'react-icons/lu';
 import type { Player } from '../types/models.ts';
 import { useI18n, type TKey } from '../i18n/index.tsx';
-import { LEGEND_ART } from '../services/legends.ts';
+import { LEGEND_ART, LEGEND_ART_BY_ID } from '../services/legends.ts';
 import { activeDaysIn30, gateProgress, legendTag, levelProgress, nextTier, PRESTIGE_MAX, TIERS, type PrestigeState } from '../services/prestige.ts';
 import { Avatar } from './Avatar.tsx';
 import { PrestigeBadge } from './PrestigeBadge.tsx';
@@ -13,14 +13,18 @@ export const prestigeTitleKey = (level: number): TKey => (level <= 0 ? 'lg.t.afs
 
 /**
  * Avatar inside the Afsona frame. The box is `size × 1.53` square; the avatar is `size`.
- * #001 (mercury) wears his hand-drawn frame; every other Afsona gets the frame drawn in code with their name on the ribbon.
+ * #001 (mercury) and the players in LEGEND_ART_BY_ID wear their own drawn frames; every other Afsona gets the frame drawn in code with their name on the ribbon.
  */
-export function LegendAvatar({ player, state, size = 84 }: { player: Pick<Player, 'id' | 'username' | 'avatar'>; state: PrestigeState; size?: number }) {
+export function LegendAvatar({ player, state, size: outer = 84 }: { player: Pick<Player, 'id' | 'username' | 'avatar'>; state: PrestigeState; size?: number }) {
   const { t } = useI18n();
-  const box = Math.round(size / (2 * ART.r));
-  const art = LEGEND_ART[state.legendNo];
-  const left = Math.round(box * ART.cx - size / 2);
-  const top = Math.round(box * ART.cy - size / 2);
+  const own = LEGEND_ART_BY_ID[player.id];
+  const geo = own ?? ART;
+  const art = own?.src ?? LEGEND_ART[state.legendNo];
+  // the box is the same for every frame, so cards keep their layout; the avatar fits the hole of the art
+  const box = Math.round(outer / (2 * ART.r));
+  const size = own ? Math.round(box * 2 * geo.r) : outer;
+  const left = Math.round(box * geo.cx - size / 2);
+  const top = Math.round(box * geo.cy - size / 2);
   return (
     <span className={`lgf ${art ? 'lgf-art' : 'lgf-code'} lgf-p${state.level}`} style={{ width: box, height: box, ['--s' as string]: `${size}px` }} aria-label={`${player.username}`} role="img">
       <span className="lgf-av" style={{ left, top, width: size, height: size }}>
