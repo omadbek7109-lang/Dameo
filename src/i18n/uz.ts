@@ -1609,6 +1609,7 @@ export const uz = {
   'achat.dup': "Bir xil xabarni qayta yuborib bo'lmaydi",
   'achat.muted': "Sizga chatda yozish vaqtincha cheklangan",
   'achat.restricted': "Hisobingiz cheklangan",
+  'achat.moderator': "Moderator",
   'achat.failed': "Yuborilmadi, internetni tekshirib qayta urinib ko'ring",
   'achat.reportNote': "3 ta o'yinchi shikoyat qilsa, xabar hamma uchun yashiriladi.",
   'achat.empty': "Hali xabar yo'q — birinchi bo'lib yozing 👋",

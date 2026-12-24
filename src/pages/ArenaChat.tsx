@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { LuCornerUpLeft, LuEyeOff, LuInfo, LuEllipsisVertical, LuSend, LuSmile, LuSwords, LuTrash2, LuTriangleAlert, LuUser, LuX } from 'react-icons/lu';
+import { LuCornerUpLeft, LuEyeOff, LuInfo, LuEllipsisVertical, LuSend, LuShieldCheck, LuSmile, LuSwords, LuTrash2, LuTriangleAlert, LuUser, LuX } from 'react-icons/lu';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { Avatar } from '../components/Avatar.tsx';
 import { BadgeArt, PassFrame, useWorn } from '../components/PassArt.tsx';
@@ -386,7 +386,13 @@ export function ArenaChat() {
               <div className="achat-main">
                 <div className="achat-meta">
                   <span className="achat-name">{m.name}</span>
-                  <span className="achat-lv">LV {lv}</span>
+                  {m.mod ? (
+                    <span className="achat-lv achat-lv-mod">
+                      <LuShieldCheck aria-hidden="true" /> {t('achat.moderator')}
+                    </span>
+                  ) : (
+                    <span className="achat-lv">LV {lv}</span>
+                  )}
                   <ChatBadge userId={m.userId} />
                   <span className="achat-time">{hhmm(m.at)}</span>
                 </div>

@@ -1611,6 +1611,7 @@ export const en: Record<TKey, string> = {
   'achat.dup': "You can't send the same message again",
   'achat.muted': "You can't write in the chat for now",
   'achat.restricted': "Your account is restricted",
+  'achat.moderator': "Moderator",
   'achat.failed': "Not sent — check the internet and try again",
   'achat.reportNote': "When 3 players report a message, it is hidden for everyone.",
   'achat.empty': "No messages yet — be the first to write 👋",

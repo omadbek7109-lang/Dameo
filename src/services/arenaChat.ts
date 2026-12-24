@@ -17,6 +17,8 @@ export interface ArenaMsg {
   name: string;
   avatar?: string;
   rating: number;
+  /** a DAMEO moderator account: "Moderator" is shown instead of the level (server: 0091) */
+  mod?: boolean;
   body: string;
   at: number;
   replyTo?: { name: string; body: string } | null;
@@ -45,6 +47,7 @@ interface ServerMsg {
   name: string;
   avatar: string;
   rating: number;
+  mod?: boolean;
   body: string;
   at: number;
   invite_code: string | null;
@@ -59,6 +62,7 @@ const fromServer = (m: ServerMsg): ArenaMsg => ({
   name: m.name,
   avatar: m.avatar,
   rating: m.rating,
+  mod: m.mod === true,
   body: m.body,
   at: m.at,
   replyTo: m.reply,

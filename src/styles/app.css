@@ -8650,6 +8650,10 @@ img.league-shield { object-fit: contain; }
   flex: none; font-size: 0.66rem; font-weight: 800; padding: 2px 7px; border-radius: 999px; color: #fecdd3;
   background: rgba(190, 18, 60, 0.35); border: 1px solid rgba(251, 113, 133, 0.55);
 }
+.achat-meta .achat-lv.achat-lv-mod {
+  display: inline-flex; align-items: center; gap: 4px; color: #fff3cf; border-color: rgba(251, 191, 36, 0.75);
+  background: linear-gradient(135deg, #8a5a0c, #c98a1b);
+}
 .achat-meta .achat-time { margin-left: auto; }
 .achat-time { flex: none; font-size: 0.72rem; color: #a5a1d6; }
 .achat-bubble-wrap { position: relative; max-width: 100%; display: flex; align-items: flex-start; }
