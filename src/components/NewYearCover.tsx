@@ -7,7 +7,7 @@ import { myOpenGame } from '../services/online.ts';
 import { readJSON, writeJSON } from '../services/localStore.ts';
 import { nyBoxSeason, nyCached, nyCoverDue, nyCoverKind, nyCoverSeen, nyMyBox, NY_EVENT, NY_OPENS_AT } from '../services/newYearBox.ts';
 
-const ART = 'quti/cover.webp';
+const ART = 'quti/cover-2.webp';
 
 /** letters waiting in my box, as last seen (the box page keeps it fresh) */
 export function useNyBadge(): number {
