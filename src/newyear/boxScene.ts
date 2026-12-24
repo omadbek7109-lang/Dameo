@@ -23,6 +23,8 @@ export interface BoxOptions {
   preview: (() => Promise<NyBox>) | null;
   /** ask the writer's name (beta: no accounts) */
   askName: boolean;
+  /** open the share sheet of my box at once */
+  askSend?: boolean;
   name: string;
   link(code: string): string;
   /** get Telegram's picture card ready; true: it will be sent instead of the plain text and link */
@@ -237,7 +239,7 @@ function show(v){st.view=v;$('toast').classList.remove('show');for(const k of['b
 function mask(on,text,btn,act){const w=$('wait'),b=w.querySelector('button');w.hidden=!on;w.querySelector('i').hidden=!!text;w.querySelector('p').textContent=text||'';b.hidden=!btn;b.textContent=btn||'';b.onclick=act||null}
 const errText=e=>t.err[e?.kind]??t.err.net;
 async function load(){mask(true);try{mine=await o.api.mine();if(dead)return;skew=mine.skew;opensAt=mine.opensAt;due=left()<=0;
- if(mine.open&&made()){st.opened=st.shown=false;st.at=0;show('open')}else if(due)mask(true,t.closed,t.toArena,o.exit);else show('box')}catch(e){if(!dead)mask(true,errText(e),t.retry,load)}}
+ if(mine.open&&made()){st.opened=st.shown=false;st.at=0;show('open')}else if(due)mask(true,t.closed,t.toArena,o.exit);else{show('box');if(made()&&o.askSend){o.askSend=false;$('share').click()}}}catch(e){if(!dead)mask(true,errText(e),t.retry,load)}}
 async function friend(code){mask(true);try{const i=await o.api.info(code);if(dead)return;if(i.mine)return load();if(i.open)return mask(true,t.closed,t.toBox,load);to={code,name:i.name};$('wt').textContent=t.writeTo(i.name);$('ks').textContent=t.forHim(i.name);fitTitle();show('write');if(i.wrote){$('k').textContent=i.count;inside(true);sentText()}}catch(e){if(!dead)mask(true,errText(e),e?.kind=='net'?t.retry:t.toBox,e?.kind=='net'?()=>friend(code):load)}}
 function fitTitle(){const n=$('wt').textContent.length;$('wt').style.fontSize=n>17?`calc(var(--cw,4px)*${Math.max(4.3,7.2*17/n)})`:''}
 /* tilak qutida: yozish varag'i o'rniga quti va sanoq */

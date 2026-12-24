@@ -11199,8 +11199,9 @@ html.calm .fig-alive .fig-b, html.calm .fig .fig-c, html.calm .piece-crowned .fi
 .bn-count { top: 1px; right: calc(50% - 22px); background: #c3322d; }
 .wn-slide-quti .wn-hero-sub { max-width: 52%; }
 .nyc { position: fixed; inset: 0; z-index: 280; display: grid; place-items: center; padding: calc(var(--tg-top, 0px) + 12px) 16px 16px; background: rgba(3, 8, 24, 0.78); -webkit-backdrop-filter: blur(7px); backdrop-filter: blur(7px); animation: fcv-in 0.25s ease-out both; }
-.nyc-win { position: relative; width: min(100%, 380px); max-height: 100%; aspect-ratio: 0.72; padding: 0 22px 22px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 10px; border-radius: 30px; border: 1px solid #c99f5c99; background: linear-gradient(transparent 46%, #0a1730 64%), url('quti/bg.jpg') 50% 12% / 150% auto #0a1730; box-shadow: 0 24px 70px #000b; text-align: center; color: #f1efe9; animation: fcv-pop 0.45s cubic-bezier(0.2, 1.2, 0.35, 1) both; }
-.nyc-win h2 { margin: 0; font-family: 'DAMEO Serif', Georgia, serif; font-size: 1.75rem; line-height: 1.15; color: #f0cf8c; }
+.nyc-win { position: relative; width: min(100%, 380px, calc((100dvh - var(--tg-top, 0px) - 28px) * 0.6667)); aspect-ratio: 2 / 3; padding: 56px 24px 24px; display: flex; flex-direction: column; align-items: center; gap: 8px; border-radius: 30px; border: 1px solid #c99f5c99; background: url('../quti/cover.webp') center / cover #071226; box-shadow: 0 24px 70px #000b; text-align: center; color: #f1efe9; animation: fcv-pop 0.45s cubic-bezier(0.2, 1.2, 0.35, 1) both; }
+.nyc-win .nyc-go { margin-top: auto; }
+.nyc-win h2 { margin: 0; font-family: 'DAMEO Serif', Georgia, serif; font-size: 1.75rem; line-height: 1.15; color: #f0cf8c; text-shadow: 0 2px 10px #071226; }
 .nyc-win p, .ny-gate p { margin: 0; font-size: 1rem; line-height: 1.45; text-wrap: balance; }
 .nyc-go { width: 100%; min-height: 54px; margin-top: 6px; display: grid; place-items: center; border: 1px solid #8c6424; border-radius: 28px; background: linear-gradient(176deg, #f3dfae, #dcb569 46%, #c5974a); box-shadow: inset 0 1px 0 #fff6dc, 0 10px 24px #0008; color: #2b1b05; font-family: 'DAMEO Serif', Georgia, serif; font-size: 1.2rem; font-weight: 700; cursor: pointer; text-decoration: none; }
 .nyc-go:active { transform: scale(0.98); }

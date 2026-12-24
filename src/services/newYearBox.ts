@@ -94,6 +94,20 @@ function box(r: any): NyBox {
   if (typeof window !== 'undefined') window.dispatchEvent(new Event(NY_EVENT));
   return b;
 }
+/** the reminder window on the Arena (NewYearCover): when it was last shown, or the box page last opened */
+const COVER_KEY = 'dameo.ny.cover.at';
+export const NY_COVER_EVERY = 5 * 3600_000; // owner, 25 Dec 2026
+export const nyCoverSeen = () => writeJSON(COVER_KEY, Date.now());
+export const nyCoverDue = (now = Date.now()) => {
+  const at = readJSON<number>(COVER_KEY, 0);
+  return now - at >= NY_COVER_EVERY || at > now; // a phone clock that was set back must not hide it for long
+};
+/** what the window says; null: nothing to remind of. `played`: a newcomer sees the game first */
+export function nyCoverKind(b: Pick<NyBox, 'code' | 'count'>, played: boolean, now = Date.now()): 'new' | 'send' | null {
+  if (now >= NY_OPENS_AT) return null;
+  if (b.code) return b.count < 3 ? 'send' : null;
+  return played ? 'new' : null;
+}
 export const nyMyBox = async () => box(await read('ny_box'));
 export const nyCreate = async () => box(await call('ny_box_create'));
 

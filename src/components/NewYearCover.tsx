@@ -3,8 +3,11 @@ import { useAuth } from '../auth/AuthProvider.tsx';
 import { useI18n } from '../i18n/index.tsx';
 import { navigate } from '../router.tsx';
 import { fairOpen } from '../services/fair.ts';
+import { myOpenGame } from '../services/online.ts';
 import { readJSON, writeJSON } from '../services/localStore.ts';
-import { nyBoxSeason, nyCached, nyMyBox, NY_EVENT, NY_OPENS_AT } from '../services/newYearBox.ts';
+import { nyBoxSeason, nyCached, nyCoverDue, nyCoverKind, nyCoverSeen, nyMyBox, NY_EVENT, NY_OPENS_AT } from '../services/newYearBox.ts';
+
+const ART = 'quti/cover.webp';
 
 /** letters waiting in my box, as last seen (the box page keeps it fresh) */
 export function useNyBadge(): number {
@@ -17,61 +20,68 @@ export function useNyBadge(): number {
   return n;
 }
 
-const KEY = 'dameo.ny.cover';
-type Kind = 'new' | 'open';
-let checked = false; // one look per app start
+const OPEN_KEY = 'dameo.ny.cover.open';
+type Kind = 'new' | 'send' | 'open';
+let checked = false; // the box is read once per app start for the badge, later only when the window is due
 
-function due(now = Date.now()): Kind | null {
-  if (!nyBoxSeason(now) || fairOpen(now)) return null; // the Winter Fair window goes first while the fair is on
-  const seen = readJSON<Kind[]>(KEY, []);
-  const made = nyCached()?.made === true;
-  if (now >= NY_OPENS_AT) return made && !seen.includes('open') ? 'open' : null;
-  return !made && !seen.includes('new') ? 'new' : null;
-}
-
-/** 🎁 The New Year box window on the Arena: once for everyone, and once more when the player's own box opens. */
+/**
+ * 🎁 The New Year box window on the Arena (the owner's art). At most once in 5 hours, whatever the player did with it:
+ * no box yet → create one; a box with fewer than 3 letters → send the link. Once more when the player's box opens.
+ */
 export function NewYearCover({ home }: { home: boolean }) {
   const { t } = useI18n();
-  const { mode, signedIn } = useAuth();
+  const { mode, signedIn, me } = useAuth();
   const known = mode === 'demo' || signedIn;
+  const played = !!me && me.wins + me.losses + me.draws > 0;
   const [kind, setKind] = useState<Kind | null>(null);
+  const [count, setCount] = useState(0);
+  const [back, setBack] = useState(0); // the app came back to the front (Telegram keeps it open for hours)
   useEffect(() => {
-    if (checked || !home || !known || !nyBoxSeason()) return;
+    const on = () => document.visibilityState === 'visible' && setBack((n) => n + 1);
+    document.addEventListener('visibilitychange', on);
+    return () => document.removeEventListener('visibilitychange', on);
+  }, []);
+  useEffect(() => {
+    const now = Date.now();
+    if (!home || !known || !nyBoxSeason(now)) return;
+    const opened = now >= NY_OPENS_AT;
+    const due = !fairOpen(now) && (opened ? !readJSON<boolean>(OPEN_KEY, false) : nyCoverDue(now)); // the Winter Fair window goes first
+    if (checked && !due) return;
     checked = true;
     let alive = true;
-    // once per app start: my box as the server knows it (fresh badge; also right on a new phone), then the window if due
-    void nyMyBox().then(
-      () => {
-        const k = due();
-        if (!k || !alive) return;
-        const im = new Image();
-        im.onload = () => {
-          if (!alive) return;
-          writeJSON(KEY, [...readJSON<Kind[]>(KEY, []), k]);
-          setKind(k);
-        };
-        im.src = 'quti/bg.jpg';
-      },
-      () => undefined, // no connection or the server is not updated yet: no badge, no window
-    );
+    void (async () => {
+      const b = await nyMyBox();
+      const k: Kind | null = !due ? null : b.open ? (b.code ? 'open' : null) : nyCoverKind(b, played);
+      if (!k || !alive) return;
+      if (mode === 'live' && (await myOpenGame())) return; // a game is waiting: do not stand in the way
+      const im = new Image();
+      im.src = ART;
+      await im.decode();
+      if (!alive) return;
+      if (k === 'open') writeJSON(OPEN_KEY, true);
+      nyCoverSeen();
+      setCount(b.count);
+      setKind(k);
+    })().catch(() => undefined); // no connection: no badge, no window
     return () => {
       alive = false;
     };
-  }, [home, known]);
+  }, [home, known, played, back]);
   useEffect(() => {
     if (!home) setKind(null);
   }, [home]);
   if (!kind) return null;
+  const title = kind === 'open' ? t('nyb.openT') : kind === 'new' ? t('nyb.coverT') : count ? t('nyb.fewT', { n: count }) : t('nyb.emptyT');
   return (
-    <div className="nyc" role="dialog" aria-modal="true" aria-label={t('nyb.coverT')} onClick={(e) => e.target === e.currentTarget && setKind(null)}>
+    <div className="nyc" role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.target === e.currentTarget && setKind(null)}>
       <div className="nyc-win">
         <button className="nyc-x" onClick={() => setKind(null)} aria-label={t('common.close')}>
           ×
         </button>
-        <h2>{t(kind === 'open' ? 'nyb.openT' : 'nyb.coverT')}</h2>
-        <p>{t(kind === 'open' ? 'nyb.openS' : 'nyb.coverS')}</p>
-        <button className="nyc-go" onClick={() => navigate('/quti')}>
-          {t(kind === 'open' ? 'nyb.openB' : 'nyb.coverB')}
+        <h2>{title}</h2>
+        <p>{t(kind === 'open' ? 'nyb.openS' : kind === 'new' ? 'nyb.coverS' : 'nyb.sendS')}</p>
+        <button className="nyc-go" onClick={() => navigate(kind === 'send' ? '/quti?send=1' : '/quti')}>
+          {t(kind === 'open' ? 'nyb.openB' : kind === 'new' ? 'nyb.coverB' : 'nyb.sendB')}
         </button>
       </div>
     </div>

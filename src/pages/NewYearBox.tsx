@@ -4,7 +4,7 @@ import { useI18n } from '../i18n/index.tsx';
 import { mountBox } from '../newyear/boxScene.ts';
 import { navigate, useRoute } from '../router.tsx';
 import { readString, writeString } from '../services/localStore.ts';
-import { nyAllowWrite, nyCode, nyCreate, nyInfo, nyLink, nyMyBox, nyPrepare, nyReport, nySend, nyShare, startBoxCode, startMyBox } from '../services/newYearBox.ts';
+import { nyAllowWrite, nyCode, nyCoverSeen, nyCreate, nyInfo, nyLink, nyMyBox, nyPrepare, nyReport, nySend, nyShare, startBoxCode, startMyBox } from '../services/newYearBox.ts';
 import { appActive, haptic, tg } from '../services/telegram.ts';
 
 const FONTS = 'https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Lora:ital,wght@0,500;0,600;0,700;1,600;1,700&family=Marck+Script&family=Pacifico&display=swap';
@@ -35,7 +35,11 @@ export function NewYearBox() {
   const route = useRoute();
   const ref = useRef<HTMLDivElement>(null);
   const to = nyCode(route.query.get('to'));
+  /** opened from the reminder's "Do'stlarga yuborish": the share sheet opens by itself, once */
+  const send = useRef(route.query.get('send') === '1');
   const waiting = !signedIn;
+
+  useEffect(nyCoverSeen, []); // just been here: no reminder on the Arena for the next hours
 
   useEffect(() => {
     if (!document.querySelector('link[data-ny]')) {
@@ -78,6 +82,7 @@ export function NewYearBox() {
       },
       preview: null,
       askName: false,
+      askSend: send.current,
       name: '',
       link: nyLink,
       prepare: () => nyPrepare(lang),
@@ -92,6 +97,7 @@ export function NewYearBox() {
       saveMusic: (on) => writeString(MUSIC_KEY, on ? '1' : '0'),
       topInset: () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--tg-top')) || 0,
     });
+    send.current = false;
     const b = tg?.BackButton;
     const onBack = () => page.back();
     try {
