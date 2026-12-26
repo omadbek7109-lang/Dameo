@@ -304,7 +304,7 @@ export function Pass() {
                 </button>
               )}
               <button
-                className="btn btn-secondary btn-block"
+                className="btn btn-primary btn-block"
                 onClick={() => {
                   const text = `DAMEO Pass Premium (${som(data.price.som)} so'm). ID: ${me?.id ?? ''}`;
                   const url = PASS_ADMIN_USERNAME ? `https://t.me/${PASS_ADMIN_USERNAME}?text=${encodeURIComponent(text)}` : '';
