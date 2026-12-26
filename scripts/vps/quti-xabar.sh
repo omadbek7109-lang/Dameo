@@ -1,0 +1,92 @@
+#!/bin/bash
+# DAMEO: one bot message about the New Year box to everybody, with a button that opens the box (owner, 26 Dec 2026).
+#   sinov (only to the owner):  curl -fsS https://raw.githubusercontent.com/omadbek7109-lang/dameo/main/scripts/vps/quti-xabar.sh | bash -s -- sinov
+#   hammaga:                    ... | bash -s -- hammaga
+#   holat:                      ... | bash -s -- holat
+# Uses the usual broadcasts tables (nobody gets it twice, a stopped run continues, blocked chats are marked). The usual
+# sender (broadcast-pump) knows only the "open the game" button, so this script sends by itself, in the background:
+# the broadcast is dated 7 hours back while it runs, which the pump skips, and gets its real date at the end.
+set -euo pipefail
+MODE="${1:-}"; OWNER="${OWNER_TG:-7550418397}"
+case "$MODE" in sinov|hammaga|holat) ;; *) echo "✗ oxiriga yozing: sinov, hammaga yoki holat"; exit 1;; esac
+DB=$(docker ps --format '{{.Names}}' | grep -E '(^|[-_])db([-_][0-9]+)?$' | head -1 || true)
+FN=$(docker ps --format '{{.Names}}' | grep -E 'functions' | head -1 || true)
+[ -n "$DB" ] && [ -n "$FN" ] || { echo "✗ baza yoki functions konteyneri topilmadi"; exit 1; }
+TOKEN=$(docker exec "$FN" printenv TELEGRAM_BOT_TOKEN </dev/null || true)
+[ -n "$TOKEN" ] || { echo "✗ bot kaliti topilmadi — hech narsa yuborilmadi"; exit 1; }
+DIR=/opt/dameo-xabar; mkdir -p "$DIR"; chmod 700 "$DIR"
+cat > "$DIR/send.py" <<'PY'
+import json, os, subprocess, sys, time, urllib.request, urllib.error
+from datetime import datetime, timedelta, timezone, date
+DB, TOKEN, OWNER, MODE = os.environ['DB'], os.environ['TOKEN'], int(os.environ['OWNER']), sys.argv[1]
+API = os.environ.get('TG_API', 'https://api.telegram.org')
+REASON = 'quti-hammaga-26dek'
+def sql(q):
+    r = subprocess.run(['docker', 'exec', '-i', DB, 'psql', '-U', 'postgres', '-d', 'postgres', '-v', 'ON_ERROR_STOP=1', '-qAt'], input=q, capture_output=True, text=True)
+    if r.returncode: raise SystemExit('✗ baza: ' + r.stderr.strip()[:300])
+    return r.stdout.strip()
+lit = lambda s: "'" + str(s).replace("'", "''") + "'"
+def days(): return (date(2026, 12, 31) - datetime.now(timezone(timedelta(hours=5))).date()).days
+def text(n): return ("💌 <b>Uning sizga aytmagan bitta gapi bor.</b>\n\nYuzingizga aytmaydi. Lekin ismini yashirib yozishi mumkin...\n\n"
+    "🎁 Qutingizni oching\n📩 Havolani unga yuboring\n🔓 31-dekabr 23:59 da nima yozganini o'qing\n\n"
+    f"Yangi yilga atigi <b>{n} kun</b> qoldi. Keyin so'rashga kech bo'ladi ⏳")
+BTN = {'text': '💌 Nima yozishini bilish', 'url': 'https://t.me/Dameo_game?startapp=quti'}
+def post(body):
+    req = urllib.request.Request(f'{API}/bot{TOKEN}/sendMessage', json.dumps(body).encode(), {'Content-Type': 'application/json'})
+    try:
+        with urllib.request.urlopen(req, timeout=20) as r: return json.load(r)
+    except urllib.error.HTTPError as e:
+        try: return json.load(e)
+        except Exception: return {'ok': False, 'error_code': e.code}
+    except Exception as e: return {'ok': False, 'description': 'network ' + type(e).__name__}
+def send(chat, t):
+    body = {'chat_id': chat, 'text': t, 'parse_mode': 'HTML', 'link_preview_options': {'is_disabled': True}}
+    for style in (True, False):  # a server that does not know `style` gets the plain button
+        b = dict(BTN, style='success') if style else BTN
+        r = post({**body, 'reply_markup': {'inline_keyboard': [[b]]}})
+        if r.get('error_code') == 429:
+            time.sleep(r.get('parameters', {}).get('retry_after', 3) + 1)
+            r = post({**body, 'reply_markup': {'inline_keyboard': [[b]]}})
+        if r.get('ok') or r.get('error_code') != 400 or 'chat not found' in str(r.get('description', '')).lower(): return r
+    return r
+if days() < 1: raise SystemExit('✗ matnda "kun qoldi" bor, 31-dekabrda yuborilmaydi')
+if MODE == 'sinov':
+    r = send(OWNER, text(days()))
+    print("✓ sinov xabari sizga yuborildi, Telegramni oching" if r.get('ok') else '✗ yuborilmadi: ' + str(r.get('description')))
+    sys.exit(0 if r.get('ok') else 1)
+if MODE == 'navbat':
+    print(sql(f"""do $$ declare i bigint; n int; begin
+      if exists (select 1 from broadcasts where reason = '{REASON}' and status <> 'sending') then raise exception 'bu xabar avval yuborilgan'; end if;
+      if exists (select 1 from broadcasts where status = 'sending' and reason is distinct from '{REASON}' and created_at > now() - interval '6 hours') then raise exception 'boshqa xabar hali ketyapti'; end if;
+      if not exists (select 1 from broadcasts where reason = '{REASON}') then
+        insert into broadcasts (text, with_button, reason, created_at) values ({lit(text(days()))}, false, '{REASON}', now() - interval '7 hours') returning id into i;
+        insert into broadcast_deliveries (broadcast_id, tg_id) select i, tg_id from bot_subscribers where not blocked;
+        get diagnostics n = row_count; update broadcasts set total = n where id = i;
+      end if; end $$;
+      select total from broadcasts where reason = '{REASON}';"""))
+    sys.exit(0)
+bid, t = json.loads(sql(f"select json_build_array(id, text) from broadcasts where reason = '{REASON}' and status = 'sending'") or '[0, ""]')
+while bid:
+    ids = [int(x) for x in sql(f'select tg_id from broadcast_claim({bid}, 20)').split()]
+    if not ids: break
+    marks = []
+    for chat in ids:
+        t0 = time.time(); r = send(chat, t); c = r.get('error_code')
+        s = 'sent' if r.get('ok') else 'blocked' if c == 403 else 'pending' if c == 429 else 'failed'
+        marks.append(f"select broadcast_mark({bid}, {chat}, '{s}', {'null' if r.get('ok') else lit(str(r.get('description', ''))[:200])});")
+        time.sleep(max(0, 0.2 - (time.time() - t0)))  # 5 a second: people open the app gradually
+    sql('\n'.join(marks))
+if bid: sql(f"update broadcasts set created_at = finished_at where id = {bid} and status = 'done'")
+PY
+export DB TOKEN OWNER
+holat() { docker exec "$DB" psql -U postgres -d postgres -qAt -c "select 'Yuborildi: ' || sent || ' / ' || total || ', bloklagan: ' || blocked || ', xato: ' || failed || case status when 'done' then ' — TUGADI ✓' when 'sending' then ' — ketyapti' else ' — ' || status end from broadcasts where reason = 'quti-hammaga-26dek'" </dev/null; }
+case "$MODE" in
+  sinov) python3 "$DIR/send.py" sinov </dev/null ;;
+  holat) R=$(holat); echo "${R:-Hali yuborilmagan}" ;;
+  hammaga)
+    exec 9>"$DIR/lock"; flock -n 9 || { echo "• xabar hozir ketyapti"; holat; exit 0; }
+    N=$(python3 "$DIR/send.py" navbat </dev/null)
+    nohup python3 "$DIR/send.py" yubor </dev/null >"$DIR/log.txt" 2>&1 &   # keeps the lock (fd 9) until it ends
+    sleep 5
+    echo "✓ $N kishiga yuborish boshlandi (har soniyada 5 ta). Termiusni yopsangiz ham davom etadi."; holat ;;
+esac
