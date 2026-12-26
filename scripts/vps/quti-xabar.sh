@@ -2,13 +2,15 @@
 # DAMEO: one bot message about the New Year box to everybody, with a button that opens the box (owner, 26 Dec 2026).
 #   sinov (only to the owner):  curl -fsS https://raw.githubusercontent.com/omadbek7109-lang/dameo/main/scripts/vps/quti-xabar.sh | bash -s -- sinov
 #   hammaga:                    ... | bash -s -- hammaga
+#   yangilar (only those who never got this text; may be run every day):  ... | bash -s -- yangilar
+#   soni (how many `yangilar` would reach, sends nothing):  ... | bash -s -- soni
 #   holat:                      ... | bash -s -- holat
 # Uses the usual broadcasts tables (nobody gets it twice, a stopped run continues, blocked chats are marked). The usual
 # sender (broadcast-pump) knows only the "open the game" button, so this script sends by itself, in the background:
 # the broadcast is dated 7 hours back while it runs, which the pump skips, and gets its real date at the end.
 set -euo pipefail
 MODE="${1:-}"; OWNER="${OWNER_TG:-7550418397}"
-case "$MODE" in sinov|hammaga|holat) ;; *) echo "✗ oxiriga yozing: sinov, hammaga yoki holat"; exit 1;; esac
+case "$MODE" in sinov|hammaga|yangilar|soni|holat) ;; *) echo "✗ oxiriga yozing: sinov, yangilar, soni yoki holat"; exit 1;; esac
 DB=$(docker ps --format '{{.Names}}' | grep -E '(^|[-_])db([-_][0-9]+)?$' | head -1 || true)
 FN=$(docker ps --format '{{.Names}}' | grep -E 'functions' | head -1 || true)
 [ -n "$DB" ] && [ -n "$FN" ] || { echo "✗ baza yoki functions konteyneri topilmadi"; exit 1; }
@@ -39,7 +41,12 @@ import json, os, subprocess, sys, time, urllib.request, urllib.error
 from datetime import datetime, timedelta, timezone, date
 DB, TOKEN, OWNER, MODE = os.environ['DB'], os.environ['TOKEN'], int(os.environ['OWNER']), sys.argv[1]
 API = os.environ.get('TG_API', 'https://api.telegram.org')
-REASON = 'quti-hammaga-26dek'
+ALL = 'quti-hammaga-26dek'
+# newcomers: not blocked, never got this text in any run, and fewer than 3 letters in the box
+NEW = """from bot_subscribers s where not s.blocked
+  and not exists (select 1 from broadcast_deliveries d join broadcasts b on b.id = d.broadcast_id
+                   where d.tg_id = s.tg_id and (b.reason = 'quti-hammaga-26dek' or b.reason like 'quti-yangi-%'))
+  and (select count(*) from ny_letters l join profiles p on p.id = l.owner where p.tg_id = s.tg_id) < 3"""
 def sql(q):
     r = subprocess.run(['docker', 'exec', '-i', DB, 'psql', '-U', 'postgres', '-d', 'postgres', '-v', 'ON_ERROR_STOP=1', '-qAt'], input=q, capture_output=True, text=True)
     if r.returncode: raise SystemExit('✗ baza: ' + r.stderr.strip()[:300])
@@ -73,18 +80,23 @@ if MODE == 'sinov':
     r = send(OWNER, text(days()))
     print("✓ sinov xabari sizga yuborildi, Telegramni oching" if r.get('ok') else '✗ yuborilmadi: ' + str(r.get('description')))
     sys.exit(0 if r.get('ok') else 1)
-if MODE == 'navbat':
+if MODE == 'soni':
+    print('Bu matnni hali olmagan yangilar: ' + sql('select count(*) ' + NEW) + ' kishi'); sys.exit(0)
+if MODE.startswith('navbat-'):
+    new = MODE == 'navbat-yangilar'
+    # a stopped run is continued, not started again
     print(sql(f"""do $$ declare i bigint; n int; begin
-      if exists (select 1 from broadcasts where reason = '{REASON}' and status <> 'sending') then raise exception 'bu xabar avval yuborilgan'; end if;
-      if exists (select 1 from broadcasts where status = 'sending' and reason is distinct from '{REASON}' and created_at > now() - interval '6 hours') then raise exception 'boshqa xabar hali ketyapti'; end if;
-      if not exists (select 1 from broadcasts where reason = '{REASON}') then
-        insert into broadcasts (text, with_button, reason, created_at) values ({lit(text(days()))}, false, '{REASON}', now() - interval '7 hours') returning id into i;
-        insert into broadcast_deliveries (broadcast_id, tg_id) select i, tg_id from bot_subscribers where not blocked;
-        get diagnostics n = row_count; update broadcasts set total = n where id = i;
-      end if; end $$;
-      select total from broadcasts where reason = '{REASON}';"""))
+      if exists (select 1 from broadcasts where status = 'sending' and reason like 'quti-%') then return; end if;
+      if exists (select 1 from broadcasts where status = 'sending' and created_at > now() - interval '6 hours') then raise exception 'boshqa xabar hali ketyapti'; end if;
+      if {'false' if new else f"exists (select 1 from broadcasts where reason = '{ALL}')"} then raise exception 'bu xabar hammaga yuborilgan'; end if;
+      insert into broadcasts (text, with_button, reason, created_at) values ({lit(text(days()))}, false,
+        {"'quti-yangi-' || to_char(now(), 'YYYYMMDDHH24MISS')" if new else lit(ALL)}, now() - interval '7 hours') returning id into i;
+      insert into broadcast_deliveries (broadcast_id, tg_id) select i, s.tg_id {NEW if new else 'from bot_subscribers s where not s.blocked'};
+      get diagnostics n = row_count; if n = 0 then raise exception 'yangi odam yo`q, hammasi olgan'; end if;
+      update broadcasts set total = n where id = i; end $$;
+      select total from broadcasts where status = 'sending' and reason like 'quti-%' order by id limit 1;"""))
     sys.exit(0)
-bid, t = json.loads(sql(f"select json_build_array(id, text) from broadcasts where reason = '{REASON}' and status = 'sending'") or '[0, ""]')
+bid, t = json.loads(sql(f"select json_build_array(id, text) from broadcasts where reason like 'quti-%' and reason <> 'quti-eslatma' and status = 'sending' order by id limit 1") or '[0, ""]')
 while bid:
     ids = [int(x) for x in sql(f'select tg_id from broadcast_claim({bid}, 20)').split()]
     if not ids: break
@@ -98,13 +110,13 @@ while bid:
 if bid: sql(f"update broadcasts set created_at = finished_at where id = {bid} and status = 'done'")
 PY
 export DB TOKEN OWNER
-holat() { docker exec "$DB" psql -U postgres -d postgres -qAt -c "select 'Yuborildi: ' || sent || ' / ' || total || ', bloklagan: ' || blocked || ', xato: ' || failed || case status when 'done' then ' — TUGADI ✓' when 'sending' then ' — ketyapti' else ' — ' || status end from broadcasts where reason = 'quti-hammaga-26dek'" </dev/null; }
+holat() { docker exec "$DB" psql -U postgres -d postgres -qAt -c "select 'Yuborildi: ' || sent || ' / ' || total || ', bloklagan: ' || blocked || ', xato: ' || failed || case status when 'done' then ' — TUGADI ✓' when 'sending' then ' — ketyapti' else ' — ' || status end from broadcasts where reason = 'quti-hammaga-26dek' or reason like 'quti-yangi-%' order by id desc limit 1" </dev/null; }
 case "$MODE" in
-  sinov) python3 "$DIR/send.py" sinov </dev/null ;;
+  sinov|soni) python3 "$DIR/send.py" "$MODE" </dev/null ;;
   holat) R=$(holat); echo "${R:-Hali yuborilmagan}" ;;
-  hammaga)
+  hammaga|yangilar)
     exec 9>"$DIR/lock"; flock -n 9 || { echo "• xabar hozir ketyapti"; holat; exit 0; }
-    N=$(python3 "$DIR/send.py" navbat </dev/null)
+    N=$(python3 "$DIR/send.py" "navbat-$MODE" </dev/null)
     nohup python3 "$DIR/send.py" yubor </dev/null >"$DIR/log.txt" 2>&1 &   # keeps the lock (fd 9) until it ends
     sleep 5
     echo "✓ $N kishiga yuborish boshlandi (har soniyada 5 ta). Termiusni yopsangiz ham davom etadi."; holat ;;
