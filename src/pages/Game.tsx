@@ -68,6 +68,8 @@ interface ResultInfo {
   coins?: number | null;
   /** total moves in the game (coins need at least 12) */
   moves?: number;
+  /** a private room with a friend: no rating, coins or DAMEO Pass XP */
+  room?: boolean;
 }
 
 const reasonKey = (r: GameResult): TKey => {
@@ -499,7 +501,7 @@ function OnlineGame({ matchId }: { matchId: string }) {
     const moves = Math.max(match.moveCount, gRef.current.game.history.length);   // the server's count (moves may still be loading)
     const paid = match.rated && outcome !== 'draw' && moves >= 12;   // the server's rule (0026): win +20, loss +10
     void refresh().then(() => {
-      setResult({ outcome, winnerColor, reason, rated: match.rated, demo: false, coins: match.rated && outcome !== 'draw' ? (paid ? null : 0) : undefined, moves });
+      setResult({ outcome, winnerColor, reason, rated: match.rated, demo: false, coins: match.rated && outcome !== 'draw' ? (paid ? null : 0) : undefined, moves, room: !match.rated && !match.vsBot });
     });
     // DAMEO Coins for this game: read what the server credited (never computed here)
     if (paid) {
@@ -577,6 +579,7 @@ function OnlineGame({ matchId }: { matchId: string }) {
     <GameScreen
       g={g}
       kind="online"
+      rated={match.rated}
       humanColor={humanColor}
       top={top}
       bottom={bottom}
@@ -666,6 +669,8 @@ function OnlineGame({ matchId }: { matchId: string }) {
 interface ScreenProps {
   g: ReturnType<typeof useCheckers>;
   kind: GameKind;
+  /** online: does this game change the rating? (friend rooms and practice bots do not) */
+  rated?: boolean;
   humanColor: Color;
   top: PlayerInfo;
   bottom: PlayerInfo;
@@ -694,7 +699,7 @@ interface ScreenProps {
 }
 const VIEW3D_KEY = 'dameo.view3d';
 
-function GameScreen({ g, kind, humanColor, top, bottom, canRestart, canUndo, canHint, canDraw, onResign, onRestart, result, onPlayAgain, onExit, banner, serverThinking, extraControls, aside, onRematch, skin, overlay, trial }: ScreenProps) {
+function GameScreen({ g, kind, rated, humanColor, top, bottom, canRestart, canUndo, canHint, canDraw, onResign, onRestart, result, onPlayAgain, onExit, banner, serverThinking, extraControls, aside, onRematch, skin, overlay, trial }: ScreenProps) {
   // 3D view of the board: on in a fair trial, otherwise as the player left it; offered in games with a 3D stone set
   const can3d = !!trial || /sk-p[wb]?-wf-/.test(skin?.cls ?? '');
   const [view3d, setTilt] = useState<boolean>(() => !!trial || readJSON<boolean>(VIEW3D_KEY, false));
@@ -917,7 +922,7 @@ function GameScreen({ g, kind, humanColor, top, bottom, canRestart, canUndo, can
       </div>
 
       <Modal open={confirm !== null} onClose={() => setConfirm(null)} title={t(confirm === 'restart' ? 'game.restartTitle' : confirm === 'draw' ? 'game.drawTitle' : 'game.resignTitle')}>
-        <p className="muted">{t(confirm === 'restart' ? 'game.restartBody' : confirm === 'draw' ? 'game.drawBody' : kind === 'demo-rated' || kind === 'online' ? 'game.resignRatedBody' : 'game.resignBody')}</p>
+        <p className="muted">{t(confirm === 'restart' ? 'game.restartBody' : confirm === 'draw' ? 'game.drawBody' : kind === 'demo-rated' || (kind === 'online' && rated !== false) ? 'game.resignRatedBody' : 'game.resignBody')}</p>
         <div className="row-actions">
           <button
             className="btn btn-danger"
@@ -957,6 +962,10 @@ function GameScreen({ g, kind, humanColor, top, bottom, canRestart, canUndo, can
     </div>
   );
 }
+
+/** why a finished game gave no DAMEO Pass XP (the server's rules: _pass_xp, migration 0068) */
+const noXpKey = (r: Pick<ResultInfo, 'room' | 'moves'>): TKey =>
+  r.room ? 'pass.noXpRoom' : r.moves !== undefined && r.moves < 12 ? 'pass.noXpShort' : 'pass.gameXpCap';
 
 interface PassGain {
   n: number;
@@ -998,7 +1007,7 @@ function ResultDialog({ trial, open, onClose, result, onPlayAgain, onExit, kind,
         {result.coins !== undefined && <CoinReward coins={result.coins} win={win} moves={result.moves ?? 0} />}
         {passXp && (passXp.n > 0 || passXp.capped) && (
           <Link to="/pass" className="pass-xp-chip" onClick={onClose}>
-            <b>{passXp.n > 0 ? t('pass.gameXp', { n: passXp.n }) : t('pass.gameXpCap')}</b>
+            <b>{passXp.n > 0 ? t('pass.gameXp', { n: passXp.n }) : t(noXpKey(result))}</b>
             {passXp.left > 0 && <span>{t('pass.gameXpLv', { lv: passXp.lv, left: passXp.left })}</span>}
           </Link>
         )}
