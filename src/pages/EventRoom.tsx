@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { LuArrowLeft, LuCheck, LuClock, LuCopy, LuLoader, LuMessageCircle, LuRotateCcw, LuWifiOff } from 'react-icons/lu';
 import { sendMessage } from '../services/arenaChat.ts';
 import { useAuth } from '../auth/AuthProvider.tsx';
@@ -13,12 +13,14 @@ import {
 } from '../services/eventRoom.ts';
 import { haptic } from '../services/telegram.ts';
 import { QSET } from '../services/triviaQuestions.ts';
+import { cleanEvery } from '../services/fateWheel.ts';
+import { readJSON, writeJSON } from '../services/localStore.ts';
 import { EventGame } from './EventGame.tsx';
 
-const ONLINE_MODES: TicketMode[] = ['quiz', 'kings', 'reverse', 'bomb', 'fog', 'trivia'];
+const ONLINE_MODES: TicketMode[] = ['quiz', 'kings', 'reverse', 'bomb', 'fog', 'trivia', 'choice', 'wheel', 'mine'];
 const mmss = (ms: number) => `${Math.floor(ms / 60000)}:${String(Math.floor((ms % 60000) / 1000)).padStart(2, '0')}`;
 const isMode = (m: string | null): m is TicketMode => !!m && (ONLINE_MODES as string[]).includes(m);
-export const MODE_TITLE: Record<TicketMode, TKey> = { quiz: 'ev.quizTitle', kings: 'ev.kingsTitle', reverse: 'ev.reverseTitle', bomb: 'ev.bombTitle', fog: 'ev.fogTitle', trivia: 'tv.title' };
+export const MODE_TITLE: Record<TicketMode, TKey> = { quiz: 'ev.quizTitle', kings: 'ev.kingsTitle', reverse: 'ev.reverseTitle', bomb: 'ev.bombTitle', fog: 'ev.fogTitle', trivia: 'tv.title', choice: 'ch.title', wheel: 'wh.title', mine: 'mn.title' };
 
 type St = 'loading' | 'wait' | 'asking' | 'closed' | 'busy' | 'rejected' | 'full' | 'noTickets' | 'expired' | 'started';
 
@@ -44,6 +46,12 @@ export function EventRoom() {
   const [expiresAt, setExpiresAt] = useState(0);
   const [now, setNow] = useState(Date.now());
   const [hostName, setHostName] = useState('');
+  /** wheel: moves between spins, chosen before the room is made; kept by code, because the host also comes back from the bot, the chat or the app-wide window */
+  const everyKey = (c: string) => `dameo.ev.every.${c}`;
+  const [every, setEvery] = useState<number>(() => cleanEvery(route.query.get('every') ?? readJSON<number | null>(everyKey(route.query.get('host') ?? ''), null)));
+  const everyRef = useRef(every);
+  everyRef.current = every;
+  const myEvery = () => everyRef.current;
   const myId = useMemo(newPlayerId, []);
   const myName = me?.username ?? t('common.you');
   const [st, setSt] = useState<St>('loading');
@@ -78,7 +86,8 @@ export function EventRoom() {
         }
         setCode(r.code);
         setExpiresAt(r.expires_at);
-        window.history.replaceState(null, '', `#/event/room?mode=${qMode}&host=${r.code}`);
+        if (qMode === 'wheel') writeJSON(everyKey(r.code), myEvery());
+        window.history.replaceState(null, '', `#/event/room?mode=${qMode}&host=${r.code}${qMode === 'wheel' ? `&every=${myEvery()}` : ''}`);
         setSt('wait');
         return;
       }
@@ -147,7 +156,7 @@ export function EventRoom() {
     const seed = Math.floor(Math.random() * 1e9);
     const hello = () => {
       if (started) return;
-      if (host) r.send('host', { mode: qMode, name: myName, hid: myId });
+      if (host) r.send('host', { mode: qMode, name: myName, hid: myId, every: myEvery() });
       else if (hostMode) r.send('join', { gid: myId, name: myName, qset: QSET });
     };
     hello();
@@ -162,12 +171,12 @@ export function EventRoom() {
         }
         const name = String(p.name ?? '').slice(0, 32) || '—';
         const qset = Math.min(QSET, Number(p.qset) || 1);
-        r.send('start', { gid: guest, seed, mode: qMode, hname: myName, gname: name, qset });
+        r.send('start', { gid: guest, seed, mode: qMode, hname: myName, gname: name, qset, every: myEvery() });
         if (!started) {
           started = true;
           void roomStarted(code);
           haptic('win');
-          setCtx({ mode: qMode as TicketMode, online: { room: r, me: 'w', oppName: name, seed, code, qset } });
+          setCtx({ mode: qMode as TicketMode, online: { room: r, me: 'w', oppName: name, seed, code, qset, every: myEvery() } });
           setSt('started');
         }
         return;
@@ -175,6 +184,7 @@ export function EventRoom() {
       if (ev === 'host' && !started && isMode(p.mode)) {
         hostMode = p.mode;
         setRoomMode(p.mode);
+        setEvery(cleanEvery(p.every));
         r.send('join', { gid: myId, name: myName, qset: QSET });
       } else if (ev === 'start' && isMode(p.mode)) {
         if (p.gid !== myId) {
@@ -185,7 +195,7 @@ export function EventRoom() {
           started = true;
           void roomStarted(code);
           haptic('win');
-          setCtx({ mode: p.mode, online: { room: r, me: 'b', oppName: String(p.hname ?? '').slice(0, 32) || '—', seed: Number(p.seed), code, qset: Math.min(QSET, Number(p.qset) || 1) } });
+          setCtx({ mode: p.mode, online: { room: r, me: 'b', oppName: String(p.hname ?? '').slice(0, 32) || '—', seed: Number(p.seed), code, qset: Math.min(QSET, Number(p.qset) || 1), every: cleanEvery(p.every) } });
           setSt('started');
         }
       } else if (ev === 'full' && p.gid === myId && !started) setSt('full');
@@ -303,6 +313,7 @@ export function EventRoom() {
                 <span className="rm-dots" aria-hidden="true" /> {t('rm.asking', { name: hostName })}
               </p>
             )}
+            {roomMode === 'wheel' && <p className="rm-pay">🎡 {t('wh.everyN', { n: every })}</p>}
             {roomMode && (
               <p className="rm-pay">
                 <TicketIcon /> {t('rm.payNote', { n: TICKET_COST[roomMode] })}

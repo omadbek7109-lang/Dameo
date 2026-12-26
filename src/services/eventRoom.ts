@@ -278,6 +278,8 @@ export interface OnlineCtx {
   code: string;
   /** trivia question set both phones have: 1 = the first 30, 2 = all (an app opened before the update only knows 1) */
   qset: number;
+  /** wheel: own moves between two spins, chosen by the host */
+  every?: number;
 }
 
 /* ---------------------------------------------------------------- the room on the server (migration 0070) */

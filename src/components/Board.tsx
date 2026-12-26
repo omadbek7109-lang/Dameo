@@ -38,6 +38,10 @@ interface Props {
   tilt?: boolean;
   /** Event "Bomba": squares that are bomb targets right now */
   bombTargets?: number[];
+  /** Event "Sirli mina": squares with my own secret mines (only on my phone) */
+  mines?: number[];
+  /** Event "Sirli mina": my pieces that stand next to an enemy mine */
+  warn?: number[];
 }
 
 const FILES = 'abcdefgh';
@@ -74,7 +78,7 @@ function hopOver(from: number, path: number[], sq: number): number {
   return -1;
 }
 
-function BoardImpl({ board, ids, flipped, selected, targets, pathMarks, mustMove, hint, lastMove, showLegal, disabled, shake, onSquare, skin, fx, combo, fog, bombTargets, tilt, stare }: Props) {
+function BoardImpl({ board, ids, flipped, selected, targets, pathMarks, mustMove, hint, lastMove, showLegal, disabled, shake, onSquare, skin, fx, combo, fog, bombTargets, mines, warn, tilt, stare }: Props) {
   const t = useT();
   const cosmetics = useCosmetics();
   const skinClass = skin ?? cosmetics?.boardClass ?? '';
@@ -379,6 +383,12 @@ function BoardImpl({ board, ids, flipped, selected, targets, pathMarks, mustMove
               </div>
             );
           })}
+          {mines?.map((i) => (
+            <span key={`m${i}`} className="mine-mark" style={{ left: `${pos(i).x * 12.5}%`, top: `${pos(i).y * 12.5}%` }}><img src="event/i-mine.webp" alt="" /></span>
+          ))}
+          {warn?.map((i) => (
+            <span key={`w${i}`} className="mine-mark is-warn" style={{ left: `${pos(i).x * 12.5}%`, top: `${pos(i).y * 12.5}%` }}><img src="event/i-warn.webp" alt="" /></span>
+          ))}
         </div>
         {lastFx !== null && lastMove && moverCell !== 0 && (
           <FxCanvas fxClass={lastFx || skinClass} from={pos(lastMove.from)} to={pos(lastMove.to)} trigger={`${lastMove.from}-${lastMove.to}-${ids[lastMove.to]}`} />

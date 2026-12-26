@@ -170,7 +170,7 @@ Deno.serve(async (req) => {
     if (!/^[A-Z2-9]{5}$/.test(code)) return json({ ok: false, error: 'bad-code' }, 400);
     const { data: n, error } = await admin.rpc('event_room_notify_info', { p_guest: uid, p_code: code });
     if (error || !n?.ok) return json({ ok: false });
-    const MODES: Record<string, string> = { kings: 'Hamma damka', reverse: 'Teskari', quiz: 'Savolli shashka', bomb: 'Bomb', fog: "Tumanli o'yin", trivia: 'Meni qanchalar bilasan?' };
+    const MODES: Record<string, string> = { kings: 'Hamma damka', reverse: 'Teskari', quiz: 'Savolli shashka', bomb: 'Bomb', fog: "Tumanli o'yin", trivia: 'Meni qanchalar bilasan?', choice: 'Ikki Tanlov', wheel: "Taqdir G'ildiragi", mine: 'Sirli mina' };
     const web = Deno.env.get('DAMEO_WEBAPP_URL') ?? 'https://dameo.uz/';
     const r = await botApi(token, 'sendMessage', {
       chat_id: Number(n.tg_id),

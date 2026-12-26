@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { initialBoard, type Cell } from '../engine/index.ts';
-import { bombLanding, fogMask } from './EventGame.tsx';
+import { fogMask } from './EventGame.tsx';
 
 describe('Event modes', () => {
   test('fog: own side clear, far enemy rows hidden at the start', () => {
@@ -19,9 +19,5 @@ describe('Event modes', () => {
     const f = fogMask(b, 'w');
     expect(f[2 * 8 + 1]).toBe(false);
     expect(f[0 * 8 + 1]).toBe(true);
-  });
-  test('bomb: always hits exactly the picked piece', () => {
-    for (const roll of [0, 0.05, 0.1, 0.5, 0.99]) for (const pick of [0, 0.5, 0.99]) expect(bombLanding(27, roll, pick)).toBe(27);
-    expect(bombLanding(7, 0, 0)).toBe(7);
   });
 });

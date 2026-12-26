@@ -5,6 +5,8 @@ import { OutOfTickets, Overlay, TicketIcon, TicketPill, TicketShop } from '../co
 import { useI18n, type TKey } from '../i18n/index.tsx';
 import { navigate, useRoute } from '../router.tsx';
 import { TICKET_COST, canPlay, newPass, useTickets, type TicketMode } from '../services/eventTickets.ts';
+import { EvIcon } from '../components/EvIcon.tsx';
+import { FATES, SPIN_CHOICES } from '../services/fateWheel.ts';
 import { EventGame } from './EventGame.tsx';
 import { EventRoom } from './EventRoom.tsx';
 import { cleanCode, isRoomCode } from '../services/eventRoom.ts';
@@ -22,6 +24,9 @@ const MODES: Array<{ id: ModeId; title: TKey; desc: TKey; isNew?: boolean }> = [
   { id: 'reverse', title: 'ev.reverseTitle', desc: 'ev.reverseDesc' },
   { id: 'bomb', title: 'ev.bombTitle', desc: 'ev.bombDesc', isNew: true },
   { id: 'fog', title: 'ev.fogTitle', desc: 'ev.fogDesc', isNew: true },
+  { id: 'mine', title: 'mn.title', desc: 'mn.desc', isNew: true },
+  { id: 'wheel', title: 'wh.title', desc: 'wh.desc', isNew: true },
+  { id: 'choice', title: 'ch.title', desc: 'ch.desc', isNew: true },
   { id: 'trivia', title: 'tv.title', desc: 'tv.desc', isNew: true },
 ];
 
@@ -30,7 +35,7 @@ export function Events() {
   const route = useRoute();
   const sub = route.segments[1];
   if (sub === 'room') return <EventRoom />;
-  if (sub === 'quiz' || sub === 'kings' || sub === 'bomb' || sub === 'fog' || sub === 'reverse') return <EventGame mode={sub} />;
+  if (sub === 'quiz' || sub === 'kings' || sub === 'bomb' || sub === 'fog' || sub === 'reverse' || sub === 'choice' || sub === 'wheel' || sub === 'mine') return <EventGame mode={sub} />;
   // 'trivia' is online only (two phones) — it starts from a room
   return <EventHub />;
 }
@@ -39,6 +44,7 @@ function EventHub() {
   const { t } = useI18n();
   const tickets = useTickets();
   const [lvl, setLvl] = useState<Difficulty>('medium');
+  const [every, setEvery] = useState<number>(3);
   const [open, setOpen] = useState<ModeId | null>(null);
   const [shop, setShop] = useState(false);
   const [out, setOut] = useState(false);
@@ -62,7 +68,7 @@ function EventHub() {
       setOut(true);
       return;
     }
-    navigate(`/event/${id}?lvl=${lvl}&t=${newPass()}`); // the ticket is taken when the game starts (once per pass)
+    navigate(`/event/${id}?lvl=${lvl}&t=${newPass()}${id === 'wheel' ? `&every=${every}` : ''}`); // the ticket is taken when the game starts (once per pass)
   };
 
   return (
@@ -164,12 +170,47 @@ function EventHub() {
                 <li>🤝 {t('ev.quizR3')}</li>
               </ul>
             )}
+            {mode.id === 'mine' && (
+              <ul className="ev-rules">
+                <li>🤫 {t('mn.r1')}</li>
+                <li><EvIcon n="mine" /> {t('mn.r2')}</li>
+                <li><EvIcon n="warn" /> {t('mn.r3')}</li>
+              </ul>
+            )}
+            {mode.id === 'wheel' && (
+              <ul className="ev-rules wh-rules">
+                {FATES.map((x) => (
+                  <li key={x.id}>
+                    <EvIcon n={x.id} /> {t(`wh.${x.id}` as TKey)}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {mode.id === 'choice' && (
+              <ul className="ev-rules">
+                <li>👆 {t('ch.r1')}</li>
+                <li>🤝 {t('ch.r2')}</li>
+                <li>✖️ {t('ch.r3')}</li>
+              </ul>
+            )}
             {mode.id === 'trivia' && (
               <ul className="ev-rules">
                 <li>🎯 {t('tv.r1')}</li>
                 <li>⚖️ {t('tv.r2')}</li>
                 <li>🎟 {t('tv.r3')}</li>
               </ul>
+            )}
+            {mode.id === 'wheel' && (
+              <div className="wh-every" role="radiogroup" aria-label={t('wh.every')}>
+                <span>🎡 {t('wh.every')}</span>
+                <div>
+                  {SPIN_CHOICES.map((n) => (
+                    <button key={n} type="button" role="radio" aria-checked={every === n} className={every === n ? 'is-on' : ''} onClick={() => setEvery(n)}>
+                      {n}
+                    </button>
+                  ))}
+                </div>
+              </div>
             )}
             {mode.id !== 'trivia' && (
               <button type="button" className="ev-play ev2-play" onClick={() => play(mode.id)}>
@@ -186,7 +227,7 @@ function EventHub() {
                     setOut(true);
                     return;
                   }
-                  navigate(`/event/room?mode=${id}`);
+                  navigate(`/event/room?mode=${id}${id === 'wheel' ? `&every=${every}` : ''}`);
                 }}
               >
                 <LuUsers /> {t('rm.withFriend')} · <TicketIcon size={22} /> {TICKET_COST[mode.id as TicketMode]}

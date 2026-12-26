@@ -10212,9 +10212,10 @@ html.theme-winter .ps-elite-emblem { right: 4px; top: 8px; width: 96px; opacity:
 @keyframes evAim { 50% { box-shadow: inset 0 0 0 3px #fca5a5, inset 0 0 26px rgba(239, 68, 68, 0.9); } }
 .ev-board.is-boom .sq.sq-bomb { position: relative; }
 .ev-board.is-boom .sq.sq-bomb::before {
-  content: '💥';
+  content: '';
   position: absolute;
-  inset: -30%;
+  inset: -45%;
+  background: url('event/i-boom.webp') center / contain no-repeat;
   z-index: 6;
   display: grid;
   place-items: center;
@@ -11235,3 +11236,72 @@ html.calm .fig-alive .fig-b, html.calm .fig .fig-c, html.calm .piece-crowned .fi
 .nyc-x { position: absolute; z-index: 1; top: 8px; right: 8px; width: 38px; height: 38px; padding: 0; border-radius: 50%; border: 1px solid #c99f5c; background: #0d1528e0; color: #f0cf8c; font-size: 1.6rem; line-height: 1; cursor: pointer; }
 .nyc-x::after { content: ''; position: absolute; inset: -6px; } /* 50 px touch area */
 .ny-gate { min-height: 100dvh; display: grid; place-content: center; justify-items: center; gap: 18px; padding: 24px; background: #071226; color: #f1efe9; text-align: center; }
+
+/* ---- Event: "Ikki Tanlov" (this or that) ---- */
+.ch-q { position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; justify-content: center; gap: 10px; padding: 8px 16px; border-radius: 12px; background: rgba(6, 12, 34, 0.84); animation: evQIn 0.25s ease both; }
+.ch-who { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0; text-align: center; font-weight: 800; font-size: 0.86rem; line-height: 1.3; color: #fcd34d; overflow-wrap: anywhere; }
+.ch-who.is-mine { color: #86efac; }
+.ch-cards { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; flex: none; }
+.ch-card { aspect-ratio: 0.72; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-width: 0; padding: 12px 12px 30px; border-radius: 20px; border: 0; color: #fff; font: inherit; cursor: pointer; transition: transform 0.15s, opacity 0.25s; }
+.ch-0 { background: url('event/card-ice.webp') center / 100% 100% no-repeat; }
+.ch-1 { background: url('event/card-lava.webp') center / 100% 100% no-repeat; }
+.ch-img { width: 74%; aspect-ratio: 1; object-fit: contain; filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.55)); }
+.ch-card:active:not(:disabled) { transform: scale(0.97); }
+.ch-card:disabled { cursor: default; color: #fff; }
+.ch-card.is-picked { box-shadow: 0 0 0 3px #ffd76a, 0 0 18px rgba(255, 215, 106, 0.7); }
+.ch-card.is-off { opacity: 0.4; }
+.ch-emoji { font-size: clamp(2.6rem, 14vw, 4rem); line-height: 1.1; }
+.ch-card b { text-shadow: 0 2px 4px rgba(0, 0, 0, 0.8); max-width: 100%; text-align: center; font-size: clamp(0.95rem, 4.4vw, 1.2rem); line-height: 1.2; overflow-wrap: anywhere; }
+.ch-tags { position: absolute; left: 6px; right: 6px; bottom: 14px; display: flex; justify-content: center; gap: 4px; }
+.ch-tags i { max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 2px 9px; border-radius: 999px; font-style: normal; font-size: 0.72rem; font-weight: 800; color: #0b1838; background: #fff; }
+.ch-tags i.is-me { flex: none; background: #ffd76a; }
+.ch-or { position: absolute; top: 50%; left: 50%; display: grid; place-items: center; width: 48px; height: 48px; transform: translate(-50%, -50%); border-radius: 50%; border: 2px solid #ffd76a; background: #0b1838; color: #ffe39a; font-weight: 900; font-size: 0.82rem; pointer-events: none; }
+.is-match .ch-or, .is-differ .ch-or, .is-late .ch-or { font-size: 1.5rem; animation: chPop 0.35s ease both; }
+@keyframes chPop { from { transform: translate(-50%, -50%) scale(0.4); } 70% { transform: translate(-50%, -50%) scale(1.2); } }
+.ch-res { margin: 0; text-align: center; font-weight: 900; font-size: 1.15rem; line-height: 1.2; color: #fca5a5; }
+.is-match .ch-res { color: #86efac; }
+.ch-res small { display: block; margin-top: 4px; font-size: 0.9rem; font-weight: 700; color: #fff; }
+.ch-turn { position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 16px; border-radius: 12px; text-align: center; color: #fff; background: rgba(6, 12, 34, 0.78); animation: evQIn 0.3s ease both; }
+.ch-turn-face { padding: 4px; border-radius: 50%; background: #fcd34d; line-height: 0; }
+.ch-turn-face .ev-bot-ava { background: #2a2460; line-height: 1; }
+.ch-turn strong { max-width: 100%; font-size: 1.5rem; line-height: 1.2; color: #fcd34d; overflow-wrap: anywhere; }
+.ch-turn small { font-size: 0.9rem; color: rgba(230, 236, 255, 0.9); }
+.ch-turn.is-mine .ch-turn-face { background: #4ade80; }
+.ch-turn.is-mine strong { color: #86efac; }
+.ch-chip { flex: none; padding: 3px 10px; border-radius: 999px; font-size: 0.74rem; font-weight: 900; color: #1b1405; background: var(--gold-metal); }
+.ch-final { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 14px; border-radius: 14px; background: rgba(255, 255, 255, 0.08); }
+.ch-final b { font-size: 1.5rem; color: #ffd76a; }
+.ch-final small { font-size: 0.8rem; color: rgba(230, 236, 255, 0.85); }
+@media (prefers-reduced-motion: reduce) { .ch-q, .ch-or, .ch-turn { animation: none !important; } }
+
+/* ---- Event: "Taqdir G'ildiragi" (wheel of fate) ---- */
+.wh-q { position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 4px; padding: 8px 10px; border-radius: 12px; background: rgba(6, 12, 34, 0.86); animation: evQIn 0.3s ease both; }
+.wh-wheel { position: relative; flex: 1 1 0; min-height: 0; aspect-ratio: 1; max-width: 100%; }
+.wh-disc { position: absolute; inset: 12.5%; width: 75%; height: 75%; border-radius: 50%; transition-property: transform; transition-timing-function: cubic-bezier(0.12, 0.7, 0.12, 1); }
+.wh-wheel > img { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.wh-pointer { position: absolute; top: 1%; left: 50%; width: 13%; transform: translateX(-50%); filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.6)); }
+.wh-btn { flex: none; min-height: 46px; padding: 0 34px; border: 0; border-radius: 999px; font: inherit; font-weight: 900; font-size: 1.1rem; color: #1b1405; background: var(--gold-metal); cursor: pointer; }
+.wh-btn:active { transform: scale(0.97); }
+.wh-res { flex: none; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; margin: 0; text-align: center; font-weight: 900; font-size: 1.15rem; line-height: 1.2; color: #86efac; }
+.wh-res.is-bad { color: #fca5a5; }
+.wh-res.is-wait { font-size: 0.95rem; font-weight: 700; color: rgba(230, 236, 255, 0.9); }
+.wh-rules { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; }
+@media (prefers-reduced-motion: reduce) { .wh-q { animation: none; } }
+
+/* ---- Event: "Sirli mina" (secret mine) ---- */
+.mine-mark { position: absolute; z-index: 30; display: grid; place-items: end; width: 12.5%; height: 12.5%; padding: 0 1px 1px 0; font-size: clamp(0.8rem, 4.2vw, 1.1rem); line-height: 1; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.8)); pointer-events: none; }
+.mine-mark.is-warn { place-items: start end; }
+.mine-mark img { display: block; width: 62%; height: auto; }
+.ev-i { display: inline-block; width: 1.45em; height: 1.45em; vertical-align: -0.35em; object-fit: contain; }
+.wh-name { fill: #fff; font-weight: 900; paint-order: stroke; stroke: rgba(0, 0, 0, 0.55); stroke-width: 1.2px; stroke-linejoin: round; }
+.mn-setup { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: 16px; background: rgba(12, 20, 48, 0.88); border: 1px solid rgba(190, 210, 255, 0.25); }
+.mn-setup p { margin: 0; text-align: center; font-size: 0.9rem; font-weight: 700; line-height: 1.35; color: #fff; }
+.mn-setup > div:last-child { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.mn-setup button { margin: 0; min-width: 0; min-height: 46px; padding: 0 8px; font-size: 0.95rem; }
+.mn-setup button:disabled { opacity: 0.5; }
+.ev-status.is-boom { color: #fca5a5; }
+
+.wh-every { align-self: stretch; display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 0.9rem; font-weight: 800; color: #fff; }
+.wh-every > div { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; width: 100%; }
+.wh-every button { min-height: 44px; border-radius: 14px; border: 1px solid rgba(190, 210, 255, 0.3); background: rgba(12, 20, 48, 0.6); color: #e9eeff; font: inherit; font-size: 1.1rem; font-weight: 900; cursor: pointer; }
+.wh-every button.is-on { color: #1b1405; border-color: transparent; background: var(--gold-metal); }
