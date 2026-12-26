@@ -12,8 +12,27 @@ case "$MODE" in sinov|hammaga|holat) ;; *) echo "✗ oxiriga yozing: sinov, hamm
 DB=$(docker ps --format '{{.Names}}' | grep -E '(^|[-_])db([-_][0-9]+)?$' | head -1 || true)
 FN=$(docker ps --format '{{.Names}}' | grep -E 'functions' | head -1 || true)
 [ -n "$DB" ] && [ -n "$FN" ] || { echo "✗ baza yoki functions konteyneri topilmadi"; exit 1; }
-TOKEN=$(docker exec "$FN" printenv TELEGRAM_BOT_TOKEN </dev/null || true)
-[ -n "$TOKEN" ] || { echo "✗ bot kaliti topilmadi — hech narsa yuborilmadi"; exit 1; }
+# The bot token: from the settings the containers were started with, else from the server's own env files. It is never
+# printed, and it is used only when Telegram answers that it belongs to @Dameo_game.
+ROOT="${DAMEO_DIR:-/opt/dameo}"
+candidates() {
+  for C in "$FN" $(docker ps --format '{{.Names}}'); do
+    docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$C" </dev/null 2>/dev/null | grep -E '^[A-Z_]*(BOT|TELEGRAM)[A-Z_]*TOKEN[A-Z_]*=' || true
+  done
+  grep -rhIE --include='*.env' --include='.env*' --include='*.yml' '^[[:space:]-]*[A-Z_]*(BOT|TELEGRAM)[A-Z_]*TOKEN[A-Z_]*[=:]' "$ROOT" 2>/dev/null || true
+}
+TOKEN=""
+while read -r T; do
+  U=$(printf 'url = "%s/bot%s/getMe"\n' "${TG_API:-https://api.telegram.org}" "$T" | curl -sS -m 15 -K - 2>/dev/null | grep -oE '"username": ?"[^"]*"' | cut -d'"' -f4 || true)
+  if [ "${U,,}" = "dameo_game" ]; then TOKEN="$T"; break; fi
+done < <(candidates | grep -oE '[0-9]{6,}:[A-Za-z0-9_-]{30,}' | awk '!s[$0]++')
+if [ -z "$TOKEN" ]; then
+  echo "✗ @Dameo_game kaliti topilmadi — hech narsa yuborilmadi. Shu ekran rasmini Claudega yuboring (kalitning o'zi ko'rinmaydi):"
+  echo "  konteyner: $FN"
+  docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$FN" </dev/null | cut -d= -f1 | grep -iE 'token|bot|telegram' | sed 's/^/  o`zgaruvchi: /' || true
+  grep -rlIE 'TELEGRAM_BOT_TOKEN' "$ROOT" --exclude-dir=node_modules --exclude-dir=db 2>/dev/null | head -8 | sed 's/^/  fayl: /' || true
+  exit 1
+fi
 DIR=/opt/dameo-xabar; mkdir -p "$DIR"; chmod 700 "$DIR"
 cat > "$DIR/send.py" <<'PY'
 import json, os, subprocess, sys, time, urllib.request, urllib.error
