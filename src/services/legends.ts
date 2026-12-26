@@ -16,6 +16,8 @@ export const LEGEND_ART: Record<number, string> = { 1: 'frames/afsona-001.webp' 
 export const LEGEND_ART_BY_ID: Record<string, { src: string; cx: number; cy: number; r: number }> = {
   // Gofur1984: blue and gold, his name is part of the picture
   '32db0b34-9dc0-4001-8711-a94aa6688d49': { src: 'frames/afsona-gofur.webp', cx: 0.5007, cy: 0.4949, r: 0.303 },
+  // Nazir_Aka_1101: emerald and gold, "Nazir Aka" on the ribbon
+  '959f198e-739f-4a25-a714-4e628fb819aa': { src: 'frames/afsona-nazir.webp', cx: 0.5007, cy: 0.4949, r: 0.303 },
 };
 
 export interface LegendEntry {
