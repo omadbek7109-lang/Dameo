@@ -85,6 +85,8 @@ export function Watch() {
   }, [id, load, loadChat]);
 
   const isPlayer = !!me && !!match && (me.id === match.whiteId || me.id === match.blackId);
+  // my own game as black: my stones at the bottom, like during the game (everyone else sees white at the bottom)
+  const flipped = !!me && !!match && match.blackId === me.id && match.whiteId !== me.id;
   const skin = useMatchSkin(match ? { white: match.whiteId, black: match.vsBot ? null : (match.blackId ?? null), whiteRating: match.whiteRating, blackRating: match.blackRating } : null);
   const active = match?.status === 'active';
   // a player watching their own running game belongs on the game screen
@@ -174,10 +176,10 @@ export function Watch() {
       </div>
       <div className="game-layout">
         <div className="game-main">
-          {bar('b')}
-          <Board board={st.board} ids={ids} flipped={false} selected={null} targets={[]} pathMarks={[]} mustMove={[]} hint={null}
+          {bar(flipped ? 'w' : 'b')}
+          <Board board={st.board} ids={ids} flipped={flipped} selected={null} targets={[]} pathMarks={[]} mustMove={[]} hint={null}
             lastMove={last ? { from: last.from, to: last.path[last.path.length - 1], path: last.path } : null} showLegal={false} disabled shake={0} onSquare={noop} skin={skin?.cls} fx={skin?.fx} />
-          {bar('w')}
+          {bar(flipped ? 'b' : 'w')}
           {resultText && <p className="watch-result">{resultText}</p>}
           <div className="watch-steps" role="group" aria-label={t('watch.steps')}>
             <button className="btn btn-ghost btn-sm" onClick={() => setIdx(0)} disabled={shown === 0} aria-label={t('watch.first')}>
