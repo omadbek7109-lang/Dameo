@@ -18,6 +18,8 @@ export const LEGEND_ART_BY_ID: Record<string, { src: string; cx: number; cy: num
   '32db0b34-9dc0-4001-8711-a94aa6688d49': { src: 'frames/afsona-gofur.webp', cx: 0.5007, cy: 0.4949, r: 0.303 },
   // Nazir_Aka_1101: emerald and gold, "Nazir Aka" on the ribbon
   '959f198e-739f-4a25-a714-4e628fb819aa': { src: 'frames/afsona-nazir.webp', cx: 0.5007, cy: 0.4949, r: 0.303 },
+  // TRONY: ruby and gold (shows by itself once he reaches Level 100)
+  'b7f78b24-82db-42d1-8017-1d4d26f80310': { src: 'frames/afsona-trony.webp', cx: 0.5007, cy: 0.4949, r: 0.303 },
 };
 
 export interface LegendEntry {
