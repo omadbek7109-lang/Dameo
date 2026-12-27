@@ -217,7 +217,10 @@ function BoardImpl({ board, ids, flipped, selected, targets, pathMarks, mustMove
       const cell = anim.crownStep !== null && anim.done <= anim.crownStep ? anim.manCell : p.cell;
       return { ...p, i, cell, moving: true };
     });
-    for (const c of anim.caps) if (c.hop >= anim.done) out.push({ id: c.id, cell: c.cell, i: c.i });
+    // A reload can put a captured stone back while its capture is still playing: never draw the same stone twice
+    // (two elements with one React key leave a stuck "ghost" stone on the board).
+    const live = new Set(pieces.map((p) => p.id));
+    for (const c of anim.caps) if (c.hop >= anim.done && !live.has(c.id)) out.push({ id: c.id, cell: c.cell, i: c.i });
     return out.sort((a, b) => a.id - b.id);
   }, [pieces, anim]);
 

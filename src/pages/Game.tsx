@@ -209,7 +209,13 @@ function OnlineGame({ matchId }: { matchId: string }) {
   const cfg: GameConfig = useMemo(() => ({ kind: 'online', humanColor }), [humanColor]);
 
   const resync = useCallback(async (loadMoves: (m: Array<{ from: number; path: number[] }>) => void) => {
+    const before = gRef.current.game.history.length;
     const moves = await getMoves(matchId);
+    const { history, result: res } = gRef.current.game;
+    // a move was made or arrived while the list was on its way: this copy is older than the screen, don't go back to it
+    if (history.length > before && moves.length < history.length) return;
+    // nothing new: keep the running animation and the selected piece
+    if (res.status === 'playing' && moves.length === history.length && moves.every((m, i) => m.from === history[i].from && m.path.join() === history[i].path.join())) return;
     loadMoves(moves);
   }, [matchId]);
 
