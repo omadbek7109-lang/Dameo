@@ -237,6 +237,7 @@ export class SeyfMatch {
         },
         1500 / (o.speed ?? 1),
       );
+      this.offTyping = o.room.on((ev, p) => ev === 'ty' && this.onTyping(p));
       this.setClock(SETUP_MS, () => this.lock(randomCode()));
     }
   }
@@ -251,6 +252,7 @@ export class SeyfMatch {
     this.stopClock();
     this.timers.forEach(clearTimeout);
     this.link?.close();
+    this.offTyping?.();
   }
 
   private later(ms: number, f: () => void) {
@@ -271,16 +273,38 @@ export class SeyfMatch {
     if (f) this.clock = setTimeout(() => !this.dead && f(), real);
   }
 
+  /* ---- the opponent sees my guess digit by digit, as with the bot (owner, 29 Dec). Never the code I lock at the start.
+     Not over `reliable`: a lost digit does not matter, each message carries everything typed so far. ---- */
+  private keys = 0;
+  private seenKeys = 0;
+  private opTyping: { n: number; c: string } | null = null;
+  private offTyping: (() => void) | undefined;
+  private guesses = () => this.s.log.me.length + this.s.log.op.length;
+  private typing() {
+    if (this.phase === 'play' && this.s.turn === 'me') this.o.room?.send('ty', { n: this.guesses(), k: ++this.keys, c: this.input });
+  }
+  private onTyping(p: any) {
+    if (this.dead || !p || !(Number(p.k) > this.seenKeys) || typeof p.c !== 'string' || !/^\d{0,4}$/.test(p.c)) return;
+    this.seenKeys = Number(p.k);
+    this.opTyping = { n: Number(p.n), c: p.c }; // (while the last answer is still on my screen it waits for turn())
+    if (this.phase !== 'play' || this.s.turn !== 'op' || this.hold || this.opTyping.n !== this.guesses()) return;
+    if (p.c.length > this.input.length) this.o.sound('key');
+    this.input = p.c;
+    this.o.change();
+  }
+
   /* ---- my buttons ---- */
   type(d: string) {
     if (!(this.phase === 'set' || this.myTurn) || this.input.length >= 4) return;
     this.input += d;
+    this.typing();
     this.o.sound('key');
     this.o.change();
   }
   erase() {
     if (!(this.phase === 'set' || this.myTurn)) return;
     this.input = this.input.slice(0, -1);
+    this.typing();
     this.o.change();
   }
   random() {
@@ -337,6 +361,7 @@ export class SeyfMatch {
     this.o.payPower?.('lupa');
     this.s = { ...this.s, lupa: { ...this.s.lupa, me: { i, d } } };
     if (this.myTurn) this.input = '';
+    this.typing();
     this.msg = { k: 'sf.lupaMe', p: { n: i + 1, d } };
     this.o.sound('power');
     this.o.change();
@@ -402,6 +427,7 @@ export class SeyfMatch {
       this.o.sound('turn');
       this.setClock(TURN_MS, () => this.myTimeout());
     } else {
+      if (this.opTyping?.n === this.guesses()) this.input = this.opTyping.c;
       this.setClock(TURN_MS);
       if (!this.link) this.later(1500 + Math.random() * 1800, () => this.bot());
     }

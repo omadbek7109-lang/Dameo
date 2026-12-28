@@ -139,6 +139,37 @@ describe('Seyf online', () => {
     expect(M[0].s.result).toBe('me');
     expect(M[1].cheat).toBe(false);
   });
+  test('the opponent sees my guess digit by digit, but never the code I lock', async () => {
+    const rooms = pair(0);
+    const sent: any[] = [];
+    rooms.forEach((r, i) => {
+      const send = r.send;
+      r.send = (e: string, p?: any) => (sent.push([i, e, p]), send(e, p));
+    });
+    const [a, b] = rooms.map((room, i) => new SeyfMatch({ room, first: i === 0 ? 'me' : 'op', speed: 20, pay: () => true, payPower: () => {}, change: () => {}, sound: () => {} }));
+    for (const d of '1840') a.type(d);
+    for (const d of '7747') b.type(d);
+    await wait(20);
+    expect(JSON.stringify(sent)).not.toMatch(/1840|7747|184|774/);
+    expect([a.input, b.input]).toEqual(['1840', '7747']);
+    a.ok(), b.ok();
+    for (let i = 0; i < 100 && !(a.phase === 'play' && b.phase === 'play'); i++) await wait(5);
+    a.type('1');
+    await wait(15);
+    expect(b.input).toBe('1');
+    a.type('6'), a.type('7'), a.erase();
+    await wait(15);
+    expect(b.input).toBe('16');
+    b.type('9'); // not his turn: nothing happens on either phone
+    await wait(15);
+    expect([a.input, b.input]).toEqual(['16', '16']);
+    a.type('7'), a.type('2'), a.ok();
+    for (let i = 0; i < 200 && !b.myTurn; i++) await wait(5);
+    b.type('5'); // may reach the other phone while the last answer is still on its screen
+    await wait(120);
+    expect(a.input).toBe('5');
+    a.destroy(), b.destroy();
+  });
   test('the opponent leaves → win', () => {
     const [r] = pair(0);
     const m = new SeyfMatch({ room: r, first: 'me', pay: () => true, payPower: () => {}, change: () => {}, sound: () => {} });
