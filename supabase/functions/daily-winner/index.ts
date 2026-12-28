@@ -5,6 +5,8 @@
 //  - Winner: "you won" message from the bot (if the account is linked to Telegram and has not blocked the bot).
 //  - Super admin: an audit — Telegram @username or id, real-account check (getChat), games, wins, opponents, runner-up,
 //    and whether the winner got the message. The gift itself (Ayiqcha, 15 ⭐) is sent by the admin.
+// Also the Event week (migration 0094): event_week_claim / event_week_done work the same way — the winner is congratulated,
+// the super admin gets the audit of his games and sends the Telegram gift by hand.
 // The bot token is the Supabase secret TELEGRAM_BOT_TOKEN and never reaches the browser.
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 
@@ -54,6 +56,22 @@ interface Row {
   reached_at: string | null;
   runner_up: { username: string; points: number; games: number } | null;
   players: number;
+  tg_id: number | string | null;
+  username: string | null;
+  winner_notified_at: string | null;
+  winner_error: string | null;
+  admin_notified_at: string | null;
+}
+
+interface Week {
+  week: string;
+  user_id: string;
+  points: number;
+  wins: number;
+  games: number;
+  players: number;
+  stats: Record<string, number | null> | null;
+  runner_up: { username: string; points: number } | null;
   tg_id: number | string | null;
   username: string | null;
   winner_notified_at: string | null;
@@ -137,6 +155,51 @@ Deno.serve(async (req) => {
 
     await db.rpc('daily_notify_done', { p_day: w.day, p_winner_ok: winnerOk, p_winner_error: winnerErr, p_admin_ok: adminOk });
     done.push({ day: w.day, winner: winnerOk, admin: adminOk });
+  }
+  // ---- "Hafta qiroli": the weekly rating of the Event games
+  const { data: weeks } = await db.rpc('event_week_claim'); // (null on a server without 0094)
+  for (const w of (weeks ?? []) as Week[]) {
+    const tgId = w.tg_id == null ? null : Number(w.tg_id);
+    const s = w.stats ?? {};
+    let winnerOk = !!w.winner_notified_at;
+    let winnerErr = w.winner_error ?? '';
+    if (!winnerOk && !winnerErr) {
+      if (!tgId) winnerErr = 'no-telegram';
+      else {
+        const text =
+          `👑 <b>Tabriklaymiz, ${esc(w.username)}!</b>\n\n` +
+          `Siz Event haftalik reytingida <b>1-o'rinni</b> egalladingiz: <b>${w.points}</b> ball, ${w.wins} ta g'alaba.\n\n` +
+          `Endi bir hafta davomida siz <b>Hafta qiroli</b>siz: o'yinlarda va reytingda qatoringiz tillo bo'lib turadi.\n\n` +
+          `🎁 Telegram sovg'angiz natijalar tekshirilgandan keyin yuboriladi.`;
+        const r = await sendWithButton(token, tgId, text, '👑 Haftalik reyting', '#/event?tab=week');
+        if (r.ok) winnerOk = true;
+        else if (r.error_code === 403 || r.error_code === 400) winnerErr = (r.description ?? `error ${r.error_code}`).slice(0, 200);
+      }
+    }
+    let adminOk = !!w.admin_notified_at;
+    if (!adminOk) {
+      let user = "❗ Telegram bog'lanmagan";
+      if (tgId) {
+        const c = await tg(token, 'getChat', { chat_id: tgId });
+        user = `${c.ok && c.result?.username ? `@${esc(c.result.username)}` : '<i>username yo\'q</i>'} · ID: <code>${tgId}</code> · <a href="tg://user?id=${tgId}">profilni ochish</a>`;
+      }
+      const sunday = new Date(Date.parse(`${w.week}T00:00:00Z`) + 6 * 86_400_000).toISOString().slice(0, 10);
+      const sec = (n: unknown) => (n == null ? '—' : `${Math.round(Number(n))} soniya`);
+      const text =
+        `👑 <b>HAFTA QIROLI (Event)</b> — ${dayUz(w.week)} – ${dayUz(sunday)}\n\n` +
+        `👤 O'yinchi: <b>${esc(w.username)}</b>\n✈️ Telegram: ${user}\n\n` +
+        `🎯 Ball: <b>${w.points}</b> · g'alaba: ${w.wins} · jami o'yin: ${w.games} (yutqazgani ${s.losses ?? 0})\n` +
+        `🤖 Botni yutgani: oson ${s.easy ?? 0} · o'rta ${s.medium ?? 0} · qiyin ${s.hard ?? 0}\n` +
+        `👥 Do'stni yutgani: ${s.friend ?? 0} (turli raqiblar: ${s.friends ?? 0})\n` +
+        `⏱ Eng tez g'alaba: ${sec(s.fastest)} · odatdagisi: ${sec(s.median)}\n` +
+        `⚠️ Natijasi bahsli o'yinlar: ${s.void ?? 0}\n` +
+        `🥈 2-o'rin: ${w.runner_up ? `${esc(w.runner_up.username)} — ${w.runner_up.points}` : '—'} · qatnashganlar: ${w.players}\n\n` +
+        `🎁 Sovg'ani yuborishdan oldin tekshiring: g'alabalar juda tez yoki deyarli hammasi «qiyin» botda bo'lsa, shubhali.\n` +
+        `📨 G'olibga xabar: ${winnerOk ? '✅ yuborildi' : winnerErr ? `❌ ${esc(winnerErr)}` : '⏳ keyinroq'}`;
+      adminOk = (await tg(token, 'sendMessage', { chat_id: ADMIN_CHAT, text, parse_mode: 'HTML', link_preview_options: { is_disabled: true } })).ok;
+    }
+    await db.rpc('event_week_done', { p_week: w.week, p_winner_ok: winnerOk, p_winner_error: winnerErr, p_admin_ok: adminOk });
+    done.push({ week: w.week, winner: winnerOk, admin: adminOk });
   }
   return json({ ok: true, done });
 });

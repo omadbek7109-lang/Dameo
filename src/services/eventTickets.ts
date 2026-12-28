@@ -18,8 +18,8 @@ import { tg } from './telegram.ts';
 export const TICKETS_EVENT = 'dameo:tickets';
 export const START_TICKETS = 5;
 
-export type TicketMode = 'quiz' | 'kings' | 'bomb' | 'fog' | 'reverse' | 'trivia' | 'choice' | 'wheel' | 'mine';
-export const TICKET_COST: Record<TicketMode, number> = { kings: 1, reverse: 1, quiz: 2, bomb: 2, fog: 2, trivia: 5, choice: 2, wheel: 2, mine: 2 };
+export type TicketMode = 'quiz' | 'kings' | 'bomb' | 'fog' | 'reverse' | 'trivia' | 'choice' | 'wheel' | 'mine' | 'seyf';
+export const TICKET_COST: Record<TicketMode, number> = { kings: 1, reverse: 1, quiz: 2, bomb: 2, fog: 2, trivia: 5, choice: 2, wheel: 2, mine: 2, seyf: 2 };
 
 export interface TicketPack {
   id: 'p50' | 'p100' | 'p250';
@@ -70,18 +70,22 @@ export function newPass(): string {
   return Math.random().toString(36).slice(2, 10);
 }
 
+/** the pass as the server keeps it (event_entries.pass) */
+export const serverPass = (pass: string) => (pass.startsWith('room:') ? pass : `b:${pass}`).slice(0, 64);
+
 /**
  * Pays for one game. pass: the one-time id from the hub (vs the bot) or 'room:<CODE>:<player>' (online).
+ * lvl: the bot's level — written down with the ticket, the weekly points depend on it (0094).
  * true = paid now or already paid for this pass; false = not enough tickets (or the server said no).
  */
-export async function enterWithPass(mode: TicketMode, pass: string): Promise<boolean> {
-  const p = pass.startsWith('room:') ? pass : `b:${pass}`;
+export async function enterWithPass(mode: TicketMode, pass: string, lvl?: string): Promise<boolean> {
+  const p = serverPass(pass);
   if (!live()) {
     // no server (demo build): free test play
     return true;
   }
   try {
-    const r = await db.rpc<{ ok: boolean; tickets?: number; error?: string }>('event_enter', { p_mode: mode, p_pass: p.slice(0, 64) });
+    const r = await db.rpc<{ ok: boolean; tickets?: number; error?: string }>('event_enter', { p_mode: mode, p_pass: p, ...(lvl ? { p_lvl: lvl } : {}) });
     if (typeof r.tickets === 'number') setBalance(r.tickets);
     return r.ok;
   } catch {
@@ -89,8 +93,16 @@ export async function enterWithPass(mode: TicketMode, pass: string): Promise<boo
   }
 }
 
-/** a new game of the same mode (rematch / play again): a new pass, charged once */
-export const spendTickets = (mode: TicketMode) => enterWithPass(mode, newPass());
+/** Seyf's Lupa / 2x yurish (100 DAMEO Coins, once per game each — asking again for the same game is free) */
+export async function payPower(pass: string, kind: 'lupa' | 'x2'): Promise<'ok' | 'coins' | 'failed'> {
+  if (!live()) return 'ok';
+  try {
+    const r = await db.rpc<{ ok: boolean; error?: string }>('event_power', { p_pass: serverPass(pass), p_kind: kind });
+    return r.ok ? 'ok' : r.error === 'coins' ? 'coins' : 'failed';
+  } catch {
+    return 'failed';
+  }
+}
 
 export type BuyPackResult = { ok: true; tickets: number } | { ok: false; error: 'cancelled' | 'pending' | 'failed' | 'no_telegram' };
 /**

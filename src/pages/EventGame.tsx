@@ -1,3 +1,4 @@
+import { KingMark, useKing } from '../components/WeekKing.tsx';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { LuArrowLeft, LuCheck, LuMusic, LuMusic2, LuRotateCcw, LuX } from 'react-icons/lu';
 import { useAuth } from '../auth/AuthProvider.tsx';
@@ -13,7 +14,9 @@ import { botAnswer, questionDeck, type QuizQuestion } from '../services/quiz.ts'
 import { playSound, quizSound, startEventMusic, stopEventMusic } from '../services/sound.ts';
 import { haptic } from '../services/telegram.ts';
 import { OutOfTickets, TicketIcon, TicketShop } from '../components/EventTickets.tsx';
-import { TICKET_COST, enterWithPass, spendTickets, useTickets } from '../services/eventTickets.ts';
+import { TICKET_COST, enterWithPass, newPass, serverPass, useTickets } from '../services/eventTickets.ts';
+import { reportResult, type Gain } from '../services/eventWeek.ts';
+import { WeekGain } from '../components/EventWeek.tsx';
 import type { OnlineCtx } from '../services/eventRoom.ts';
 import { CHOICE_AFTER_MOVE_MS, CHOICE_MS, CHOICE_RESULT_MS, CHOICE_TURN_MS, NO_PICK, choiceAt, choiceMoves, choiceOrder, choiceResult, cleanPick, type ChoicePair, type ChoiceResult } from '../services/choicePairs.ts';
 import { EvIcon } from '../components/EvIcon.tsx';
@@ -90,6 +93,8 @@ export function EventGame({ mode, online }: { mode: EventMode; online?: OnlineCt
   const BOT: Color = HUMAN === 'w' ? 'b' : 'w';
   const { t, num } = useI18n();
   const { me } = useAuth();
+  const meKing = useKing(me?.id);
+  const oppKing = useKing(online?.oppId);
   const route = useRoute();
   const lvlQ = route.query.get('lvl') ?? '';
   const level = (['easy', 'medium', 'hard'].includes(lvlQ) ? lvlQ : 'medium') as Difficulty;
@@ -1068,10 +1073,17 @@ export function EventGame({ mode, online }: { mode: EventMode; online?: OnlineCt
   const pass = route.query.get('t');
   // online (rooms): nothing is taken until the game really starts — the first move of either player (owner, 12 Dec 2026)
   const charged = useRef(false);
+  /** the pass of the game on screen and its payment: the result is reported with it (weekly points) */
+  const gamePass = useRef<string | null>(null);
+  const paid = useRef<Promise<boolean>>(Promise.resolve(false));
+  const pay = (p: string) => {
+    gamePass.current = serverPass(p);
+    return (paid.current = online ? enterWithPass(mode, p) : enterWithPass(mode, p, level));
+  };
   useEffect(() => {
     if (!online || charged.current || game.history.length < 1) return;
     charged.current = true;
-    void enterWithPass(mode, `room:${online.code}:${online.seed}`);
+    void pay(`room:${online.code}:${online.seed}`);
   }, [online, mode, game.history.length]);
   useEffect(() => {
     if (online) return;
@@ -1079,10 +1091,10 @@ export function EventGame({ mode, online }: { mode: EventMode; online?: OnlineCt
       navigate('/event'); // games start only from the Event hub (that is where the ticket is shown)
       return;
     }
-    void enterWithPass(mode, pass).then((ok) => !ok && setNoTickets(true));
+    void pay(pass).then((ok) => !ok && setNoTickets(true));
   }, [mode, pass, online]);
   const restart = async () => {
-    if (!(await spendTickets(mode))) {
+    if (!(await pay(newPass()))) {
       setNoTickets(true);
       return;
     }
@@ -1095,6 +1107,19 @@ export function EventGame({ mode, online }: { mode: EventMode; online?: OnlineCt
   const forfeit = gone === 'opp' && res.status === 'playing'; // the opponent left
   const iLeft = gone === 'me' && res.status === 'playing'; // I was away too long
   const won = forfeit || (res.status === 'won' && res.winner === HUMAN);
+  /** points for the weekly rating: the server counts one result for one paid game */
+  const [gain, setGain] = useState<Gain | null>(null);
+  const loss = iLeft || (res.status === 'won' && res.winner !== HUMAN);
+  useEffect(() => {
+    setGain(null);
+    const p = gamePass.current;
+    if (!over || !p) return;
+    let here = true;
+    void paid.current.then((ok) => (ok ? reportResult(p, won ? 'win' : loss ? 'loss' : 'draw') : null)).then((g) => here && setGain(g));
+    return () => {
+      here = false;
+    };
+  }, [over]);
   const lim = LIMITS[mode] ?? 0;
   const plyLeft = Math.max(0, lim - game.history.length);
   const TITLES: Record<EventMode, TKey> = { quiz: 'ev.quizTitle', kings: 'ev.kingsTitle', bomb: 'ev.bombTitle', fog: 'ev.fogTitle', reverse: 'ev.reverseTitle', trivia: 'tv.title', choice: 'ch.title', wheel: 'wh.title', mine: 'mn.title' };
@@ -1184,13 +1209,14 @@ export function EventGame({ mode, online }: { mode: EventMode; online?: OnlineCt
 
   const bar = (who: 'bot' | 'me') => {
     const isMe = who === 'me';
+    const king = isMe ? meKing : oppKing;
     const color = isMe ? HUMAN : BOT;
     const active = !over && !(mine && phase === 'setup') && (choice ? (phase === 'move' ? mover : asker) === color : quiz || trivia ? phase === 'move' && mover === color : game.turn === color);
     return (
-      <div className={`ev-bar ${active ? 'is-active' : ''}`}>
+      <div className={`ev-bar ${active ? 'is-active' : ''} ${king ? 'wk-gold' : ''}`}>
         {isMe ? <Avatar name={me?.username ?? t('common.you')} seed={me?.avatar} size={34} userId={me?.id} /> : online ? <Avatar name={online.oppName} size={34} /> : <span className="ev-bot-ava">🤖</span>}
         <span className="ev-bar-name">
-          <b>{isMe ? (me?.username ?? t('common.you')) : (online?.oppName ?? t('ev.bot'))}</b>
+          <b className="ev-bar-who"><span>{isMe ? (me?.username ?? t('common.you')) : (online?.oppName ?? t('ev.bot'))}</span>{king && <KingMark small={mode === 'bomb' || wheel || choice || mine} />}</b>
           <small>
             {t('ev.pieces', { n: counts[color] })}
             {(quiz || trivia) && <> · ✔ {num(isMe ? score.me : score.bot)}</>}
@@ -1229,7 +1255,7 @@ export function EventGame({ mode, online }: { mode: EventMode; online?: OnlineCt
           open={shopOpen}
           onClose={async () => {
             setShopOpen(false);
-            if (await spendTickets(mode)) {
+            if (await pay(newPass())) {
               setNoTickets(false);
               reset();
             }
@@ -1273,9 +1299,10 @@ export function EventGame({ mode, online }: { mode: EventMode; online?: OnlineCt
               </span>
             )}
             {(mode === 'kings' || mode === 'reverse' || mode === 'bomb' || wheel) && <span className="ev-over-sub">{t(online ? 'ev.piecesLeftOpp' : 'ev.piecesLeft', { me: counts[HUMAN], bot: counts[BOT] })}</span>}
+            <WeekGain gain={gain} />
             <div className="ev-over-btns">
               {online ? (
-                <button type="button" className="btn btn-primary" onClick={() => navigate(`/event/room?mode=${mode}${wheel ? `&every=${every}` : ''}`)}>
+                <button type="button" className="btn btn-primary" onClick={() => navigate(`/event/room?mode=${mode}${wheel ? `&every=${every}` : ''}&r=${newPass()}`)}>
                   <LuRotateCcw /> {t('rm.newRoom')}
                 </button>
               ) : (

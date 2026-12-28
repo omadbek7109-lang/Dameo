@@ -1,3 +1,4 @@
+import { WeekKing, useKing } from '../components/WeekKing.tsx';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { everyActive } from '../services/telegram.ts';
@@ -189,7 +190,7 @@ export function Leaderboard({ initialTab }: { initialTab?: View } = {}) {
                 <Link key={p.id} to={`/profile/${p.id}`} className={`lb-pod lb-pod-${p.rank}`}>
                   {p.rank === 1 && <LuCrown className="lb-pod-crown" aria-hidden="true" />}
                   <Avatar userId={p.id} name={p.username} seed={p.avatar} size={p.rank === 1 ? 74 : 58} ring={p.rank === 1 ? 'gold' : p.rank === 2 ? 'silver' : 'bronze'} />
-                  <span className="lb-pod-name">{p.username}</span>
+                  <span className="lb-pod-name">{p.username} <WeekKing userId={p.id} small /></span>
                   <span className="lb-pod-rating">{num(p.rating)}</span>
                   <span className="lb-pod-step">
                     <span className="lb-pod-n">{p.rank}</span>
@@ -274,17 +275,18 @@ function useClimbGap(p: RankedPlayer, ctxMe: any, friendIds: string[], scope: Sc
 function WinterMeBar({ p, topPct, ctxMe, friendIds }: { p: RankedPlayer; topPct: number | null; ctxMe: any; friendIds: string[] }) {
   const { t, num } = useI18n();
   const gap = useClimbGap(p, ctxMe, friendIds);
+  const king = useKing(p.id);
   const go = () => {
     const row = document.querySelector('.lb-card-me');
     if (row) row.scrollIntoView({ behavior: 'smooth', block: 'center' });
   };
   // portal: the page wrapper is animated (transform), which would pin a fixed child to the page instead of the screen
   return createPortal(
-    <button type="button" className="wlb-mebar" onClick={go} aria-label={t('lb.yourPosition')}>
+    <button type="button" className={`wlb-mebar ${king ? 'wk-gold' : ''}`} onClick={go} aria-label={t('lb.yourPosition')}>
       <span className="wlb-mebar-top">
         <span className="wlb-mebar-rank">#{num(p.rank)}</span>
         <Avatar userId={p.id} name={p.username} seed={p.avatar} size={30} />
-        <span className="wlb-mebar-name">{t('common.you')}</span>
+        <span className="wlb-mebar-name">{t('common.you')} <WeekKing userId={p.id} small /></span>
         <strong className="wlb-mebar-rating">{num(p.rating)}</strong>
         {topPct !== null && <span className="wlb-mebar-pct">{t('lb.topPct', { n: topPct })}</span>}
       </span>
@@ -322,13 +324,14 @@ function MeCard({ p, total, topPct, ctxMe, friendIds, scope }: { scope: Scope; p
 function LbRow({ p, meId }: { p: RankedPlayer; meId?: string }) {
   const { t, num } = useI18n();
   const mine = p.id === meId;
+  const king = useKing(p.id);
   return (
-    <Link to={`/profile/${p.id}`} className={`lb-card ${mine ? 'lb-card-me' : ''}`}>
+    <Link to={`/profile/${p.id}`} className={`lb-card ${mine ? 'lb-card-me' : ''} ${king ? 'wk-gold' : ''}`}>
       <span className={`lb-card-rank ${p.rank <= 10 ? 'lb-card-rank-top' : ''}`}>{p.rank}</span>
       <Avatar name={p.username} seed={p.avatar} size={42} online={isOnline(p)} userId={p.id} />
       <span className="lb-card-main">
         <span className="lb-card-name">
-          {p.username}
+          {p.username} <WeekKing userId={p.id} small />
           {mine && <span className="badge badge-you">{t('common.you')}</span>}
         </span>
         <span className="lb-card-sub">

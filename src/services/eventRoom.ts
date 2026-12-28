@@ -240,7 +240,7 @@ export function openRoom(code: string): GameRoom {
     send(event, payload = {}) {
       const p = { ...payload, _i: `${me}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}` };
       rt.send(event, p);
-      if (event === 'host' || event === 'join' || event === 'ping') {
+      if (event === 'host' || event === 'join' || event === 'ping' || event === 'sk') {
         const now = Date.now();
         if (now - (lastHello[event] ?? 0) < 3000) return;
         lastHello[event] = now;
@@ -274,6 +274,8 @@ export interface OnlineCtx {
   room: GameRoom;
   me: 'w' | 'b';
   oppName: string;
+  /** his profile (an app opened before the update does not send it) */
+  oppId?: string;
   seed: number;
   code: string;
   /** trivia question set both phones have: 1 = the first 30, 2 = all (an app opened before the update only knows 1) */

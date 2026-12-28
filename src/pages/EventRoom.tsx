@@ -16,11 +16,14 @@ import { QSET } from '../services/triviaQuestions.ts';
 import { cleanEvery } from '../services/fateWheel.ts';
 import { readJSON, writeJSON } from '../services/localStore.ts';
 import { EventGame } from './EventGame.tsx';
+import { SeyfGame } from './SeyfGame.tsx';
 
-const ONLINE_MODES: TicketMode[] = ['quiz', 'kings', 'reverse', 'bomb', 'fog', 'trivia', 'choice', 'wheel', 'mine'];
+const ONLINE_MODES: TicketMode[] = ['quiz', 'kings', 'reverse', 'bomb', 'fog', 'trivia', 'choice', 'wheel', 'mine', 'seyf'];
 const mmss = (ms: number) => `${Math.floor(ms / 60000)}:${String(Math.floor((ms % 60000) / 1000)).padStart(2, '0')}`;
 const isMode = (m: string | null): m is TicketMode => !!m && (ONLINE_MODES as string[]).includes(m);
-export const MODE_TITLE: Record<TicketMode, TKey> = { quiz: 'ev.quizTitle', kings: 'ev.kingsTitle', reverse: 'ev.reverseTitle', bomb: 'ev.bombTitle', fog: 'ev.fogTitle', trivia: 'tv.title', choice: 'ch.title', wheel: 'wh.title', mine: 'mn.title' };
+export const MODE_TITLE: Record<TicketMode, TKey> = { quiz: 'ev.quizTitle', kings: 'ev.kingsTitle', reverse: 'ev.reverseTitle', bomb: 'ev.bombTitle', fog: 'ev.fogTitle', trivia: 'tv.title', choice: 'ch.title', wheel: 'wh.title', mine: 'mn.title', seyf: 'sf.title' };
+
+const uidOf = (v: unknown) => (typeof v === 'string' && /^[0-9a-f-]{36}$/.test(v) ? v : undefined);
 
 type St = 'loading' | 'wait' | 'asking' | 'closed' | 'busy' | 'rejected' | 'full' | 'noTickets' | 'expired' | 'started';
 
@@ -157,7 +160,7 @@ export function EventRoom() {
     const hello = () => {
       if (started) return;
       if (host) r.send('host', { mode: qMode, name: myName, hid: myId, every: myEvery() });
-      else if (hostMode) r.send('join', { gid: myId, name: myName, qset: QSET });
+      else if (hostMode) r.send('join', { gid: myId, name: myName, uid: me?.id, qset: QSET });
     };
     hello();
     const timer = window.setInterval(hello, 1500);
@@ -171,12 +174,12 @@ export function EventRoom() {
         }
         const name = String(p.name ?? '').slice(0, 32) || '—';
         const qset = Math.min(QSET, Number(p.qset) || 1);
-        r.send('start', { gid: guest, seed, mode: qMode, hname: myName, gname: name, qset, every: myEvery() });
+        r.send('start', { gid: guest, seed, mode: qMode, hname: myName, huid: me?.id, gname: name, qset, every: myEvery() });
         if (!started) {
           started = true;
           void roomStarted(code);
           haptic('win');
-          setCtx({ mode: qMode as TicketMode, online: { room: r, me: 'w', oppName: name, seed, code, qset, every: myEvery() } });
+          setCtx({ mode: qMode as TicketMode, online: { room: r, me: 'w', oppName: name, oppId: uidOf(p.uid), seed, code, qset, every: myEvery() } });
           setSt('started');
         }
         return;
@@ -185,7 +188,7 @@ export function EventRoom() {
         hostMode = p.mode;
         setRoomMode(p.mode);
         setEvery(cleanEvery(p.every));
-        r.send('join', { gid: myId, name: myName, qset: QSET });
+        r.send('join', { gid: myId, name: myName, uid: me?.id, qset: QSET });
       } else if (ev === 'start' && isMode(p.mode)) {
         if (p.gid !== myId) {
           if (!started) setSt('full');
@@ -195,7 +198,7 @@ export function EventRoom() {
           started = true;
           void roomStarted(code);
           haptic('win');
-          setCtx({ mode: p.mode, online: { room: r, me: 'b', oppName: String(p.hname ?? '').slice(0, 32) || '—', seed: Number(p.seed), code, qset: Math.min(QSET, Number(p.qset) || 1), every: cleanEvery(p.every) } });
+          setCtx({ mode: p.mode, online: { room: r, me: 'b', oppName: String(p.hname ?? '').slice(0, 32) || '—', oppId: uidOf(p.huid), seed: Number(p.seed), code, qset: Math.min(QSET, Number(p.qset) || 1), every: cleanEvery(p.every) } });
           setSt('started');
         }
       } else if (ev === 'full' && p.gid === myId && !started) setSt('full');
@@ -214,7 +217,7 @@ export function EventRoom() {
   const [chatBusy, setChatBusy] = useState(false);
   const [chatSent, setChatSent] = useState(false);
 
-  if (ctx) return <EventGame mode={ctx.mode} online={ctx.online} />;
+  if (ctx) return ctx.mode === 'seyf' ? <SeyfGame online={ctx.online} /> : <EventGame mode={ctx.mode} online={ctx.online} />;
 
   const toChat = async () => {
     if (!roomMode || chatBusy) return;

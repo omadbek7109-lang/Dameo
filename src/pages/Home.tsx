@@ -1,3 +1,4 @@
+import { WeekKing } from '../components/WeekKing.tsx';
 import { LuArrowRight, LuBot, LuChartColumn, LuFlame, LuGift, LuGraduationCap, LuStar, LuTrophy, LuUsers, LuZap } from 'react-icons/lu';
 import { useEffect, useRef, useState } from 'react';
 import { loadLast, onChat, onlineCount, type ArenaMsg } from '../services/arenaChat.ts';
@@ -109,7 +110,7 @@ export function Home() {
               </span>
               <span className="wn-me-text">
                 {mode === 'demo' && <span className="badge badge-demo">{t('demo.badge')}</span>}
-                <span className="wn-me-name">{me.username}</span>
+                <span className="wn-me-line"><span className="wn-me-name">{me.username}</span><WeekKing userId={me.id} small /></span>
                 <span className="wn-me-sub">
                   <img src="boards/v6/trophy.webp" alt="" width={14} height={14} aria-hidden="true" />
                   <b>{num(me.rating)}</b> {lastDelta !== null && lastDelta !== 0 && <Delta value={lastDelta} />}

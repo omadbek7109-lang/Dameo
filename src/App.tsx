@@ -10,6 +10,7 @@ import { useI18n } from './i18n/index.tsx';
 import { ArenaChat } from './pages/ArenaChat.tsx';
 import { EventInvitePopup } from './components/EventInvitePopup.tsx';
 import { loadLegends } from './services/legends.ts';
+import { loadTitle } from './services/eventWeek.ts';
 import { Events } from './pages/Events.tsx';
 import { NewYearBox } from './pages/NewYearBox.tsx';
 import { NewYearCover } from './components/NewYearCover.tsx';
@@ -62,6 +63,7 @@ export function App() {
   // Afsonalar (Prestige) board: small, loaded once for the badges after names
   useEffect(() => {
     void loadLegends();
+    void loadTitle();
   }, []);
   // the intro stays at least ~2 s from the page start (owner, 12 Dec 2026) and, in winter, until the intro art has
   // loaded (it is preloaded by index.html) — at most ~6 s, so a slow network never keeps players out

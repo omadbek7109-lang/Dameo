@@ -4,6 +4,7 @@ import { LuArrowLeft, LuBookOpen, LuBox, LuCrown, LuEye, LuEyeOff, LuFlag, LuHan
 import { useAuth } from '../auth/AuthProvider.tsx';
 import type { Difficulty } from '../bot/ai.ts';
 import { Avatar } from '../components/Avatar.tsx';
+import { KingMark, useKing } from '../components/WeekKing.tsx';
 import { Board } from '../components/Board.tsx';
 import { Confetti } from '../components/Confetti.tsx';
 import { Modal } from '../components/Modal.tsx';
@@ -782,17 +783,23 @@ function GameScreen({ g, kind, rated, humanColor, top, bottom, canRestart, canUn
           ? t('game.thinking')
           : t('game.opponentTurn');
 
-  const bar = (p: PlayerInfo, active: boolean, remaining: number) => (
-    <div className={`player-bar ${active && !over ? 'player-active' : ''}`}>
+  const topKing = useKing(top.id);
+  const bottomKing = useKing(bottom.id);
+  const bar = (p: PlayerInfo, active: boolean, remaining: number) => {
+    const king = p === top ? topKing : bottomKing;
+    return (
+    <div className={`player-bar ${active && !over ? 'player-active' : ''} ${king ? 'wk-gold' : ''}`}>
       <Avatar name={p.name} seed={p.seed} size={40} userId={p.id} />
       <div className="player-info">
         <span className="player-name">
-          {p.link ? <Link to={p.link} className="player-link">{p.name}</Link> : p.name}{' '}
+          {p.link ? <Link to={p.link} className="player-link">{p.name}</Link> : king ? <span>{p.name}</span> : p.name}{' '}
+          {king && !p.clock && <KingMark small />}
           {!p.ai && p.tag && <span className="badge badge-demo">{p.tag}</span>}
         </span>
         <span className="muted small">
           <span className={`mini-piece ${p.color === 'w' ? 'mini-w' : 'mini-b'}`} /> {t(p.color === 'w' ? 'side.white' : 'side.black')}
           {p.rating !== undefined && !isModerator(p.id) && ` · ${p.rating}`}
+          {king && !p.clock && ` · ${t('ew.king')}`}
         </span>
       </div>
       {p.clock && (
@@ -810,7 +817,8 @@ function GameScreen({ g, kind, rated, humanColor, top, bottom, canRestart, canUn
         <strong>{remaining}</strong>
       </div>
     </div>
-  );
+    );
+  };
 
   const showHistoryEmpty = pairs.length === 0;
   return (

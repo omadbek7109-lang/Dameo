@@ -1,3 +1,5 @@
+import { WeekKing } from '../components/WeekKing.tsx';
+import { kingTimes, useWeekKing } from '../services/eventWeek.ts';
 import { useEffect, useState, type FormEvent } from 'react';
 import { backendConfigured } from '../services/config.ts';
 import { BadgeArt, NameEmoji, PassFrame, ProfileBg, TitleTag, useWorn } from '../components/PassArt.tsx';
@@ -96,6 +98,8 @@ function ProfileView({ view }: { view: View }) {
   const isMod = useModerators()(p.id);
   const online = own ? true : isOnline(p);
   useLegends();
+  const king = useWeekKing();
+  const wins = kingTimes(p.id);
   const legend = legendOf(p.id);
   const lv = levelOf(p.rating, { legend: !!legend });
   // DAMEO Pass cosmetics: in the beta only this device's own profile has them
@@ -204,6 +208,8 @@ function ProfileView({ view }: { view: View }) {
                   <span className={`dot ${online ? 'dot-on' : 'dot-off'}`} /> {online ? t('common.online') : `${t('common.offline')} · ${relative(p.lastSeen)}`}
                 </span>
               )}
+              <WeekKing userId={p.id} />
+              {wins > (king === p.id ? 1 : 0) && <span className="pf2-chip">{t('ew.kingTimes', { n: wins })}</span>}
               {worn.title && (
                 <span className="pf2-title">
                   <TitleTag id={worn.title} lang={lang} />

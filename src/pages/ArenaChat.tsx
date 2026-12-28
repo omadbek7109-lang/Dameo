@@ -1,3 +1,4 @@
+import { WeekKing } from '../components/WeekKing.tsx';
 import { useEffect, useRef, useState } from 'react';
 import { LuCornerUpLeft, LuEyeOff, LuInfo, LuEllipsisVertical, LuSend, LuShieldCheck, LuSmile, LuSwords, LuTrash2, LuTriangleAlert, LuUser, LuX } from 'react-icons/lu';
 import { useAuth } from '../auth/AuthProvider.tsx';
@@ -386,6 +387,7 @@ export function ArenaChat() {
               <div className="achat-main">
                 <div className="achat-meta">
                   <span className="achat-name">{m.name}</span>
+                  <WeekKing userId={m.userId} />
                   {m.mod ? (
                     <span className="achat-lv achat-lv-mod">
                       <LuShieldCheck aria-hidden="true" /> {t('achat.moderator')}
