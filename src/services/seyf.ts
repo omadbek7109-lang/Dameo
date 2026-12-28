@@ -15,7 +15,8 @@ export interface Guess {
   a: number;
   b: number;
 }
-export const TURN_MS = 30_000;
+/** 45 s: players found 30 too short to compare their guesses (owner, 29 Dec) */
+export const TURN_MS = 45_000;
 export const SETUP_MS = 60_000;
 export const HOLD_MS = 1_700;
 /** Lupa and 2x yurish: once per game each, in every game, 100 DAMEO Coins each (owner, 28 Dec) */
