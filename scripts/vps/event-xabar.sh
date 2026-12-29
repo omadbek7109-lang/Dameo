@@ -58,7 +58,7 @@ TEXT = ("🔐 <b>Seyfni ocha olasizmi?</b>\n\n"
     "⏳ Birinchi hafta <b>yakshanba, 3-yanvarda</b> tugaydi")
 # (the "?tab=" matters: Telegram adds its own data to the address after it)
 def keys(style): return {'inline_keyboard': [[{'text': '🔐 Seyfni ochish', 'web_app': {'url': APP + '#/event?tab=main'}, **({'style': 'success'} if style else {})}],
-                                             [{'text': '📢 Batafsil kanalimizda', 'url': LINK}]]}
+                                             [{'text': '📢 Batafsil kanalimizda', 'url': LINK, **({'style': 'primary'} if style else {})}]]}
 def post(body):
     req = urllib.request.Request(f'{API}/bot{TOKEN}/sendMessage', json.dumps(body).encode(), {'Content-Type': 'application/json'})
     try:
