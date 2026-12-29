@@ -211,23 +211,95 @@ function bell(a: AudioContext, t0: number, f: number, peak: number, dur: number)
   tone(a, t0, f * 2.01, dur * 0.6, 'sine', peak * 0.25);
 }
 
-export function startEventMusic() {
+/* ---- Seyf's own tune (owner's choice, 29 Dec 2026): a sneaky swing — plucked bass, finger snaps, a sparse vibraphone. 8 bars of eighth notes ---- */
+const HEIST_STEP = 60 / 104 / 2;
+const HEIST_SWING = 0.17 * HEIST_STEP;
+const HEIST_BASS = [50, 53, 57, 60, 46, 50, 53, 57, 43, 46, 50, 53, 45, 49, 52, 55, 50, 53, 57, 60, 46, 50, 53, 57, 43, 46, 50, 53, 45, 52, 49, 45];
+// prettier-ignore
+const HEIST_TUNE = [
+  0, 0, 74, 0, 77, 76, 0, 74,  0, 0, 74, 0, 77, 0, 81, 0,  79, 0, 0, 77, 0, 74, 0, 0,  73, 0, 0, 76, 0, 0, 0, 0,
+  0, 0, 74, 0, 77, 76, 0, 74,  0, 82, 0, 81, 0, 77, 0, 0,  79, 0, 77, 0, 74, 0, 70, 0,  69, 0, 0, 73, 0, 0, 0, 0,
+];
+let hiss: AudioBuffer | null = null;
+/** a very short filtered noise: finger snap, hi-hat */
+function brush(a: AudioContext, t0: number, type: BiquadFilterType, freq: number, q: number, peak: number, dur: number) {
+  if (!hiss || hiss.sampleRate !== a.sampleRate) {
+    hiss = a.createBuffer(1, a.sampleRate, a.sampleRate);
+    const d = hiss.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  }
+  const s = a.createBufferSource();
+  const f = a.createBiquadFilter();
+  const g = a.createGain();
+  s.buffer = hiss;
+  f.type = type;
+  f.frequency.value = freq;
+  f.Q.value = q;
+  g.gain.setValueAtTime(Math.max(0.0002, peak * volume), t0);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  s.connect(f).connect(g).connect(a.destination);
+  s.start(t0, Math.random() * 0.7);
+  s.stop(t0 + dur + 0.02);
+}
+function pluckedBass(a: AudioContext, t0: number, f: number, peak: number) {
+  const o = a.createOscillator();
+  const l = a.createBiquadFilter();
+  const g = a.createGain();
+  o.type = 'triangle';
+  o.frequency.value = f;
+  l.type = 'lowpass';
+  l.frequency.setValueAtTime(900, t0);
+  l.frequency.exponentialRampToValueAtTime(250, t0 + 0.34);
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak * volume), t0 + 0.005);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.34);
+  o.connect(l).connect(g).connect(a.destination);
+  o.start(t0);
+  o.stop(t0 + 0.36);
+  tone(a, t0, f * 2, 0.2, 'sine', peak * 0.3); // phone speakers do not carry the low note itself
+}
+function heistStep(a: AudioContext, n: number, at: number) {
+  const s = n % HEIST_TUNE.length;
+  const i = s % 8;
+  const t = at + (s % 2 ? HEIST_SWING : 0);
+  if (i % 2 === 0) pluckedBass(a, t, midi(HEIST_BASS[s / 2]), 0.17);
+  else brush(a, t, 'highpass', 7500, 0.7, 0.022, 0.03);
+  if (i === 2 || i === 6) {
+    brush(a, t, 'bandpass', 1900, 1.6, 0.08, 0.012);
+    brush(a, t + 0.013, 'bandpass', 2300, 1.4, 0.16, 0.07);
+  }
+  const m = HEIST_TUNE[s];
+  if (m) {
+    tone(a, t, midi(m), 1.1, 'sine', 0.075);
+    tone(a, t, midi(m) * 2, 0.65, 'sine', 0.0075);
+    tone(a, t, midi(m) * 4, 0.28, 'sine', 0.0105);
+  }
+}
+function bellStep(a: AudioContext, n: number, t: number) {
+  const m = MELODY[n % MELODY.length];
+  if (m > 0) bell(a, t, midi(m), 0.055, STEP * 2.2);
+  if (n % 4 === 0) tone(a, t, midi(BASS[(n / 4) % BASS.length]), STEP * 3.6, 'triangle', 0.05);
+}
+
+/** background tune of the Event games; 'heist' is Seyf's own */
+export function startEventMusic(tune: 'bells' | 'heist' = 'bells') {
   if (musicTimer !== null) return;
   const a = audio();
   if (!a) return;
+  const step = tune === 'heist' ? HEIST_STEP : STEP;
+  const play = tune === 'heist' ? heistStep : bellStep;
   nextAt = a.currentTime + 0.1;
   stepN = 0;
   musicTimer = window.setInterval(() => {
     const ac = audio();
-    if (!ac || ac.state !== 'running' || !enabled || volume <= 0) {
+    if (!ac || ac.state !== 'running' || !enabled || volume <= 0 || document.hidden) {
       if (ac) nextAt = ac.currentTime + 0.1;
       return;
     }
+    if (nextAt < ac.currentTime) nextAt = ac.currentTime + 0.05; // the phone was busy: go on from here, not all missed notes at once
     while (nextAt < ac.currentTime + 0.25) {
-      const m = MELODY[stepN % MELODY.length];
-      if (m > 0) bell(ac, nextAt, midi(m), 0.055, STEP * 2.2);
-      if (stepN % 4 === 0) tone(ac, nextAt, midi(BASS[(stepN / 4) % BASS.length]), STEP * 3.6, 'triangle', 0.05);
-      nextAt += STEP;
+      play(ac, stepN, nextAt);
+      nextAt += step;
       stepN++;
     }
   }, 60);

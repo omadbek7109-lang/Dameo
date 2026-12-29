@@ -128,7 +128,7 @@ export function SeyfGame({ online }: { online?: OnlineCtx }) {
     return () => window.clearInterval(id);
   }, []);
   useEffect(() => {
-    if (music) startEventMusic();
+    if (music) startEventMusic('heist');
     else stopEventMusic();
     writeString(MUSIC_KEY, music ? 'on' : 'off');
   }, [music]);
