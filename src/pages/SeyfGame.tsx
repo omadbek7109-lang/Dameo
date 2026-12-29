@@ -34,6 +34,28 @@ const sound = (s: SeyfSound) => {
 };
 
 /** /event/seyf — "Seyf" against the bot; with `online` against a friend in the same room */
+/** the guesses so far. Goes to the newest line only when a line is added: the page redraws every second, and the list must stay where the player scrolled it */
+function Log({ rows }: { rows: Guess[] }) {
+  const { t } = useI18n();
+  const box = useRef<HTMLOListElement>(null);
+  useEffect(() => {
+    if (box.current) box.current.scrollTop = box.current.scrollHeight;
+  }, [rows.length]);
+  return (
+    <ol ref={box}>
+      {rows.map((g, i) => (
+        <li key={i}>
+          <b>{g.c}</b>
+          <span>
+            <i className="sf-a" aria-label={t('sf.inPlace')}>{g.a}</i>
+            <i className="sf-b" aria-label={t('sf.elsewhere')}>{g.b}</i>
+          </span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 export function SeyfGame({ online }: { online?: OnlineCtx }) {
   const { t } = useI18n();
   const { me } = useAuth();
@@ -190,19 +212,6 @@ export function SeyfGame({ online }: { online?: OnlineCtx }) {
   };
   const line = m.msg.p ? t(m.msg.k as TKey, { ...m.msg.p }) : t(m.msg.k as TKey, { a: oppName });
 
-  const list = (rows: Guess[]) => (
-    <ol ref={(el: HTMLOListElement | null) => void (el && (el.scrollTop = el.scrollHeight))}>
-      {rows.map((g, i) => (
-        <li key={i}>
-          <b>{g.c}</b>
-          <span>
-            <i className="sf-a" aria-label={t('sf.inPlace')}>{g.a}</i>
-            <i className="sf-b" aria-label={t('sf.elsewhere')}>{g.b}</i>
-          </span>
-        </li>
-      ))}
-    </ol>
-  );
   const player = (isMe: boolean) => (
     <div className={`sf-pl ${!over && phase !== 'wait' && (phase === 'set' ? isMe : (s.turn === 'me') === isMe) ? 'is-on' : ''} ${(isMe ? meKing : oppKing) ? 'wk-gold' : ''}`}>
       {isMe ? <Avatar name={myName} seed={me?.avatar} size={28} userId={me?.id} /> : online ? <Avatar name={oppName} size={28} /> : <span aria-hidden="true">🤖</span>}
@@ -227,7 +236,7 @@ export function SeyfGame({ online }: { online?: OnlineCtx }) {
           </button>
         </header>
 
-        <div className={`sf-safe ${over ? 'is-open' : ''}`}>
+        <div className={`sf-safe ${over ? 'is-open' : Math.max(s.log.me.length, s.log.op.length) > 4 ? 'is-long' : ''}`}>
           <img src="event/seyf/closed.webp" alt="" />
           <span className="sf-wheel" style={{ transform: `rotate(${m.input.length * 60}deg)` }} />
           <img className="sf-opened" src="event/seyf/open.webp" alt="" />
@@ -264,11 +273,11 @@ export function SeyfGame({ online }: { online?: OnlineCtx }) {
               <div className="sf-logs">
                 <section>
                   <h3>{t('sf.youGuess')} {s.lupa.me && <b>{[0, 1, 2, 3].map((i) => (i === s.lupa.me!.i ? s.lupa.me!.d : '•'))}</b>}</h3>
-                  {list(s.log.me)}
+                  <Log rows={s.log.me} />
                 </section>
                 <section>
                   <h3>{t('sf.yourCode')} <b>{m.myCode}</b></h3>
-                  {list(s.log.op)}
+                  <Log rows={s.log.op} />
                 </section>
                 <p>
                   <i className="sf-a" /> {t('sf.inPlace')} <i className="sf-b" /> {t('sf.elsewhere')}

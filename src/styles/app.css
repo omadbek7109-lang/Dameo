@@ -11337,6 +11337,8 @@ html.calm .fig-alive .fig-b, html.calm .fig .fig-c, html.calm .piece-crowned .fi
 .sf-time:not(:empty) { border-radius: 10px; background: rgba(11, 24, 56, 0.9); }
 .sf-time.is-low { color: #ff6b6b; }
 .sf-safe { position: relative; width: min(66vw, 30dvh, 290px); aspect-ratio: 1; margin: 0 auto; container-type: size; }
+/* from the 5th guess the list matters more than the safe: it gets the room */
+.sf-safe.is-long { width: min(44vw, 20dvh, 200px); }
 .sf-safe > * { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; }
 .sf-wheel { background: url('../event/seyf/closed.webp') 0 0 / 100% 100%; clip-path: circle(18.6% at 49.6% 64.6%); transform-origin: 49.6% 64.6%; transition: transform 0.5s; }
 .sf-safe .sf-opened { opacity: 0; transition: opacity 0.35s 0.75s; }
@@ -11352,7 +11354,7 @@ html.calm .fig-alive .fig-b, html.calm .fig .fig-c, html.calm .piece-crowned .fi
 .sf-logs section { display: flex; flex-direction: column; min-height: 0; border: 1px solid #3b4f86; border-radius: 12px; background: rgba(11, 24, 56, 0.9); overflow: hidden; }
 .sf-logs h3 { padding: 5px 10px; border-bottom: 1px solid #3b4f86; font-family: inherit; font-size: 0.8rem; font-weight: 600; color: #a9b6d6; white-space: nowrap; }
 .sf-logs h3 b { color: #f3bd4b; font-size: 0.95rem; letter-spacing: 2px; }
-.sf-logs ol { flex: 1; min-height: 0; padding: 2px 10px; overflow-y: auto; list-style: none; }
+.sf-logs ol { flex: 1; min-height: 0; padding: 2px 10px; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; list-style: none; }
 .sf-logs li { display: flex; align-items: center; justify-content: space-between; line-height: 1.5; font-variant-numeric: tabular-nums; }
 .sf-logs li b { font-size: 1.1rem; letter-spacing: 3px; }
 .sf-logs li i { margin-left: 7px; }
