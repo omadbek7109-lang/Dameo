@@ -1984,7 +1984,8 @@ export const en: Record<TKey, string> = {
   'yr.f.bestDay': "{n} wins in one day",
   'yr.f.beaten': "You beat {n} different opponents",
   'yr.s.ask': "And yours? @{bot}",
-  'yr.cap': "Play: @{bot}",
+  'yr.cap': "Join me\n@{bot}",
+  'yr.saved': "The picture is in your chat with the bot",
+  'yr.closed': "Let the bot write to you so it can send the picture",
   'yr.msg': "I played {n} games on DAMEO in 2026, my title: {title} ♟ How about you?",
-  'yr.link': "Play DAMEO",
 };

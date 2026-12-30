@@ -7,7 +7,8 @@
 //    Start): one short message to that player only, so the bot appears in their chat list and can be found again.
 //  - {action:'year', kind, image, title} from a signed-in player: "2026-yil yakuni" (0095). Keeps the card picture (JPEG made on the
 //    phone) in the player's own public folder and returns its address for the Telegram story; kind 'chat' also saves the message
-//    with the picture and two buttons (savePreparedInlineMessage). The words and numbers of the message come from here, not the phone.
+//    with the picture and two buttons (savePreparedInlineMessage); kind 'save' keeps nothing, the bot just sends the picture to the
+//    player's own chat. The words and numbers of the message come from here, not the phone.
 //  - Otherwise it has no input: the database decides who gets a message and when (ny_notify_claim returns nobody before 23:59),
 //    and records the result (ny_notify_done), so nobody is messaged twice and nothing can be triggered from outside.
 //  - About 10 messages a second, so people open the app gradually. The bot token never reaches the browser.
@@ -151,6 +152,19 @@ async function year(req: Request, token: string, body: any, lang: 'uz' | 'en') {
   }
   if (!(bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff)) return json({ ok: false, error: 'bad-image' }, 400);
   const db = createClient(url, secret, { auth: { persistSession: false } });
+  if (body.kind === 'save' && !test) {
+    const { data: me } = await db.from('profiles').select('tg_id').eq('id', id).maybeSingle();
+    if (!me?.tg_id) return json({ ok: false, error: 'no-tg' }, 404);
+    const form = new FormData();
+    form.set('chat_id', String(me.tg_id));
+    form.set('caption', lang === 'en' ? 'My year on DAMEO' : "DAMEO'dagi mening yilim");
+    form.set('photo', new Blob([bytes], { type: 'image/jpeg' }), 'dameo-2026.jpg');
+    const r = (await fetch(`https://api.telegram.org/bot${token}/sendPhoto`, { method: 'POST', body: form }).then((x) => x.json(), (e) => ({ ok: false, description: `network: ${(e as Error).message}` }))) as TgResult;
+    if (!r.ok) console.error('year save', r.error_code, r.description);
+    // the bot cannot write to this player yet (never pressed Start, or blocked it): the app asks for permission
+    const closed = r.error_code === 403 || /chat not found/i.test(r.description ?? '');
+    return json({ ok: r.ok, error: r.ok ? undefined : closed ? 'closed' : r.description });
+  }
   const path = `${id}/yil-2026${chat ? '-chat' : ''}.jpg`;
   const up = await db.storage.from('avatars').upload(path, bytes, { contentType: 'image/jpeg', upsert: true, cacheControl: '3600' });
   if (up.error) {

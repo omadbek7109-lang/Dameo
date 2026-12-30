@@ -10,7 +10,7 @@
 set -euo pipefail
 RAW=${DAMEO_RAW:-https://raw.githubusercontent.com/omadbek7109-lang/dameo/main}; API=${DAMEO_API:-https://api.dameo.uz}; W=${DAMEO_WAIT:-4}
 SHA_SQL=3907596d37a75e2a6e102ea6854d9f541904a6a70b1d076ba98dc1428352f9d6
-SHA_FN=eb41acc587369d1b69d5ac73ede71b122d6e0bac5be7f4f4e5c1d1bcb147a253
+SHA_FN=3dbcddbd1ad48f78e7c2269aee7d684d601f788b866c3efbd20cd82e6d7a3119
 DB=$(docker ps --format '{{.Names}}' | grep -E '(^|[-_])db([-_][0-9]+)?$' | head -1 || true)
 FN=$(docker ps --format '{{.Names}}' | grep -E 'edge-functions|functions' | head -1 || true)
 [ -n "$DB" ] && [ -n "$FN" ] || { echo "✗ baza yoki functions konteyneri topilmadi — hech narsa o'zgarmadi"; exit 1; }

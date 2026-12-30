@@ -296,6 +296,27 @@ export async function uploadStory(userId: string, blob: Blob, r: YearRecap, lang
     return `${SUPABASE_URL}/storage/v1/object/public/avatars/${path}?v=${Date.now()}`;
   }
 }
+/** "Saqlash": the bot sends the picture to the player's own chat with it. false: the player did not let the bot write. */
+export async function saveToChat(blob: Blob, r: YearRecap, lang: string): Promise<boolean> {
+  const image = await base64(blob);
+  const send = () => db.invokeFunction<{ ok?: boolean; error?: string }>('newyear-notify', { action: 'year', kind: 'save', image, title: titleOf(r), lang }, { timeoutMs: 40_000 });
+  let a = await send();
+  if (a?.error === 'closed') {
+    // came by a direct link and never pressed Start (or stopped the bot): Telegram's own question, once
+    const allowed = await new Promise<boolean>((ok) => {
+      try {
+        (tg as any).requestWriteAccess((yes: boolean) => ok(yes === true));
+      } catch {
+        ok(false);
+      }
+    });
+    if (!allowed) return false;
+    a = await send();
+    if (a?.error === 'closed') return false;
+  }
+  if (!a?.ok) throw new Error(a?.error ?? 'no-answer');
+  return true;
+}
 /** The message for a friend; null: this Telegram or the server cannot, so the plain text goes */
 export async function prepareCard(blob: Blob, r: YearRecap, lang: string): Promise<string | null> {
   return (await sendPicture('chat', blob, r, lang)).id;
@@ -303,14 +324,11 @@ export async function prepareCard(blob: Blob, r: YearRecap, lang: string): Promi
 const atLeast = (v: string) => !!tg && tg.isVersionAtLeast?.(v) !== false;
 /** Stories can be posted only from the phone apps */
 export const canStory = () => !!(tg as any)?.shareToStory && atLeast('7.8') && /android|ios/.test(tg!.platform);
-export const canDownload = () => !!(tg as any)?.downloadFile && atLeast('8.0');
 
-/** Telegram's own story editor opens with the picture; the player posts it (or not) there. */
-export function openStory(url: string, text: string, link: string, linkName: string): void {
-  const premium = (tg?.initDataUnsafe?.user as any)?.is_premium === true; // only Premium stories can carry a link
-  (tg as any).shareToStory(url, { text: text.slice(0, 200), ...(premium ? { widget_link: { url: link, name: linkName.slice(0, 48) } } : {}) });
+/** Telegram's own story editor opens with the picture; the player posts it (or not) there. No link button on the picture: it covered the card (owner). */
+export function openStory(url: string, text: string): void {
+  (tg as any).shareToStory(url, { text: text.slice(0, 200) });
 }
-export const downloadStory = (url: string) => (tg as any).downloadFile({ url: `${url}&download=dameo-2026.jpg`, file_name: 'dameo-2026.jpg' });
 export const recapLink = () => `https://t.me/${botUsername() || DAMEO_BOT}`;
 export function shareRecap(link: string, text: string): void {
   const url = `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(`\n${text}`)}`;

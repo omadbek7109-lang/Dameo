@@ -8,7 +8,7 @@ import { referralLink, referralOverview } from '../services/referral.ts';
 import { canCard, openCard } from '../services/newYearBox.ts';
 import { appActive, botUsername, DAMEO_BOT, haptic, tg } from '../services/telegram.ts';
 import {
-  achievementsOf, canDownload, canStory, downloadStory, drawStory, emblemOf, iconOf, loadRecap, markRecapSeen, openStory, peakLevel, prepareCard, recapLink, shareRecap, titleOf, uploadStory, winPct, YR_MIN_GAMES,
+  achievementsOf, canStory, drawStory, emblemOf, iconOf, loadRecap, markRecapSeen, openStory, peakLevel, prepareCard, recapLink, saveToChat, shareRecap, titleOf, uploadStory, winPct, YR_MIN_GAMES,
   type StatKey, type YearRecap as Recap,
 } from '../services/yearRecap.ts';
 
@@ -37,7 +37,7 @@ export function YearRecap() {
   const [at, setAt] = useState(0);
   const [pic, setPic] = useState<{ blob: Blob; src: string } | null>(null);
   const [picFail, setPicFail] = useState(false);
-  const [busy, setBusy] = useState<'story' | 'friend' | null>(null);
+  const [busy, setBusy] = useState<'story' | 'friend' | 'save' | null>(null);
   const sent = useRef<string | null>(null); // the uploaded picture's address
   const link = useRef(recapLink());
   const known = mode === 'demo' || signedIn;
@@ -130,7 +130,7 @@ export function YearRecap() {
     if (!pic || !uid || mode !== 'live') throw new Error('no-picture');
     return (sent.current = await uploadStory(uid, pic.blob, data!, lang));
   };
-  const act = async (fn: () => Promise<void>, what: 'story' | 'friend' = 'story') => {
+  const act = async (fn: () => Promise<void>, what: 'story' | 'friend' | 'save' = 'story') => {
     if (busy) return;
     setBusy(what);
     try {
@@ -145,7 +145,7 @@ export function YearRecap() {
   const onStory = () => {
     if (!canStory()) return toast('info', t('yr.noStory'));
     haptic('win');
-    void act(async () => openStory(await address(), t('yr.cap', { n: num(data!.games), bot }), link.current, t('yr.link')));
+    void act(async () => openStory(await address(), t('yr.cap', { bot })));
   };
   /** a message with the card, the achievements and two buttons; plain text only where Telegram cannot show it */
   const onFriend = () => {
@@ -158,14 +158,19 @@ export function YearRecap() {
       else plain();
     }, 'friend');
   };
+  /** the bot puts the picture into the player's chat with it (no "download a file" window) */
   const onSave = () =>
     void act(async () => {
-      if (canDownload()) return void downloadStory(await address());
+      if (mode === 'live' && tg?.initData) {
+        const ok = await saveToChat(pic!.blob, data!, lang);
+        if (ok) haptic('win');
+        return toast(ok ? 'success' : 'info', t(ok ? 'yr.saved' : 'yr.closed'));
+      }
       const a = document.createElement('a');
       a.href = pic!.src;
       a.download = 'dameo-2026.jpg';
       a.click();
-    });
+    }, 'save');
 
   const shell = (inner: any, bars = false) => (
     <div className="yr" role="dialog" aria-modal="true" aria-label={t('yr.badge')}>
@@ -314,7 +319,7 @@ export function YearRecap() {
                 <LuSend aria-hidden="true" /> {t(busy === 'friend' ? 'yr.busy' : 'yr.friend')}
               </button>
               <button onClick={onSave} disabled={!pic || !!busy}>
-                <LuDownload aria-hidden="true" /> {t('yr.save')}
+                <LuDownload aria-hidden="true" /> {t(busy === 'save' ? 'yr.busy' : 'yr.save')}
               </button>
               <button className="yr-again" onClick={() => setAt(0)} aria-label={t('yr.again')}>
                 <LuRotateCcw aria-hidden="true" />
