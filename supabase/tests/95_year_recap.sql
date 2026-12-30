@@ -37,6 +37,7 @@ begin
   perform set_config('request.jwt.claim.sub', b::text, true);
   perform pg_temp.eq(public.year_recap()->>'name', 'yr_b', 'caller');
   perform pg_temp.eq(has_function_privilege('authenticated', 'public._year_recap(uuid)', 'execute')::text, 'false', 'inner is closed');
+  perform pg_temp.eq(has_function_privilege('service_role', 'public._year_recap(uuid)', 'execute')::text, 'true', 'server may');
   perform pg_temp.eq(has_function_privilege('anon', 'public.year_recap()', 'execute')::text, 'false', 'anon is closed');
   perform pg_temp.eq(has_function_privilege('authenticated', 'public.year_recap()', 'execute')::text, 'true', 'player may');
 end $$;

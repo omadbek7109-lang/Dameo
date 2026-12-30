@@ -158,7 +158,7 @@ let direct = readJSON<boolean>(DIRECT_KEY, false) === true;
  */
 let card: Promise<string | null> = Promise.resolve(null);
 let cardAt = 0;
-const canCard = () => !!(tg as any)?.shareMessage && (tg as any).isVersionAtLeast?.('8.0') !== false;
+export const canCard = () => !!(tg as any)?.shareMessage && (tg as any).isVersionAtLeast?.('8.0') !== false;
 async function fetchCard(lang: string): Promise<string | null> {
   // a sleeping server function or a weak connection: more tries before giving up on the picture
   for (let i = 0; i < 3; i++) {
@@ -196,13 +196,17 @@ function shareText(link: string, text: string): void {
 /** Telegram's own "choose a chat" window, with the card or with the text and the link */
 export async function nyShare(link: string, text: string): Promise<void> {
   const id = await card;
-  const w = tg as any;
   if (!id) return shareText(fresh(link), text);
   cardAt = 0; // a new card for the next chat
+  openCard(id, () => shareText(fresh(link), text));
+}
+/** Shows a message prepared by the bot (WebApp.shareMessage); `plain` runs only when Telegram could not show it */
+export function openCard(id: string, plain: () => void): void {
+  const w = tg as any;
   // only when Telegram surely showed nothing: other errors can come after the card was already sent
   const failed = (e: { error?: string }) => {
     off();
-    if (e?.error === 'UNSUPPORTED' || e?.error === 'MESSAGE_EXPIRED') shareText(fresh(link), text);
+    if (e?.error === 'UNSUPPORTED' || e?.error === 'MESSAGE_EXPIRED') plain();
   };
   const off = () => {
     w.offEvent?.('shareMessageFailed', failed);
@@ -218,7 +222,7 @@ export async function nyShare(link: string, text: string): Promise<void> {
     const view = (window as any).Telegram?.WebView;
     if (view?.postEvent) return void view.postEvent('web_app_send_prepared_message', false, { id });
     off();
-    shareText(fresh(link), text);
+    plain();
   }
 }
 /** The player has just let the bot write: it says hello once, so the bot is in their chat list and can be found again */

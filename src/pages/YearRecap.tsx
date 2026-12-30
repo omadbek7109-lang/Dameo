@@ -5,9 +5,10 @@ import { useToast } from '../components/Toast.tsx';
 import { useI18n, type TKey } from '../i18n/index.tsx';
 import { navigate } from '../router.tsx';
 import { referralLink, referralOverview } from '../services/referral.ts';
+import { canCard, openCard } from '../services/newYearBox.ts';
 import { appActive, botUsername, DAMEO_BOT, haptic, tg } from '../services/telegram.ts';
 import {
-  achievementsOf, canDownload, canStory, downloadStory, drawStory, emblemOf, iconOf, loadRecap, markRecapSeen, openStory, peakLevel, recapLink, shareRecap, titleOf, uploadStory, winPct, YR_MIN_GAMES,
+  achievementsOf, canDownload, canStory, downloadStory, drawStory, emblemOf, iconOf, loadRecap, markRecapSeen, openStory, peakLevel, prepareCard, recapLink, shareRecap, titleOf, uploadStory, winPct, YR_MIN_GAMES,
   type StatKey, type YearRecap as Recap,
 } from '../services/yearRecap.ts';
 
@@ -36,7 +37,7 @@ export function YearRecap() {
   const [at, setAt] = useState(0);
   const [pic, setPic] = useState<{ blob: Blob; src: string } | null>(null);
   const [picFail, setPicFail] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<'story' | 'friend' | null>(null);
   const sent = useRef<string | null>(null); // the uploaded picture's address
   const link = useRef(recapLink());
   const known = mode === 'demo' || signedIn;
@@ -105,19 +106,17 @@ export function YearRecap() {
   const title = data ? t(`yr.t.${titleOf(data)}` as TKey) : '';
   const time = data ? (data.minutes < 90 ? t('yr.min', { n: Math.max(1, data.minutes) }) : t('yr.hour', { n: num(Math.round(data.minutes / 60)) })) : '';
 
+  const words = (d: Recap) => ({
+    head: t('yr.s.head'), games: t('yr.s.games'), title, ask: t('yr.s.ask', { bot }),
+    stats: achievementsOf(d).map((s) => ({ key: s.key, value: t(`yr.v.${s.key}` as TKey, { n: num(s.value) }), label: t(`yr.s.${s.key}` as TKey) })),
+  });
+
   // the picture is drawn while the slides are still playing, so it is ready on the last one
   const draw = useCallback(() => {
     if (!data || data.games < YR_MIN_GAMES) return;
     setPicFail(false);
     sent.current = null;
-    drawStory(
-      data,
-      {
-        head: t('yr.s.head'), games: t('yr.s.games'), title, ask: t('yr.s.ask', { bot }),
-        stats: achievementsOf(data).map((s) => ({ key: s.key, value: t(`yr.v.${s.key}` as TKey, { n: num(s.value) }), label: t(`yr.s.${s.key}` as TKey) })),
-      },
-      num(data.games),
-    ).then(
+    drawStory(data, words(data), num(data.games)).then(
       (blob) => setPic({ blob, src: URL.createObjectURL(blob) }),
       () => setPicFail(true),
     );
@@ -129,23 +128,35 @@ export function YearRecap() {
   const address = async (): Promise<string> => {
     if (sent.current) return sent.current;
     if (!pic || !uid || mode !== 'live') throw new Error('no-picture');
-    return (sent.current = await uploadStory(uid, pic.blob));
+    return (sent.current = await uploadStory(uid, pic.blob, data!, lang));
   };
-  const act = async (fn: () => Promise<void>) => {
+  const act = async (fn: () => Promise<void>, what: 'story' | 'friend' = 'story') => {
     if (busy) return;
-    setBusy(true);
+    setBusy(what);
     try {
       await fn();
-    } catch {
-      toast('error', t('yr.failed'));
+    } catch (e: any) {
+      // the short reason in brackets lets the owner tell what went wrong from a screenshot
+      toast('error', `${t('yr.failed')} (${[e?.status, String(e?.message ?? '').slice(0, 60)].filter(Boolean).join(' ')})`);
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   };
   const onStory = () => {
     if (!canStory()) return toast('info', t('yr.noStory'));
     haptic('win');
     void act(async () => openStory(await address(), t('yr.cap', { n: num(data!.games), bot }), link.current, t('yr.link')));
+  };
+  /** a message with the card, the achievements and two buttons; plain text only where Telegram cannot show it */
+  const onFriend = () => {
+    const plain = () => shareRecap(link.current, t('yr.msg', { n: num(data!.games), title }));
+    if (mode !== 'live' || !canCard()) return plain();
+    haptic('win');
+    void act(async () => {
+      const id = await prepareCard(await drawStory(data!, words(data!), num(data!.games), 'chat'), data!, lang).catch(() => null);
+      if (id) openCard(id, plain);
+      else plain();
+    }, 'friend');
   };
   const onSave = () =>
     void act(async () => {
@@ -295,14 +306,14 @@ export function YearRecap() {
             <div className="yr-pic">
               {pic ? <img src={pic.src} alt={t('yr.s.head')} /> : picFail ? <button className="yr-link" onClick={draw}>{t('yr.retry')}</button> : <span className="yr-wait" role="status" aria-label={t('yr.busy')} />}
             </div>
-            <button className="nyc-go" onClick={onStory} disabled={!pic || busy}>
-              {t(busy ? 'yr.busy' : 'yr.story')}
+            <button className="nyc-go" onClick={onStory} disabled={!pic || !!busy}>
+              {t(busy === 'story' ? 'yr.busy' : 'yr.story')}
             </button>
             <div className="yr-row">
-              <button onClick={() => shareRecap(link.current, t('yr.msg', { n: num(r.games), title }))}>
-                <LuSend aria-hidden="true" /> {t('yr.friend')}
+              <button className="yr-friend" onClick={onFriend} disabled={!!busy}>
+                <LuSend aria-hidden="true" /> {t(busy === 'friend' ? 'yr.busy' : 'yr.friend')}
               </button>
-              <button onClick={onSave} disabled={!pic || busy}>
+              <button onClick={onSave} disabled={!pic || !!busy}>
                 <LuDownload aria-hidden="true" /> {t('yr.save')}
               </button>
               <button className="yr-again" onClick={() => setAt(0)} aria-label={t('yr.again')}>

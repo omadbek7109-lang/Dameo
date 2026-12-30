@@ -5,6 +5,9 @@
 //    (savePreparedInlineMessage) and returns its id for WebApp.shareMessage. The text is fixed here, only the name varies.
 //  - {action:'hello'} from a signed-in player who has just allowed the bot to write (opened by a direct link, never pressed
 //    Start): one short message to that player only, so the bot appears in their chat list and can be found again.
+//  - {action:'year', kind, image, title} from a signed-in player: "2026-yil yakuni" (0095). Keeps the card picture (JPEG made on the
+//    phone) in the player's own public folder and returns its address for the Telegram story; kind 'chat' also saves the message
+//    with the picture and two buttons (savePreparedInlineMessage). The words and numbers of the message come from here, not the phone.
 //  - Otherwise it has no input: the database decides who gets a message and when (ny_notify_claim returns nobody before 23:59),
 //    and records the result (ny_notify_done), so nobody is messaged twice and nothing can be triggered from outside.
 //  - About 10 messages a second, so people open the app gradually. The bot token never reaches the browser.
@@ -113,6 +116,82 @@ async function card(req: Request, token: string, lang: 'uz' | 'en') {
   return json({ ok: r.ok, id: r.result?.id ?? null, direct, link, error: r.ok ? undefined : r.description });
 }
 
+/** the ten titles of the year (src/services/yearRecap.ts); anything else is refused */
+const YEAR_TITLES: Record<string, [string, string]> = {
+  legend: ['DAMEO Afsonasi', 'DAMEO Legend'], streak: ["To'xtatib bo'lmas", 'Unstoppable'], new: ['Yangi yulduz', 'Rising star'], master: ['Taxta ustasi', 'Board master'],
+  tireless: ['Charchamas jangchi', 'Tireless fighter'], night: ['Tungi shoh', 'Night king'], morning: ['Tonggi strateg', 'Morning strategist'], traveller: ['Arena sayyohi', 'Arena traveller'],
+  calm: ['Sovuqqon strateg', 'Cool strategist'], iron: ['Temir iroda', 'Iron will'],
+};
+const PUBLIC_API = (Deno.env.get('DAMEO_API_URL') ?? 'https://api.dameo.uz').replace(/\/+$/, '');
+const pictures = new Map<string, number[]>(); // when this player's last pictures came: at most 12 in 10 minutes
+async function year(req: Request, token: string, body: any, lang: 'uz' | 'en') {
+  const url = Deno.env.get('SUPABASE_URL')!;
+  const secret = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+  const auth = req.headers.get('Authorization') ?? '';
+  const test = auth === `Bearer ${secret}`; // the installer checks the whole way with the server's own key
+  let id = 'yil-test';
+  if (!test) {
+    const user = createClient(url, Deno.env.get('SUPABASE_ANON_KEY')!, { global: { headers: { Authorization: auth } } });
+    const { data, error } = await user.auth.getUser();
+    if (error || !data.user) return json({ ok: false, error: 'unauthorized' }, 401);
+    id = data.user.id;
+    const recent = (pictures.get(id) ?? []).filter((t) => Date.now() - t < 10 * 60_000);
+    if (recent.length >= 12) return json({ ok: false, error: 'too-many' }, 429);
+    pictures.set(id, [...recent, Date.now()]);
+    if (pictures.size > 5000) pictures.clear();
+  }
+  const chat = body.kind === 'chat';
+  const title = Object.hasOwn(YEAR_TITLES, String(body.title)) ? YEAR_TITLES[String(body.title)] : null;
+  if (typeof body.image !== 'string' || body.image.length > 690_000 || (chat && !title)) return json({ ok: false, error: 'bad-request' }, 400);
+  let bytes: Uint8Array;
+  try {
+    bytes = Uint8Array.from(atob(body.image), (ch) => ch.charCodeAt(0));
+  } catch {
+    return json({ ok: false, error: 'bad-image' }, 400);
+  }
+  if (!(bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff)) return json({ ok: false, error: 'bad-image' }, 400);
+  const db = createClient(url, secret, { auth: { persistSession: false } });
+  const path = `${id}/yil-2026${chat ? '-chat' : ''}.jpg`;
+  const up = await db.storage.from('avatars').upload(path, bytes, { contentType: 'image/jpeg', upsert: true, cacheControl: '3600' });
+  if (up.error) {
+    console.error('year upload', up.error.message);
+    return json({ ok: false, error: `storage: ${up.error.message}` }, 502);
+  }
+  const photo = `${PUBLIC_API}/storage/v1/object/public/avatars/${path}?v=${Date.now()}`;
+  if (!chat || test) return json({ ok: true, url: photo });
+
+  const [{ data: p }, { data: y }, { data: ref }, direct] = await Promise.all([
+    db.from('profiles').select('tg_id,username').eq('id', id).maybeSingle(),
+    db.rpc('_year_recap', { p_uid: id }),
+    db.from('referral_codes').select('code').eq('user_id', id).maybeSingle(),
+    isDirect(token),
+  ]);
+  if (!p?.tg_id) return json({ ok: false, error: 'no-tg' }, 404);
+  const en = lang === 'en';
+  const n = (v: unknown) => Number(v ?? 0) || 0;
+  const caption =
+    `👑 <b>${esc(p.username)} · ${title![en ? 1 : 0]}</b>\n\n` +
+    (en ? `I played <b>${n(y?.games)} games</b> on DAMEO in 2026 ♟` : `2026-yilda DAMEO'da <b>${n(y?.games)} ta o'yin</b> o'ynadim ♟`) +
+    (en ? `\n\nThink you can beat me? 👇` : `\n\nMeni yenga olasanmi? 👇`);
+  const bot = `https://t.me/${Deno.env.get('DAMEO_BOT_USERNAME') ?? 'Dameo_game'}`;
+  const rows = [
+    [{ text: en ? '♟ Play DAMEO' : "♟ O'yinni boshlash", url: ref?.code ? `${bot}?start=ref_${ref.code}` : `${bot}?start=play` }], // the invite link: a new friend counts for the sender
+    [{ text: en ? '✨ See my own 2026' : "✨ O'z yilimni ko'rish", url: `${bot}?${direct ? 'startapp' : 'start'}=yil` }],
+  ];
+  const save = (keys: unknown) =>
+    tg(token, 'savePreparedInlineMessage', {
+      user_id: Number(p.tg_id),
+      result: { type: 'photo', id: `yil-${Date.now()}`, photo_url: photo, thumbnail_url: photo, photo_width: 1080, photo_height: 1350, caption, parse_mode: 'HTML', reply_markup: { inline_keyboard: keys } },
+      allow_user_chats: true,
+      allow_group_chats: true,
+      allow_channel_chats: true,
+    });
+  let r = await save([[{ ...rows[0][0], style: 'success' }], [{ ...rows[1][0], style: 'primary' }]]);
+  if (!r.ok && r.error_code === 400) r = await save(rows); // older Bot API refuses the button colours
+  if (!r.ok) console.error('year', r.error_code, r.description);
+  return json({ ok: r.ok, url: photo, id: r.result?.id ?? null, error: r.ok ? undefined : r.description });
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
   if (req.method !== 'POST') return json({ ok: false, error: 'method' }, 405);
@@ -120,6 +199,7 @@ Deno.serve(async (req) => {
   if (!token) return json({ ok: false, error: 'not-configured' }, 503);
   const body = await req.json().catch(() => null);
   if (body?.action === 'hello') return hello(req, token, body.lang === 'en' ? 'en' : 'uz');
+  if (body?.action === 'year') return year(req, token, body, body.lang === 'en' ? 'en' : 'uz');
   if (body?.action === 'card') return card(req, token, body.lang === 'en' ? 'en' : 'uz');
   const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
   const started = Date.now();

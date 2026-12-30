@@ -49,6 +49,7 @@ language sql stable security definer set search_path = public as $$
   ) from me;
 $$;
 revoke all on function public._year_recap(uuid) from public, anon, authenticated;
+grant execute on function public._year_recap(uuid) to service_role; -- the message to a friend (newyear-notify, action "year")
 
 create or replace function public.year_recap() returns json
 language sql stable security definer set search_path = public as $$ select public._year_recap(auth.uid()) $$;

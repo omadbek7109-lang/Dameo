@@ -128,21 +128,27 @@ const image = (src: string) =>
   });
 
 /** Telegram draws its own header over the top ~200 px of a story and the caption over the bottom ~230 px: nothing important goes there. */
-export async function drawStory(r: YearRecap, x: StoryText, gamesText: string): Promise<Blob> {
+export async function drawStory(r: YearRecap, x: StoryText, gamesText: string, shape: 'story' | 'chat' = 'story'): Promise<Blob> {
+  const chat = shape === 'chat'; // 1080 × 1350 for a message to a friend: the same card, larger in the chat, without the line under it
   const fonts = Promise.all(["800 60px 'DAMEO Logo'", "400 60px 'DAMEO Gloock'", "600 60px 'DAMEO Text'", "800 60px 'DAMEO Text'"].map((f) => document.fonts?.load(f, 'DAMEO 2026'))).catch(() => undefined);
   const [bg, frame, emblem, ...icons] = await Promise.all([YR_BG, YR_FRAME, emblemOf(r), iconOf('games'), ...x.stats.map((s) => iconOf(s.key))].map(image));
   await Promise.race([fonts, new Promise((ok) => setTimeout(ok, 4000))]);
   const cv = document.createElement('canvas');
   cv.width = W;
-  cv.height = H;
+  cv.height = chat ? 1350 : H;
   const c = cv.getContext('2d')!;
   c.textAlign = 'center';
   c.textBaseline = 'alphabetic';
 
   // the board and its pieces stand 105 px lower than on the pages, so the line under the card does not cover them
-  c.drawImage(bg, 0, 0, W, 700, 0, 0, W, 700);
-  c.drawImage(bg, 0, 700, W, 360, 0, 700, W, 465);
-  c.drawImage(bg, 0, 1060, W, H - 1165, 0, 1165, W, H - 1165);
+  if (chat) {
+    c.drawImage(bg, 0, 0, W, 1350, 0, 0, W, 1350);
+    c.setTransform(0.875, 0, 0, 0.875, W * 0.0625, -90);
+  } else {
+    c.drawImage(bg, 0, 0, W, 700, 0, 0, W, 700);
+    c.drawImage(bg, 0, 700, W, 360, 0, 700, W, 465);
+    c.drawImage(bg, 0, 1060, W, H - 1165, 0, 1165, W, H - 1165);
+  }
   const gold = (y: number, size: number) => {
     const g = c.createLinearGradient(0, y - size * 0.78, 0, y + size * 0.12);
     g.addColorStop(0, '#fff6dc');
@@ -241,13 +247,15 @@ export async function drawStory(r: YearRecap, x: StoryText, gamesText: string): 
   });
 
   // the call to play hangs under the card
-  box(W / 2 - 330, 1622, 660, 92, 46);
-  c.fillStyle = 'rgba(6,16,43,.88)';
-  c.fill();
-  c.lineWidth = 3;
-  c.strokeStyle = '#e9c074';
-  c.stroke();
-  line(x.ask, W / 2, 1682, 38, 590, text, 'gold');
+  if (!chat) {
+    box(W / 2 - 330, 1622, 660, 92, 46);
+    c.fillStyle = 'rgba(6,16,43,.88)';
+    c.fill();
+    c.lineWidth = 3;
+    c.strokeStyle = '#e9c074';
+    c.stroke();
+    line(x.ask, W / 2, 1682, 38, 590, text, 'gold');
+  }
 
   // Telegram takes JPEG for stories; the storage folder takes files up to 500 KB
   for (const q of [0.9, 0.82, 0.72, 0.6]) {
@@ -258,11 +266,39 @@ export async function drawStory(r: YearRecap, x: StoryText, gamesText: string): 
 }
 
 /* ------------------------------------------------------------------ sending it out */
-/** Into the player's own public folder (the same one as profile photos, its rules let nobody write to another's). */
-export async function uploadStory(userId: string, blob: Blob): Promise<string> {
-  const path = `${userId}/yil-2026.jpg`;
-  await storageUpload('avatars', path, blob);
-  return `${SUPABASE_URL}/storage/v1/object/public/avatars/${path}?v=${Date.now()}`;
+const base64 = (b: Blob) =>
+  new Promise<string>((ok, no) => {
+    const f = new FileReader();
+    f.onload = () => ok(String(f.result).split(',')[1] ?? '');
+    f.onerror = () => no(new Error('read'));
+    f.readAsDataURL(b);
+  });
+/**
+ * The picture goes to the server function, which keeps it in the player's own public folder and answers with its address
+ * (the server's storage refuses pictures sent to it straight from phones). `kind: 'chat'` also prepares the message with the
+ * picture and two buttons for WebApp.shareMessage.
+ */
+async function sendPicture(kind: 'story' | 'chat', blob: Blob, r: YearRecap, lang: string): Promise<{ url: string; id: string | null }> {
+  const image = await base64(blob);
+  const a = await db.invokeFunction<{ ok?: boolean; url?: string; id?: string | null; error?: string }>('newyear-notify', { action: 'year', kind, image, title: titleOf(r), lang }, { timeoutMs: 40_000 });
+  if (!a?.url) throw new Error(a?.error ?? 'no-url');
+  return { url: a.url, id: a.id ?? null };
+}
+export async function uploadStory(userId: string, blob: Blob, r: YearRecap, lang: string): Promise<string> {
+  try {
+    return (await sendPicture('story', blob, r, lang)).url;
+  } catch (e) {
+    // the old way: straight into the storage
+    const path = `${userId}/yil-2026.jpg`;
+    await storageUpload('avatars', path, blob).catch(() => {
+      throw e;
+    });
+    return `${SUPABASE_URL}/storage/v1/object/public/avatars/${path}?v=${Date.now()}`;
+  }
+}
+/** The message for a friend; null: this Telegram or the server cannot, so the plain text goes */
+export async function prepareCard(blob: Blob, r: YearRecap, lang: string): Promise<string | null> {
+  return (await sendPicture('chat', blob, r, lang)).id;
 }
 const atLeast = (v: string) => !!tg && tg.isVersionAtLeast?.(v) !== false;
 /** Stories can be posted only from the phone apps */
