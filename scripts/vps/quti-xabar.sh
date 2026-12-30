@@ -48,7 +48,7 @@ ALL = 'quti-hammaga-26dek'
 # newcomers: not blocked, never got this text in any run, and fewer than 3 letters in the box
 NEW = """from bot_subscribers s where not s.blocked
   and not exists (select 1 from broadcast_deliveries d join broadcasts b on b.id = d.broadcast_id
-                   where d.tg_id = s.tg_id and (b.reason = 'quti-hammaga-26dek' or b.reason like 'quti-yangi-%'))
+                   where d.tg_id = s.tg_id and (b.reason = 'quti-hammaga-26dek' or b.reason like 'quti-yangi-%' or b.reason like 'quti-oxirgi-%'))
   and (select count(*) from ny_letters l join profiles p on p.id = l.owner where p.tg_id = s.tg_id) < 3"""
 def sql(q):
     r = subprocess.run(['docker', 'exec', '-i', DB, 'psql', '-U', 'postgres', '-d', 'postgres', '-v', 'ON_ERROR_STOP=1', '-qAt'], input=q, capture_output=True, text=True)
@@ -69,7 +69,7 @@ def last_text():
             "Ularga oxirgi imkoniyat bering: havolangizni yuboring, xohlasa ismini yashirib yozsin 💌\n\n" + when)
 LETTERS = "(select count(*) from ny_letters l join profiles p on p.id = l.owner where p.tg_id = s.tg_id)"
 def last_who(box): return ("from bot_subscribers s where not s.blocked and " + LETTERS + " < 3"
-    " and not exists (select 1 from broadcast_deliveries d join broadcasts b on b.id = d.broadcast_id where d.tg_id = s.tg_id and b.reason like 'quti-oxirgi-%')"
+    " and not exists (select 1 from broadcast_deliveries d join broadcasts b on b.id = d.broadcast_id where d.tg_id = s.tg_id and (b.reason like 'quti-oxirgi-%' or (b.reason like 'quti-yangi-%' and d.broadcast_id in (select id from broadcasts where coalesce(finished_at, now()) > now() - interval '20 hours'))))"
     + (" and exists (select 1 from ny_boxes b join profiles p on p.id = b.owner where p.tg_id = s.tg_id)" if box else ""))
 if LAST: BTN = {'text': '💌 Havolamni yuborish', 'url': 'https://t.me/Dameo_game?startapp=quti'}
 def post(body):
