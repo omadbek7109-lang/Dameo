@@ -17,6 +17,8 @@ interface TgWebApp {
   expand(): void;
   requestFullscreen?: () => void;
   disableVerticalSwipes?: () => void;
+  enableClosingConfirmation?: () => void;
+  disableClosingConfirmation?: () => void;
   setHeaderColor?: (c: string) => void;
   setBackgroundColor?: (c: string) => void;
   setBottomBarColor?: (c: string) => void;

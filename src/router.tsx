@@ -28,7 +28,15 @@ export function useRoute(): Route {
   return route;
 }
 
+/** While a game that must not be left by accident is on screen, it is asked first (see components/LeaveGuard.tsx) */
+let guard: ((to: string) => void) | null = null;
+export const setLeaveGuard = (g: typeof guard): void => {
+  guard = g;
+};
+
 export function navigate(to: string) {
+  // a found opponent ("/game") never waits for a question
+  if (guard && !/^\/?game\b/.test(to)) return guard(to);
   window.location.hash = to.startsWith('/') ? to : `/${to}`;
 }
 
