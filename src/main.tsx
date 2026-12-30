@@ -12,6 +12,7 @@ import { SettingsProvider } from './settings/SettingsProvider.tsx';
 import { ThemeProvider } from './theme/ThemeProvider.tsx';
 import { isWinter } from './services/season.ts';
 import { startBoxCode, startMyBox } from './services/newYearBox.ts';
+import { startRecap } from './services/yearRecap.ts';
 
 // Long press on a link or picture: no browser/Telegram context menu (it would show the site URL). Text fields keep theirs.
 document.addEventListener('contextmenu', (e) => {
@@ -42,6 +43,7 @@ if (/^#tgWebApp/.test(window.location.hash)) history.replaceState(null, '', wind
   const box = startBoxCode();
   if (box) history.replaceState(null, '', `${window.location.pathname}#/quti?to=${box}`);
   else if (startMyBox()) history.replaceState(null, '', `${window.location.pathname}#/quti`);
+  else if (startRecap()) history.replaceState(null, '', `${window.location.pathname}#/yil`);
 }
 // Winter Season 02 look (1 Dec – 10 Jan) — set before Telegram's colours are chosen
 document.documentElement.classList.toggle('theme-winter', isWinter());

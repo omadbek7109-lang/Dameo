@@ -94,6 +94,8 @@ function box(r: any): NyBox {
   if (typeof window !== 'undefined') window.dispatchEvent(new Event(NY_EVENT));
   return b;
 }
+/** set once the "your box is open" window was shown */
+export const NY_COVER_OPEN_KEY = 'dameo.ny.cover.open';
 /** the reminder window on the Arena (NewYearCover): when it was last shown, or the box page last opened */
 const COVER_KEY = 'dameo.ny.cover.at';
 export const NY_COVER_EVERY = 5 * 3600_000; // owner, 25 Dec 2026

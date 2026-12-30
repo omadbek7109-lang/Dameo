@@ -13,6 +13,8 @@ import { loadLegends } from './services/legends.ts';
 import { loadTitle } from './services/eventWeek.ts';
 import { Events } from './pages/Events.tsx';
 import { NewYearBox } from './pages/NewYearBox.tsx';
+import { YearRecap } from './pages/YearRecap.tsx';
+import { YearRecapOpener } from './components/YearRecapOpener.tsx';
 import { NewYearCover } from './components/NewYearCover.tsx';
 import { Friends } from './pages/Friends.tsx';
 import { Game } from './pages/Game.tsx';
@@ -99,6 +101,8 @@ export function App() {
 
   // 🎁 Yangi yil qutisi: a full-screen page of its own, without the header and the tab bar
   if (top === 'quti') return <NewYearBox />;
+  // ✨ 2026-yil yakuni
+  if (top === 'yil') return <YearRecap />;
 
   let page;
   switch (top) {
@@ -206,6 +210,7 @@ export function App() {
         <span className="muted">{t('footer.free')}</span>
       </footer>
       <FairCover home={top === ''} />
+      <YearRecapOpener home={top === ''} />
       <NewYearCover home={top === ''} />
       <ChallengeInbox />
       <EventInvitePopup />

@@ -4,6 +4,7 @@ import { useI18n, type TKey } from '../i18n/index.tsx';
 import { navigate } from '../router.tsx';
 import { appActive, openTelegramUrl } from '../services/telegram.ts';
 import { nyBoxSeason } from '../services/newYearBox.ts';
+import { recapSeason } from '../services/yearRecap.ts';
 import { FLECT_STARS_BOT } from './FlectBanner.tsx';
 
 const EVERY_MS = 6000;
@@ -27,12 +28,13 @@ const openBot = (url: string) => {
 };
 
 const ALL_SLIDES: Slide[] = [
+  { id: 'yil', bg: 'winter/hero-yil.webp', badge: 'yr.badge', t1: 'yr.h1', t2: 'yr.h2', sub: 'yr.hs', btn: 'yr.hb', go: () => navigate('/yil') },
   { id: 'quti', bg: 'winter/hero-quti.webp', badge: 'nyb.badge', t1: 'nyb.t1', t2: 'nyb.t2', sub: 'nyb.sub', btn: 'nyb.btn', go: () => navigate('/quti') },
   { id: 'season', badge: 'wn.badge', t1: 'wn.title1', t2: 'wn.title2', sub: 'wn.sub', btn: 'wn.more', go: () => navigate('/pass') },
   { id: 'bookly', bg: 'winter/hero-bookly.webp', badge: 'wnb.booklyBadge', t1: 'wnb.bookly1', t2: 'wnb.bookly2', sub: 'wnb.booklySub', btn: 'wnb.booklyBtn', go: () => openBot('https://t.me/Booklym_app_Bot') },
   { id: 'flect', bg: 'winter/hero-flect.webp', badge: 'wnb.flectBadge', t1: 'wnb.flect1', t2: 'wnb.flect2', sub: 'wnb.flectSub', btn: 'wnb.flectBtn', go: () => openBot(`https://t.me/${FLECT_STARS_BOT}`) },
 ];
-const SLIDES = ALL_SLIDES.filter((s) => s.id !== 'quti' || nyBoxSeason());
+const SLIDES = ALL_SLIDES.filter((s) => (s.id !== 'quti' || nyBoxSeason()) && (s.id !== 'yil' || recapSeason()));
 
 /** Winter Arena banner: the season slide plus partner ads (Bookly, FLECT STARS) in the same look, sliding by themselves. */
 export function WinterHero() {

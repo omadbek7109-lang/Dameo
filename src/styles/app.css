@@ -11541,3 +11541,65 @@ html.theme-winter .wlb-page .lb-card.wk-gold { border-color: transparent !import
 .ew-row > i.is-1 { color: #ffd55e; } .ew-row > i.is-2 { color: #dbe6f7; } .ew-row > i.is-3 { color: #f0a46a; }
 .ew-row.wk-gold > i { color: #3a2100; }
 .ew-row { padding: 6px 8px; gap: 8px; }
+
+/* ---- 2026-yil yakuni (#/yil): full-screen slides about the player's year. Transform and opacity only, so phones stay cool ---- */
+.yr { position: fixed; inset: 0; z-index: 60; overflow: hidden; background: linear-gradient(rgba(6, 12, 34, 0.34), rgba(6, 12, 34, 0.52) 30%, rgba(6, 12, 34, 0.4) 75%, rgba(6, 12, 34, 0.1)), url('../winter/bg-plain.webp') center / cover #0a1430; color: #f1efe9; font-family: 'DAMEO Lora', Georgia, serif; font-weight: 600; font-variant-numeric: lining-nums; -webkit-user-select: none; user-select: none; }
+.yr button { font: inherit; }
+.yr-snow { position: absolute; inset: 0; pointer-events: none; }
+.yr-snow i { position: absolute; top: -8px; width: var(--s); height: var(--s); border-radius: 50%; background: #fff; opacity: 0.7; animation: yr-snow linear infinite; }
+@keyframes yr-snow { to { transform: translate(22px, 104vh); } }
+.yr-bars { position: absolute; z-index: 3; top: calc(var(--tg-top, 0px) + 10px); left: 14px; right: 14px; display: flex; gap: 5px; }
+.yr-bars span { flex: 1; height: 3px; border-radius: 2px; overflow: hidden; background: #ffffff3d; }
+.yr-bars b { display: block; height: 100%; border-radius: 2px; background: #f3d28f; transform: scaleX(0); transform-origin: left; }
+.yr-bars .is-full b { transform: none; }
+.yr-bars .is-on b { animation: yr-bar 6s linear both; }
+html.app-paused .yr * { animation-play-state: paused !important; }
+@keyframes yr-bar { to { transform: none; } }
+.yr-x { position: absolute; z-index: 4; top: calc(var(--tg-top, 0px) + 22px); right: 10px; width: 44px; height: 44px; display: grid; place-items: center; border: 0; background: none; color: #f1efe9; font-size: 1.45rem !important; cursor: pointer; filter: drop-shadow(0 1px 4px #000a); }
+.yr-tap { position: absolute; z-index: 2; top: 0; bottom: 0; border: 0; padding: 0; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.yr-prev { left: 0; width: 30%; }
+.yr-next { right: 0; width: 70%; }
+.yr-in { position: absolute; inset: calc(var(--tg-top, 0px) + 66px) 0 calc(var(--tg-bottom, 0px) + 20px); max-width: 460px; margin: 0 auto; padding: 0 24px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; }
+.yr-in > * { animation: yr-up 0.6s cubic-bezier(0.2, 0.8, 0.3, 1) both; }
+.yr-in > :nth-child(2) { animation-delay: 0.12s; }
+.yr-in > :nth-child(3) { animation-delay: 0.26s; }
+.yr-in > :nth-child(4) { animation-delay: 0.42s; }
+.yr-in > :nth-child(n + 5) { animation-delay: 0.58s; }
+@keyframes yr-up { from { transform: translateY(22px); opacity: 0; } to { transform: none; opacity: 1; } }
+.yr-in p, .yr-in h1, .yr-facts { margin: 0; }
+.yr-h, .yr-num, .yr-year, .yr-score b { background: linear-gradient(#fff6dc 14%, #f3d28f 58%, #d9a350); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 2px 8px #040a1ed9); }
+.yr-h { padding: 0 0.12em 0.14em; font: italic 700 clamp(1.7rem, 8.4vw, 2.3rem) / 1.2 'DAMEO Lora', Georgia, serif; text-wrap: balance; overflow-wrap: anywhere; }
+.yr-big { font-size: clamp(2rem, 11vw, 3rem); }
+.yr-num { font: 700 clamp(5.4rem, 30vw, 8.4rem) / 1 'DAMEO Serif', Georgia, serif; }
+.yr-year { font: 700 clamp(5rem, 28vw, 7.6rem) / 1.05 'DAMEO Serif', Georgia, serif; }
+.yr-logo { font: 800 1.35rem 'DAMEO Logo', Georgia, serif; letter-spacing: 0.24em; margin-right: -0.24em; }
+.yr-lead { font-size: 1.35rem; line-height: 1.35; text-shadow: 0 1px 8px #040a1e; }
+.yr-sub { font-size: 1.12rem; line-height: 1.45; color: #dfe6fb; text-wrap: balance; text-shadow: 0 1px 8px #040a1e; }
+.yr-hint { margin-top: 34px; font-size: 0.95rem; color: #c9d3f0; text-shadow: 0 1px 6px #040a1e; }
+.yr-facts { list-style: none; margin-top: 22px !important; padding: 6px 20px; width: 100%; border-radius: 20px; border: 1px solid #e9c07480; background: #09123099; font-size: 1.05rem; line-height: 1.4; }
+.yr-facts li { padding: 11px 0; text-wrap: balance; }
+.yr-facts li + li { border-top: 1px solid #e9c07433; }
+.yr-facts b { color: #f3d28f; }
+.yr-score { display: grid; grid-template-columns: 1fr auto 1fr; align-items: start; gap: 8px; width: 100%; margin: 18px 0; padding: 14px 16px 16px; border-radius: 22px; border: 1px solid #e9c07480; background: #09123099; }
+.yr-score span { min-width: 0; display: grid; gap: 2px; font-size: 1rem; }
+.yr-score em { font-style: normal; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.yr-score b, .yr-score i { font: 700 4rem / 1.1 'DAMEO Serif', Georgia, serif; }
+.yr-score i { font-size: 3rem; line-height: 1.35; color: #f3d28f; }
+.yr-wreath { position: relative; width: min(62vw, 250px, 34vh); display: grid; place-items: center; margin: 6px 0; }
+.yr-wreath img { width: 100%; height: auto; }
+.yr-wreath .yr-piece { position: absolute; width: 54%; top: 50%; left: 50%; transform: translate(-50%, -44%); }
+.yr-mid { gap: 18px; }
+.yr-card { gap: 10px; }
+.yr-pic { flex: 1; min-height: 0; aspect-ratio: 9 / 16; max-width: 100%; display: grid; place-items: center; border-radius: 18px; overflow: hidden; border: 1.5px solid #e6c078; background: #0a1430; box-shadow: 0 14px 40px #000a; }
+.yr-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.yr-in .nyc-go { flex: none; max-width: 380px; font-family: 'DAMEO Lora', Georgia, serif; font-size: 1.2rem; }
+.yr-in .nyc-go:disabled { opacity: 0.6; }
+.yr-row { flex: none; display: flex; gap: 8px; width: 100%; max-width: 380px; }
+.yr-row button { flex: 1 1 auto; min-height: 46px; padding: 0 8px; white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; gap: 7px; border-radius: 23px; border: 1px solid #e9c07480; background: #091230b8; color: #f1efe9; font-size: min(0.98rem, 4vw); cursor: pointer; }
+.yr-row button:disabled { opacity: 0.6; }
+.yr-row .yr-again { flex: 0 0 46px; padding: 0; }
+.yr-link { border: 0; background: none; color: #f3d28f; padding: 14px; cursor: pointer; }
+.yr-wait { position: absolute; top: 50%; left: 50%; width: 34px; height: 34px; margin: -17px; border-radius: 50%; border: 3px solid #f3d28f40; border-top-color: #f3d28f; animation: yr-spin 0.9s linear infinite; }
+.yr-pic { position: relative; }
+@keyframes yr-spin { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) { .yr-in > * { animation: none; } .yr-snow { display: none; } }

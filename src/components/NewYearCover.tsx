@@ -5,7 +5,7 @@ import { navigate } from '../router.tsx';
 import { fairOpen } from '../services/fair.ts';
 import { myOpenGame } from '../services/online.ts';
 import { readJSON, writeJSON } from '../services/localStore.ts';
-import { nyBoxSeason, nyCached, nyCoverDue, nyCoverKind, nyCoverSeen, nyMyBox, NY_EVENT, NY_OPENS_AT } from '../services/newYearBox.ts';
+import { nyBoxSeason, nyCached, nyCoverDue, nyCoverKind, nyCoverSeen, nyMyBox, NY_COVER_OPEN_KEY, NY_EVENT, NY_OPENS_AT } from '../services/newYearBox.ts';
 
 const ART = 'quti/cover-3.webp';
 
@@ -29,7 +29,7 @@ function fitText(win: HTMLElement): void {
   }
 }
 
-const OPEN_KEY = 'dameo.ny.cover.open';
+const OPEN_KEY = NY_COVER_OPEN_KEY;
 type Kind = 'new' | 'send' | 'open';
 let checked = false; // the box is read once per app start for the badge, later only when the window is due
 
