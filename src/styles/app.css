@@ -11543,7 +11543,10 @@ html.theme-winter .wlb-page .lb-card.wk-gold { border-color: transparent !import
 .ew-row { padding: 6px 8px; gap: 8px; }
 
 /* ---- 2026-yil yakuni (#/yil): full-screen slides about the player's year. Transform and opacity only, so phones stay cool ---- */
-.yr { position: fixed; inset: 0; z-index: 60; overflow: hidden; background: url('../yil/bg.webp') center bottom / cover #031c39; color: #f1efe9; font-family: 'DAMEO Lora', Georgia, serif; font-weight: 600; font-variant-numeric: lining-nums; -webkit-user-select: none; user-select: none; }
+@font-face { font-family: 'DAMEO Gloock'; src: url('../yil/gloock.woff') format('woff'); font-weight: 400; font-display: swap; }
+@font-face { font-family: 'DAMEO Text'; src: url('../yil/montserrat.woff') format('woff'); font-weight: 600; font-display: swap; }
+@font-face { font-family: 'DAMEO Text'; src: url('../yil/montserrat-800.woff') format('woff'); font-weight: 800; font-display: swap; }
+.yr { position: fixed; inset: 0; z-index: 60; overflow: hidden; background: url('../yil/bg.webp') center bottom / cover #031c39; color: #f1efe9; font-family: 'DAMEO Text', Inter, sans-serif; font-weight: 600; font-variant-numeric: lining-nums; -webkit-user-select: none; user-select: none; }
 .yr button { font: inherit; }
 .yr-snow { position: absolute; inset: 0; pointer-events: none; }
 .yr-snow i { position: absolute; top: -8px; width: var(--s); height: var(--s); border-radius: 50%; background: #fff; opacity: 0.7; animation: yr-snow linear infinite; }
@@ -11568,33 +11571,33 @@ html.app-paused .yr * { animation-play-state: paused !important; }
 @keyframes yr-up { from { transform: translateY(22px); opacity: 0; } to { transform: none; opacity: 1; } }
 .yr-in p, .yr-in h1, .yr-facts { margin: 0; }
 .yr-h, .yr-num, .yr-year, .yr-score b { background: linear-gradient(#fff6dc 14%, #f3d28f 58%, #d9a350); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 2px 8px #040a1ed9); }
-.yr-h { padding: 0 0.12em 0.14em; font: italic 700 clamp(1.7rem, 8.4vw, 2.3rem) / 1.2 'DAMEO Lora', Georgia, serif; text-wrap: balance; overflow-wrap: anywhere; }
+.yr-h { padding: 0 0.12em 0.14em; font: 400 clamp(1.7rem, 8.4vw, 2.3rem) / 1.2 'DAMEO Gloock', Georgia, serif; text-wrap: balance; overflow-wrap: anywhere; }
 .yr-big { font-size: clamp(2rem, 11vw, 3rem); }
-.yr-num { font: 700 clamp(5.4rem, 30vw, 8.4rem) / 1 'DAMEO Serif', Georgia, serif; }
-.yr-year { font: 700 clamp(5rem, 28vw, 7.6rem) / 1.05 'DAMEO Serif', Georgia, serif; }
+.yr-num { font: 400 clamp(5.4rem, 30vw, 8.4rem) / 1 'DAMEO Gloock', Georgia, serif; }
+.yr-year { font: 400 clamp(5rem, 28vw, 7.6rem) / 1.05 'DAMEO Gloock', Georgia, serif; }
 .yr-logo { font: 800 1.35rem 'DAMEO Logo', Georgia, serif; letter-spacing: 0.24em; margin-right: -0.24em; }
-.yr-lead { font-size: 1.35rem; line-height: 1.35; text-shadow: 0 1px 8px #040a1e; }
-.yr-sub { font-size: 1.12rem; line-height: 1.45; color: #dfe6fb; text-wrap: balance; text-shadow: 0 1px 8px #040a1e; }
+.yr-lead { font-size: 1.2rem; line-height: 1.35; text-shadow: 0 1px 8px #040a1e; }
+.yr-sub { font-size: 1.02rem; line-height: 1.45; color: #dfe6fb; text-wrap: balance; text-shadow: 0 1px 8px #040a1e; }
 .yr-hint { margin-top: 34px; font-size: 0.95rem; color: #c9d3f0; text-shadow: 0 1px 6px #040a1e; }
-.yr-facts { list-style: none; margin-top: 18px !important; padding: 4px 16px; width: 100%; border-radius: 20px; border: 1px solid #e9c07480; background: #091230c7; font-size: 1.05rem; line-height: 1.4; }
+.yr-facts { list-style: none; margin-top: 18px !important; padding: 4px 16px; width: 100%; border-radius: 20px; border: 1px solid #e9c07480; background: #091230c7; font-size: 0.97rem; line-height: 1.4; }
 .yr-facts li { padding: 9px 0; display: flex; align-items: center; gap: 14px; text-align: left; }
 .yr-facts img { flex: none; width: 44px; height: 44px; }
 .yr-facts li + li { border-top: 1px solid #e9c07433; }
-.yr-facts b { color: #f3d28f; }
+.yr-facts b { color: #f3d28f; font-weight: 800; }
 .yr-score { display: grid; grid-template-columns: 1fr auto 1fr; align-items: start; gap: 8px; width: 100%; margin: 18px 0; padding: 14px 16px 16px; border-radius: 22px; border: 1px solid #e9c07480; background: #091230c7; }
 .yr-score span { min-width: 0; display: grid; gap: 2px; font-size: 1rem; }
 .yr-score em { font-style: normal; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.yr-score b, .yr-score i { font: 700 4rem / 1.1 'DAMEO Serif', Georgia, serif; }
+.yr-score b, .yr-score i { font: 400 4rem / 1.1 'DAMEO Gloock', Georgia, serif; }
 .yr-score i { font-size: 3rem; line-height: 1.35; color: #f3d28f; }
 .yr-emblem { width: min(68vw, 280px, 36vh); height: auto; margin: 6px 0; filter: drop-shadow(0 10px 26px #000a); }
 .yr-mid { gap: 18px; }
 .yr-card { gap: 10px; bottom: calc(var(--tg-bottom, 0px) + 18px); }
 .yr-pic { flex: 1; min-height: 0; aspect-ratio: 9 / 16; max-width: 100%; display: grid; place-items: center; border-radius: 18px; overflow: hidden; border: 1.5px solid #e6c078; background: #0a1430; box-shadow: 0 14px 40px #000a; }
 .yr-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.yr-in .nyc-go { flex: none; max-width: 380px; font-family: 'DAMEO Lora', Georgia, serif; font-size: 1.2rem; }
+.yr-in .nyc-go { flex: none; max-width: 380px; font-family: 'DAMEO Text', Inter, sans-serif; font-size: 1.1rem; }
 .yr-in .nyc-go:disabled { opacity: 0.6; }
 .yr-row { flex: none; display: flex; gap: 8px; width: 100%; max-width: 380px; }
-.yr-row button { flex: 1 1 auto; min-height: 46px; padding: 0 8px; white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; gap: 7px; border-radius: 23px; border: 1px solid #e9c07480; background: #091230b8; color: #f1efe9; font-size: min(0.98rem, 4vw); cursor: pointer; }
+.yr-row button { flex: 1 1 auto; min-height: 46px; padding: 0 8px; white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; gap: 7px; border-radius: 23px; border: 1px solid #e9c07480; background: #091230b8; color: #f1efe9; font-size: min(0.88rem, 3.6vw); cursor: pointer; }
 .yr-row button:disabled { opacity: 0.6; }
 .yr-row .yr-again { flex: 0 0 46px; padding: 0; }
 .yr-link { border: 0; background: none; color: #f3d28f; padding: 14px; cursor: pointer; }

@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
-import { recapSeason, storyStats, titleOf, winPct, type YearRecap } from './yearRecap.ts';
+import { achievementsOf, recapSeason, titleOf, winPct, type YearRecap } from './yearRecap.ts';
 
-const base: YearRecap = { name: 'A', rating: 1200, legend: false, games: 30, wins: 12, losses: 16, draws: 2, moves: 700, minutes: 150, days: 9, opponents: 12, part: 'day', streak: 2, peak: 1240, better: 40, rival: null };
+const base: YearRecap = { name: 'A', rating: 1200, legend: false, games: 30, wins: 12, losses: 16, draws: 2, moves: 700, minutes: 150, days: 9, opponents: 12, part: 'day', streak: 2, peak: 1240, bestDay: 2, beaten: 6, dayFirsts: 0, weekFirsts: 0, rival: null };
 const r = (p: Partial<YearRecap>) => ({ ...base, ...p });
 
 describe('2026-yil yakuni', () => {
@@ -21,12 +21,11 @@ describe('2026-yil yakuni', () => {
     expect(titleOf(r({ wins: 16 }))).toBe('calm');
     expect(titleOf(r({}))).toBe('iron');
   });
-  test('the picture never shows a weak win rate', () => {
-    expect(storyStats(r({})).map((s) => s.key)).toEqual(['peak', 'wins', 'hours']);
-    expect(storyStats(r({ wins: 20, streak: 6 })).map((s) => s.key)).toEqual(['pct', 'streak', 'peak']);
-    expect(storyStats(r({ wins: 20, streak: 6, better: 92 }))[0]).toEqual({ key: 'top', value: 8 });
-    expect(storyStats(r({ better: 100 }))[0].value).toBe(1);
-    expect(storyStats(r({ games: 3, wins: 0, peak: 1200, minutes: 9, opponents: 1 })).length).toBe(2);
+  test('the card shows the rarest achievements first, and only real ones', () => {
+    expect(achievementsOf(r({})).map((s) => s.key)).toEqual(['beaten', 'wins', 'hours']);
+    expect(achievementsOf(r({ streak: 9, bestDay: 11, peak: 1840 })).map((s) => s.key)).toEqual(['streak', 'bestDay', 'beaten']);
+    expect(achievementsOf(r({ weekFirsts: 1, dayFirsts: 2, streak: 9 })).map((s) => s.key)).toEqual(['week', 'day', 'streak']);
+    expect(achievementsOf(r({ games: 3, wins: 0, beaten: 0, minutes: 9 })).map((s) => s.key)).toEqual(['moves', 'days']);
     expect(winPct(r({ games: 0, wins: 0 }))).toBe(0);
   });
 });

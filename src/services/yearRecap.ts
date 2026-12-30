@@ -32,8 +32,13 @@ export interface YearRecap {
   part: DayPart | null;
   streak: number;
   peak: number;
-  /** percent of the players who have fewer wins; null: no rated games yet */
-  better: number | null;
+  /** the most wins in one day */
+  bestDay: number;
+  /** different people beaten */
+  beaten: number;
+  /** first places in the daily rating and in the Event week */
+  dayFirsts: number;
+  weekFirsts: number;
   rival: { name: string; games: number; wins: number; losses: number } | null;
 }
 
@@ -44,7 +49,7 @@ export async function loadRecap(): Promise<YearRecap> {
   return {
     name: r.name, rating: n(r.rating), legend: r.legend === true, games: n(r.games), wins: n(r.wins), losses: n(r.losses), draws: n(r.draws),
     moves: n(r.moves), minutes: n(r.minutes), days: n(r.days), opponents: n(r.opponents), part: r.part ?? null, streak: n(r.streak), peak: n(r.peak),
-    better: r.better == null ? null : n(r.better),
+    bestDay: n(r.best_day), beaten: n(r.beaten), dayFirsts: n(r.day_firsts), weekFirsts: n(r.week_firsts),
     rival: r.rival ? { name: String(r.rival.name), games: n(r.rival.games), wins: n(r.rival.wins), losses: n(r.rival.losses) } : null,
   };
 }
@@ -76,27 +81,30 @@ export function titleOf(r: YearRecap): RecapTitle {
   return winPct(r) >= 50 ? 'calm' : 'iron';
 }
 
-export type StatKey = 'top' | 'pct' | 'streak' | 'peak' | 'wins' | 'hours' | 'opponents' | 'days' | 'moves';
+export type StatKey = 'week' | 'day' | 'streak' | 'bestDay' | 'beaten' | 'level' | 'wins' | 'hours' | 'moves' | 'days';
+const ICON: Record<StatKey | 'games', string> = {
+  games: 'games', week: 'wins', day: 'pct', streak: 'streak', bestDay: 'days', beaten: 'opponents', level: 'peak', wins: 'pct', hours: 'hours', moves: 'moves', days: 'days',
+};
 /** the owner's drawings: night sky over a snowy board, and an emblem for each title */
 export const YR_BG = 'yil/bg.webp';
 export const YR_FRAME = 'yil/frame.webp';
-export const iconOf = (k: StatKey | 'games') => `yil/i-${k === 'top' ? 'wins' : k}.webp`;
+export const iconOf = (k: StatKey | 'games') => `yil/i-${ICON[k]}.webp`;
 export const emblemOf = (r: YearRecap) => `yil/${titleOf(r)}.webp`;
-/** Three numbers for the picture. People share what they are proud of, so weak ones give way to the next in line. */
-export function storyStats(r: YearRecap): Array<{ key: StatKey; value: number }> {
+/** Three achievements for the card, the rarest first (owner: what the player has done, not percentages). Small ones give way to the next in line. */
+export function achievementsOf(r: YearRecap, max = 3): Array<{ key: StatKey; value: number }> {
   const all: Array<{ key: StatKey; value: number; ok: boolean }> = [
-    // "TOP 8%": how few players have as many wins
-    { key: 'top', value: Math.max(1, 100 - (r.better ?? 0)), ok: (r.better ?? 0) >= 70 },
-    { key: 'pct', value: winPct(r), ok: winPct(r) >= 50 && r.games >= 5 },
+    { key: 'week', value: r.weekFirsts, ok: r.weekFirsts > 0 },
+    { key: 'day', value: r.dayFirsts, ok: r.dayFirsts > 0 },
     { key: 'streak', value: r.streak, ok: r.streak >= 3 },
-    { key: 'peak', value: r.peak, ok: r.peak > 1200 },
-    { key: 'wins', value: r.wins, ok: r.wins >= 3 },
+    { key: 'bestDay', value: r.bestDay, ok: r.bestDay >= 3 },
+    { key: 'beaten', value: r.beaten, ok: r.beaten >= 3 },
+    { key: 'level', value: peakLevel(r), ok: peakLevel(r) >= 2 },
+    { key: 'wins', value: r.wins, ok: r.wins >= 1 },
     { key: 'hours', value: Math.round(r.minutes / 60), ok: r.minutes >= 120 },
-    { key: 'opponents', value: r.opponents, ok: r.opponents >= 3 },
     { key: 'moves', value: r.moves, ok: true },
     { key: 'days', value: r.days, ok: true },
   ];
-  return all.filter((s) => s.ok).slice(0, 3).map(({ key, value }) => ({ key, value }));
+  return all.filter((s) => s.ok).slice(0, max).map(({ key, value }) => ({ key, value }));
 }
 
 /* ------------------------------------------------------------------ the story picture (1080 × 1920, drawn on the phone) */
@@ -109,8 +117,8 @@ export interface StoryText {
 }
 const W = 1080;
 const H = 1920;
-const SERIF = "'DAMEO Serif', Georgia, serif";
-const LORA = "'DAMEO Lora', Georgia, serif";
+const SHOW = "'DAMEO Gloock', Georgia, serif"; // numbers and titles
+const TEXT = "'DAMEO Text', Inter, sans-serif"; // everything else
 const image = (src: string) =>
   new Promise<HTMLImageElement>((ok, no) => {
     const i = new Image();
@@ -121,7 +129,7 @@ const image = (src: string) =>
 
 /** Telegram draws its own header over the top ~200 px of a story and the caption over the bottom ~230 px: nothing important goes there. */
 export async function drawStory(r: YearRecap, x: StoryText, gamesText: string): Promise<Blob> {
-  const fonts = Promise.all(["800 60px 'DAMEO Logo'", "700 60px 'DAMEO Serif'", "italic 700 60px 'DAMEO Lora'", "600 60px 'DAMEO Lora'"].map((f) => document.fonts?.load(f, 'DAMEO 2026'))).catch(() => undefined);
+  const fonts = Promise.all(["800 60px 'DAMEO Logo'", "400 60px 'DAMEO Gloock'", "600 60px 'DAMEO Text'", "800 60px 'DAMEO Text'"].map((f) => document.fonts?.load(f, 'DAMEO 2026'))).catch(() => undefined);
   const [bg, frame, emblem, ...icons] = await Promise.all([YR_BG, YR_FRAME, emblemOf(r), iconOf('games'), ...x.stats.map((s) => iconOf(s.key))].map(image));
   await Promise.race([fonts, new Promise((ok) => setTimeout(ok, 4000))]);
   const cv = document.createElement('canvas');
@@ -154,9 +162,8 @@ export async function drawStory(r: YearRecap, x: StoryText, gamesText: string): 
     c.shadowColor = 'transparent';
     c.shadowBlur = c.shadowOffsetY = 0;
   };
-  const serif = (px: number) => `700 ${px}px ${SERIF}`;
-  const lora = (px: number) => `600 ${px}px ${LORA}`;
-  const italic = (px: number) => `italic 700 ${px}px ${LORA}`;
+  const show = (px: number) => `400 ${px}px ${SHOW}`;
+  const text = (px: number) => `600 ${px}px ${TEXT}`;
 
   const box = (bx: number, by: number, bw: number, bh: number, rad: number) => {
     c.beginPath();
@@ -183,10 +190,10 @@ export async function drawStory(r: YearRecap, x: StoryText, gamesText: string): 
   (c as any).letterSpacing = '12px';
   line('DAMEO', W / 2 + 6, 366, 54, 600, (px) => `800 ${px}px 'DAMEO Logo', Georgia, serif`, '#f4f6ff');
   (c as any).letterSpacing = '0px';
-  line(x.head, W / 2, 438, 60, 660, italic, 'gold');
+  line(x.head, W / 2, 440, 62, 660, show, 'gold');
   c.drawImage(emblem, W / 2 - 170, 462, 340, 340);
-  line(r.name, W / 2, 846, 46, 640, lora, '#e6ecff');
-  line(x.title, W / 2, 930, 86, 690, italic, 'gold');
+  line(r.name, W / 2, 842, 40, 640, text, '#e6ecff');
+  line(x.title, W / 2, 930, 88, 690, show, 'gold');
 
   // the number of games on a gold plate, then three rows
   const L = 186;
@@ -200,27 +207,27 @@ export async function drawStory(r: YearRecap, x: StoryText, gamesText: string): 
   c.fill();
   c.drawImage(icons[0], L + 22, 979, 100, 100);
   /** the number and its word, one after the other, left-aligned; both shrink together when the row is full */
-  const pair = (value: string, label: string, y: number, vs: number, ls: number, ink: string | null) => {
+  const pair = (value: string, label: string, y: number, vs: number, ls: number, ink: string | null, face = show) => {
     const from = L + 146;
     const room = RW - 146 - 24;
     let k = 1;
     let vw = 0;
     for (; k > 0.5; k -= 0.03) {
-      c.font = serif(vs * k);
+      c.font = face(vs * k);
       vw = c.measureText(value).width;
-      c.font = lora(ls * k);
+      c.font = text(ls * k);
       if (vw + 16 + c.measureText(label).width <= room) break;
     }
     c.textAlign = 'left';
-    c.font = serif(vs * k);
+    c.font = face(vs * k);
     c.fillStyle = ink ?? gold(y, vs * k);
     c.fillText(value, from, y);
-    c.font = lora(ls * k);
+    c.font = text(ls * k);
     c.fillStyle = ink ?? '#e9eefc';
     c.fillText(label, from + vw + 16, y);
     c.textAlign = 'center';
   };
-  pair(gamesText, x.games, 1057, 92, 52, '#2b1b05');
+  pair(gamesText, x.games, 1062, 96, 44, '#2b1b05');
   x.stats.forEach((s, i) => {
     const y = 1102 + i * 88;
     box(L, y, RW, 78, 20);
@@ -230,7 +237,7 @@ export async function drawStory(r: YearRecap, x: StoryText, gamesText: string): 
     c.strokeStyle = 'rgba(190,212,255,.4)';
     c.stroke();
     c.drawImage(icons[i + 1], L + 37, y + 4, 70, 70);
-    pair(s.value, s.label, y + 56, 54, 38, null);
+    pair(s.value, s.label, y + 54, 43, 33, null, (px) => `800 ${px}px ${TEXT}`);
   });
 
   // the call to play hangs under the card
@@ -240,7 +247,7 @@ export async function drawStory(r: YearRecap, x: StoryText, gamesText: string): 
   c.lineWidth = 3;
   c.strokeStyle = '#e9c074';
   c.stroke();
-  line(x.ask, W / 2, 1683, 44, 600, lora, 'gold');
+  line(x.ask, W / 2, 1682, 38, 590, text, 'gold');
 
   // Telegram takes JPEG for stories; the storage folder takes files up to 500 KB
   for (const q of [0.9, 0.82, 0.72, 0.6]) {

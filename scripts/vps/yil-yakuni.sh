@@ -6,7 +6,7 @@
 # No message is sent to anybody here: that is yil-xabar.sh. Safe to run twice.
 set -euo pipefail
 RAW=${DAMEO_RAW:-https://raw.githubusercontent.com/omadbek7109-lang/dameo/main}
-SHA_SQL=0092d9b485293f171793d69e61b859a95de5604783eb4e3ab61bb061f7ffe71d
+SHA_SQL=71f15e3e82106c52622ce95dae506cea3a60dc12e81823b223edd62633615f9e
 DB=$(docker ps --format '{{.Names}}' | grep -E '(^|[-_])db([-_][0-9]+)?$' | head -1 || true)
 [ -n "$DB" ] || { echo "✗ baza konteyneri topilmadi — hech narsa o'zgarmadi"; exit 1; }
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT

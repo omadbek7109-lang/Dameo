@@ -25,10 +25,7 @@ language sql stable security definer set search_path = public as $$
     select opp, count(*) as n, count(*) filter (where res = 1) as w, count(*) filter (where res = -1) as l
       from g where human group by opp having count(*) >= 2 order by n desc, max(at) desc limit 1
   ),
-  me as (select * from public.profiles where id = p_uid),
-  field as (
-    select count(*) as players, count(*) filter (where p.wins < (select wins from me)) as below from public.profiles p where p.rated_games > 0
-  )
+  me as (select * from public.profiles where id = p_uid)
   select json_build_object(
     'name', me.username, 'rating', me.rating, 'since', me.created_at,
     'legend', exists (select 1 from public.prestige where user_id = p_uid),
@@ -40,12 +37,16 @@ language sql stable security definer set search_path = public as $$
     'opponents', (select count(distinct opp) from g where human),
     'part', (select part from hours order by n desc, part limit 1),
     'streak', me.best_streak,
+    -- achievements for the card: the most wins in one day, different people beaten, first places of the day and of the Event week
+    'best_day', (select coalesce(max(n), 0) from (select count(*) as n from g where res = 1 group by (at at time zone 'Asia/Tashkent')::date) d),
+    'beaten', (select count(distinct opp) from g where human and res = 1),
+    'day_firsts', (select count(*) from public.daily_winners w where w.user_id = p_uid and w.day < date '2027-01-01'),
+    'week_firsts', (select count(*) from public.event_week_winners w where w.user_id = p_uid and w.week < date '2027-01-01'),
     'peak', greatest(me.rating, (select max(h.rating) from public.rating_history h, bounds where h.user_id = p_uid and h.created_at < bounds.till)),
     'events', (select count(*) from public.event_entries e, bounds where e.user_id = p_uid and e.created_at < bounds.till),
     'friends', (select count(*) from public.referrals r, bounds where r.inviter_id = p_uid and r.created_at < bounds.till),
-    'better', case when me.rated_games > 0 and field.players > 1 then floor(100.0 * field.below / (field.players - 1))::int end,
     'rival', (select json_build_object('name', p.username, 'games', r.n, 'wins', r.w, 'losses', r.l) from rival r join public.profiles p on p.id = r.opp)
-  ) from me, field;
+  ) from me;
 $$;
 revoke all on function public._year_recap(uuid) from public, anon, authenticated;
 

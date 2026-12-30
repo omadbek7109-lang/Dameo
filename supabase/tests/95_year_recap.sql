@@ -19,6 +19,7 @@ begin
   update public.profiles set wins = 5, rated_games = 6, best_streak = 4 where id = a;
   update public.profiles set wins = 1, rated_games = 6 where id = b;
   insert into public.rating_history (user_id, rating, created_at) values (a, 1480, '2026-12-10'), (a, 1900, '2027-01-02');
+  insert into public.daily_winners (day, user_id, points, wins, losses, draws, games, pvp_games, virtual_games, opponents, players) values ('2026-12-02', a, 9, 3, 0, 0, 3, 3, 0, 2, 5), ('2027-01-01', a, 9, 3, 0, 0, 3, 3, 0, 2, 5);
   r := public._year_recap(a);
   perform pg_temp.eq(concat_ws(' ', r->>'games', r->>'wins', r->>'losses', r->>'draws'), '4 2 1 1', 'games');
   perform pg_temp.eq(r->>'moves', (21 + 20 + 15 + 30)::text, 'moves');
@@ -27,11 +28,11 @@ begin
   perform pg_temp.eq(r->>'part', 'night', 'part');
   perform pg_temp.eq(r->>'peak', '1480', 'peak');
   perform pg_temp.eq(r->>'opponents', '2', 'opponents');
+  perform pg_temp.eq(concat_ws(' ', r->>'best_day', r->>'beaten', r->>'day_firsts', r->>'week_firsts'), '1 1 1 0', 'achievements');
   perform pg_temp.eq(r->'rival'->>'name' || ' ' || (r->'rival'->>'games') || ' ' || (r->'rival'->>'wins'), 'yr_b 3 2', 'rival');
-  perform pg_temp.eq(((r->>'better')::int between 1 and 100)::text, 'true', 'better');
   -- somebody who never played
   r := public._year_recap(d);
-  perform pg_temp.eq(concat_ws(' ', r->>'games', coalesce(r->>'better', '-'), coalesce(r->>'rival', '-'), coalesce(r->>'part', '-')), '0 - - -', 'new player');
+  perform pg_temp.eq(concat_ws(' ', r->>'games', coalesce(r->>'rival', '-'), coalesce(r->>'part', '-')), '0 - -', 'new player');
   -- only about the caller
   perform set_config('request.jwt.claim.sub', b::text, true);
   perform pg_temp.eq(public.year_recap()->>'name', 'yr_b', 'caller');
