@@ -11576,8 +11576,9 @@ html.app-paused .yr * { animation-play-state: paused !important; }
 .yr-lead { font-size: 1.35rem; line-height: 1.35; text-shadow: 0 1px 8px #040a1e; }
 .yr-sub { font-size: 1.12rem; line-height: 1.45; color: #dfe6fb; text-wrap: balance; text-shadow: 0 1px 8px #040a1e; }
 .yr-hint { margin-top: 34px; font-size: 0.95rem; color: #c9d3f0; text-shadow: 0 1px 6px #040a1e; }
-.yr-facts { list-style: none; margin-top: 22px !important; padding: 6px 20px; width: 100%; border-radius: 20px; border: 1px solid #e9c07480; background: #091230c7; font-size: 1.05rem; line-height: 1.4; }
-.yr-facts li { padding: 11px 0; text-wrap: balance; }
+.yr-facts { list-style: none; margin-top: 18px !important; padding: 4px 16px; width: 100%; border-radius: 20px; border: 1px solid #e9c07480; background: #091230c7; font-size: 1.05rem; line-height: 1.4; }
+.yr-facts li { padding: 9px 0; display: flex; align-items: center; gap: 14px; text-align: left; }
+.yr-facts img { flex: none; width: 44px; height: 44px; }
 .yr-facts li + li { border-top: 1px solid #e9c07433; }
 .yr-facts b { color: #f3d28f; }
 .yr-score { display: grid; grid-template-columns: 1fr auto 1fr; align-items: start; gap: 8px; width: 100%; margin: 18px 0; padding: 14px 16px 16px; border-radius: 22px; border: 1px solid #e9c07480; background: #091230c7; }

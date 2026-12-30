@@ -24,6 +24,8 @@ describe('2026-yil yakuni', () => {
   test('the picture never shows a weak win rate', () => {
     expect(storyStats(r({})).map((s) => s.key)).toEqual(['peak', 'wins', 'hours']);
     expect(storyStats(r({ wins: 20, streak: 6 })).map((s) => s.key)).toEqual(['pct', 'streak', 'peak']);
+    expect(storyStats(r({ wins: 20, streak: 6, better: 92 }))[0]).toEqual({ key: 'top', value: 8 });
+    expect(storyStats(r({ better: 100 }))[0].value).toBe(1);
     expect(storyStats(r({ games: 3, wins: 0, peak: 1200, minutes: 9, opponents: 1 })).length).toBe(2);
     expect(winPct(r({ games: 0, wins: 0 }))).toBe(0);
   });

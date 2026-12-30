@@ -76,13 +76,17 @@ export function titleOf(r: YearRecap): RecapTitle {
   return winPct(r) >= 50 ? 'calm' : 'iron';
 }
 
-export type StatKey = 'pct' | 'streak' | 'peak' | 'wins' | 'hours' | 'opponents' | 'days' | 'moves';
+export type StatKey = 'top' | 'pct' | 'streak' | 'peak' | 'wins' | 'hours' | 'opponents' | 'days' | 'moves';
 /** the owner's drawings: night sky over a snowy board, and an emblem for each title */
 export const YR_BG = 'yil/bg.webp';
+export const YR_FRAME = 'yil/frame.webp';
+export const iconOf = (k: StatKey | 'games') => `yil/i-${k === 'top' ? 'wins' : k}.webp`;
 export const emblemOf = (r: YearRecap) => `yil/${titleOf(r)}.webp`;
 /** Three numbers for the picture. People share what they are proud of, so weak ones give way to the next in line. */
 export function storyStats(r: YearRecap): Array<{ key: StatKey; value: number }> {
   const all: Array<{ key: StatKey; value: number; ok: boolean }> = [
+    // "TOP 8%": how few players have as many wins
+    { key: 'top', value: Math.max(1, 100 - (r.better ?? 0)), ok: (r.better ?? 0) >= 70 },
     { key: 'pct', value: winPct(r), ok: winPct(r) >= 50 && r.games >= 5 },
     { key: 'streak', value: r.streak, ok: r.streak >= 3 },
     { key: 'peak', value: r.peak, ok: r.peak > 1200 },
@@ -100,8 +104,7 @@ export interface StoryText {
   head: string;
   games: string;
   title: string;
-  stats: Array<{ value: string; label: string }>;
-  better: string | null;
+  stats: Array<{ key: StatKey; value: string; label: string }>;
   ask: string;
 }
 const W = 1080;
@@ -119,7 +122,7 @@ const image = (src: string) =>
 /** Telegram draws its own header over the top ~200 px of a story and the caption over the bottom ~230 px: nothing important goes there. */
 export async function drawStory(r: YearRecap, x: StoryText, gamesText: string): Promise<Blob> {
   const fonts = Promise.all(["800 60px 'DAMEO Logo'", "700 60px 'DAMEO Serif'", "italic 700 60px 'DAMEO Lora'", "600 60px 'DAMEO Lora'"].map((f) => document.fonts?.load(f, 'DAMEO 2026'))).catch(() => undefined);
-  const [bg, emblem] = await Promise.all([image(YR_BG), image(emblemOf(r))]);
+  const [bg, frame, emblem, ...icons] = await Promise.all([YR_BG, YR_FRAME, emblemOf(r), iconOf('games'), ...x.stats.map((s) => iconOf(s.key))].map(image));
   await Promise.race([fonts, new Promise((ok) => setTimeout(ok, 4000))]);
   const cv = document.createElement('canvas');
   cv.width = W;
@@ -128,7 +131,10 @@ export async function drawStory(r: YearRecap, x: StoryText, gamesText: string): 
   c.textAlign = 'center';
   c.textBaseline = 'alphabetic';
 
-  c.drawImage(bg, 0, 0, W, H);
+  // the board and its pieces stand 105 px lower than on the pages, so the line under the card does not cover them
+  c.drawImage(bg, 0, 0, W, 700, 0, 0, W, 700);
+  c.drawImage(bg, 0, 700, W, 360, 0, 700, W, 465);
+  c.drawImage(bg, 0, 1060, W, H - 1165, 0, 1165, W, H - 1165);
   const gold = (y: number, size: number) => {
     const g = c.createLinearGradient(0, y - size * 0.78, 0, y + size * 0.12);
     g.addColorStop(0, '#fff6dc');
@@ -152,66 +158,89 @@ export async function drawStory(r: YearRecap, x: StoryText, gamesText: string): 
   const lora = (px: number) => `600 ${px}px ${LORA}`;
   const italic = (px: number) => `italic 700 ${px}px ${LORA}`;
 
-  (c as any).letterSpacing = '13px';
-  line('DAMEO', W / 2 + 6, 262, 56, 600, (px) => `800 ${px}px 'DAMEO Logo', Georgia, serif`, '#f4f6ff');
-  (c as any).letterSpacing = '0px';
-  line(x.head, W / 2, 344, 70, 900, italic, 'gold');
+  const box = (bx: number, by: number, bw: number, bh: number, rad: number) => {
+    c.beginPath();
+    (c as any).roundRect ? (c as any).roundRect(bx, by, bw, bh, rad) : c.rect(bx, by, bw, bh);
+  };
 
-  const glow = c.createRadialGradient(W / 2, 580, 40, W / 2, 580, 350);
-  glow.addColorStop(0, 'rgba(255,196,92,.36)');
-  glow.addColorStop(1, 'rgba(255,196,92,0)');
+  // the card: frosted dark glass inside the ice-and-gold frame (its inner edge is at x 149–929, y 290–1428)
+  box(132, 268, 816, 1178, 74);
+  const glass = c.createLinearGradient(0, 268, 0, 1446);
+  glass.addColorStop(0, 'rgba(17,38,84,.93)');
+  glass.addColorStop(0.45, 'rgba(8,22,58,.94)');
+  glass.addColorStop(1, 'rgba(10,28,70,.95)');
+  c.fillStyle = glass;
+  c.fill();
+  const glow = c.createRadialGradient(W / 2, 608, 40, W / 2, 608, 370);
+  glow.addColorStop(0, 'rgba(255,170,70,.3)');
+  glow.addColorStop(1, 'rgba(255,170,70,0)');
   c.fillStyle = glow;
-  c.fillRect(0, 230, W, 700);
-  c.drawImage(emblem, W / 2 - 205, 376, 410, 410);
-  line(r.name, W / 2, 832, 44, 700, lora, '#dfe6fb');
-  line(x.title, W / 2, 924, 96, 820, italic, 'gold');
+  c.globalCompositeOperation = 'lighter';
+  c.fillRect(150, 290, 780, 700);
+  c.globalCompositeOperation = 'source-over';
+  c.drawImage(frame, 60, 140, 960, 1470);
 
-  // the number of games and its word stand on one line
-  c.font = serif(130);
-  const nw = c.measureText(gamesText).width;
-  c.font = lora(58);
-  const gw = c.measureText(x.games).width;
-  const left = (W - nw - 22 - gw) / 2;
-  line(gamesText, left + nw / 2, 1080, 130, 700, serif, 'gold');
-  line(x.games, left + nw + 22 + gw / 2, 1080, 58, 400, lora, '#f1efe9');
+  (c as any).letterSpacing = '12px';
+  line('DAMEO', W / 2 + 6, 366, 54, 600, (px) => `800 ${px}px 'DAMEO Logo', Georgia, serif`, '#f4f6ff');
+  (c as any).letterSpacing = '0px';
+  line(x.head, W / 2, 438, 60, 660, italic, 'gold');
+  c.drawImage(emblem, W / 2 - 170, 462, 340, 340);
+  line(r.name, W / 2, 846, 46, 640, lora, '#e6ecff');
+  line(x.title, W / 2, 930, 86, 690, italic, 'gold');
 
-  const px = 100;
-  const pw = W - px * 2;
-  const top = 1116;
-  const ph = 172;
-  c.beginPath();
-  (c as any).roundRect ? (c as any).roundRect(px, top, pw, ph, 38) : c.rect(px, top, pw, ph);
-  c.fillStyle = 'rgba(9,18,48,.86)';
+  // the number of games on a gold plate, then three rows
+  const L = 186;
+  const RW = W - L * 2;
+  box(L, 970, RW, 118, 26);
+  const plate = c.createLinearGradient(0, 970, 0, 1088);
+  plate.addColorStop(0, '#f9e8bc');
+  plate.addColorStop(0.5, '#e0ba70');
+  plate.addColorStop(1, '#c5974a');
+  c.fillStyle = plate;
   c.fill();
-  c.lineWidth = 2.5;
-  c.strokeStyle = 'rgba(233,192,116,.75)';
-  c.stroke();
-  const cell = pw / x.stats.length;
-  x.stats.forEach((s, i) => {
-    const cx = px + cell * (i + 0.5);
-    line(s.value, cx, top + 90, 74, cell - 40, serif, 'gold');
-    line(s.label, cx, top + 140, 34, cell - 26, lora, '#e3e8f8');
-    if (i) {
-      c.fillStyle = 'rgba(233,192,116,.35)';
-      c.fillRect(px + cell * i - 1, top + 34, 2, ph - 68);
+  c.drawImage(icons[0], L + 22, 979, 100, 100);
+  /** the number and its word, one after the other, left-aligned; both shrink together when the row is full */
+  const pair = (value: string, label: string, y: number, vs: number, ls: number, ink: string | null) => {
+    const from = L + 146;
+    const room = RW - 146 - 24;
+    let k = 1;
+    let vw = 0;
+    for (; k > 0.5; k -= 0.03) {
+      c.font = serif(vs * k);
+      vw = c.measureText(value).width;
+      c.font = lora(ls * k);
+      if (vw + 16 + c.measureText(label).width <= room) break;
     }
+    c.textAlign = 'left';
+    c.font = serif(vs * k);
+    c.fillStyle = ink ?? gold(y, vs * k);
+    c.fillText(value, from, y);
+    c.font = lora(ls * k);
+    c.fillStyle = ink ?? '#e9eefc';
+    c.fillText(label, from + vw + 16, y);
+    c.textAlign = 'center';
+  };
+  pair(gamesText, x.games, 1057, 92, 52, '#2b1b05');
+  x.stats.forEach((s, i) => {
+    const y = 1102 + i * 88;
+    box(L, y, RW, 78, 20);
+    c.fillStyle = 'rgba(140,172,235,.15)';
+    c.fill();
+    c.lineWidth = 2;
+    c.strokeStyle = 'rgba(190,212,255,.4)';
+    c.stroke();
+    c.drawImage(icons[i + 1], L + 37, y + 4, 70, 70);
+    pair(s.value, s.label, y + 56, 54, 38, null);
   });
-  if (x.better) line(x.better, W / 2 + 20, 1346, 40, 660, lora, '#f1efe9');
 
-  const by = x.better ? 1380 : 1334;
-  const bw = 640;
-  const bx = (W - bw) / 2 + 20; // a little right: the lantern stands on the left
-  c.beginPath();
-  (c as any).roundRect ? (c as any).roundRect(bx, by, bw, 96, 52) : c.rect(bx, by, bw, 96);
-  const btn = c.createLinearGradient(0, by, 0, by + 96);
-  btn.addColorStop(0, '#f7e4b4');
-  btn.addColorStop(0.5, '#dcb569');
-  btn.addColorStop(1, '#c5974a');
-  c.fillStyle = btn;
+  // the call to play hangs under the card
+  box(W / 2 - 330, 1622, 660, 92, 46);
+  c.fillStyle = 'rgba(6,16,43,.88)';
   c.fill();
-  c.font = lora(43);
-  c.fillStyle = '#2b1b05';
-  c.fillText(x.ask, bx + bw / 2, by + 62);
+  c.lineWidth = 3;
+  c.strokeStyle = '#e9c074';
+  c.stroke();
+  line(x.ask, W / 2, 1683, 44, 600, lora, 'gold');
 
   // Telegram takes JPEG for stories; the storage folder takes files up to 500 KB
   for (const q of [0.9, 0.82, 0.72, 0.6]) {

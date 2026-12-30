@@ -7,8 +7,8 @@ import { navigate } from '../router.tsx';
 import { referralLink, referralOverview } from '../services/referral.ts';
 import { appActive, botUsername, DAMEO_BOT, haptic, tg } from '../services/telegram.ts';
 import {
-  canDownload, canStory, downloadStory, drawStory, emblemOf, loadRecap, markRecapSeen, openStory, peakLevel, recapLink, shareRecap, storyStats, titleOf, uploadStory, winPct, YR_MIN_GAMES,
-  type YearRecap as Recap,
+  canDownload, canStory, downloadStory, drawStory, emblemOf, iconOf, loadRecap, markRecapSeen, openStory, peakLevel, recapLink, shareRecap, storyStats, titleOf, uploadStory, winPct, YR_MIN_GAMES,
+  type StatKey, type YearRecap as Recap,
 } from '../services/yearRecap.ts';
 
 /** demo mode (no server): sample numbers, so the page can be looked at */
@@ -18,6 +18,13 @@ const DEMO: Recap = {
 };
 const STEP_MS = 6000;
 type Step = 'intro' | 'games' | 'wins' | 'rival' | 'title' | 'card';
+
+const Fact = ({ icon, children }: { icon: StatKey; children: any }) => (
+  <li>
+    <img src={iconOf(icon)} alt="" width={44} height={44} />
+    <span>{children}</span>
+  </li>
+);
 
 /** ✨ "2026-yil yakuni": a few full-screen slides about the player's own year; the last one is the picture for the story. */
 export function YearRecap() {
@@ -107,8 +114,8 @@ export function YearRecap() {
     drawStory(
       data,
       {
-        head: t('yr.s.head'), games: t('yr.s.games'), title, better, ask: t('yr.s.ask', { bot }),
-        stats: storyStats(data).map((s) => ({ value: s.key === 'pct' ? `${s.value}%` : num(s.value), label: t(`yr.s.${s.key}` as TKey) })),
+        head: t('yr.s.head'), games: t('yr.s.games'), title, ask: t('yr.s.ask', { bot }),
+        stats: storyStats(data).map((s) => ({ key: s.key, value: s.key === 'top' ? `TOP ${s.value}%` : s.key === 'pct' ? `${s.value}%` : num(s.value), label: t(`yr.s.${s.key}` as TKey) })),
       },
       num(data.games),
     ).then(
@@ -229,8 +236,9 @@ export function YearRecap() {
             <span className="yr-num">{num(r.games)}</span>
             <p className="yr-lead">{t('yr.gamesB')}</p>
             <ul className="yr-facts">
-              <li>{t('yr.movesT', { moves: num(r.moves), time })}</li>
-              {r.part && <li>{t(`yr.part.${r.part}` as TKey)}</li>}
+              <Fact icon="moves">{t('yr.movesT', { moves: num(r.moves) })}</Fact>
+              <Fact icon="hours">{t('yr.timeT', { time })}</Fact>
+              {r.part && <Fact icon="days">{t(`yr.part.${r.part}` as TKey)}</Fact>}
             </ul>
           </>
         )}
@@ -240,11 +248,11 @@ export function YearRecap() {
             <span className="yr-num">{num(r.wins)}</span>
             <p className="yr-lead">{t('yr.winsB')}</p>
             <ul className="yr-facts">
-              {r.streak >= 2 && <li>{t('yr.streakS', { n: r.streak })}</li>}
-              {better && <li>{better}</li>}
-              <li>
+              {r.streak >= 2 && <Fact icon="streak">{t('yr.streakS', { n: r.streak })}</Fact>}
+              {better && <Fact icon="wins">{better}</Fact>}
+              <Fact icon="peak">
                 {t('yr.peakA')}: <b>{num(r.peak)}</b> ({t('yr.peakB', { n: peakLevel(r) })})
-              </li>
+              </Fact>
             </ul>
           </>
         )}
