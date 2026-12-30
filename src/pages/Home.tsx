@@ -29,7 +29,7 @@ async function loadLive(): Promise<LiveMatch[]> {
 }
 
 /** Arena: the home screen. One glance — who you are, one big button to play, today's goals, live games. */
-export function Home() {
+export function Home({ notices }: { notices?: any } = {}) {
   const { t, num } = useI18n();
   const { me, rank, mode, matches, signedIn } = useAuth();
 
@@ -71,6 +71,7 @@ export function Home() {
     return (
       <div className="page page-home wn-home">
         <WinterHero />
+        {notices && <div className="wn-notices">{notices}</div>}
 
         <Link to="/play?mode=quick&go=1" className="wn-find">
           <span className="wn-find-text">

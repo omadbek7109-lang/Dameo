@@ -11606,3 +11606,9 @@ html.app-paused .yr * { animation-play-state: paused !important; }
 @keyframes yr-spin { to { transform: rotate(1turn); } }
 @media (prefers-reduced-motion: reduce) { .yr-in > * { animation: none; } .yr-snow { display: none; } }
 .wn-slide-yil .wn-hero-sub { max-width: 46%; }
+
+/* "your game is still on" and sign-in notices on the winter Arena: between the banner and the search plate */
+.wn-notices { position: relative; z-index: 1; display: grid; gap: 8px; }
+.wn-notices:empty { display: none; }
+html .wn-notices > .page.page { width: auto; max-width: none; margin: 0; padding: 0; }
+.wn-notices .notice { background: #131d42f2; border-color: #e9c074a6; color: #f4efe2; box-shadow: 0 8px 24px #0006; }

@@ -187,6 +187,22 @@ export function App() {
     default:
       page = <NotFound />;
   }
+  // "your game is still on" / sign-in trouble. On the winter Arena they stand under the banner: above it they would be
+  // hidden behind its picture and push the whole page down.
+  const notices = (
+    <>
+        {tgError && (
+          <div className="page" style={{ paddingBottom: 0 }}>
+            <div className="notice notice-warn" role="alert">
+              {tgError === 'bot-token-missing' ? t('auth.tgTokenMissing') : t('auth.tgFailed', { err: tgError })}
+            </div>
+          </div>
+        )}
+        <ResumeGame />
+    </>
+  );
+  const arena = top === '' && isWinter();
+  if (arena) page = <Home notices={notices} />;
   return (
     <div className="app">
       <a href="#main" className="skip-link" onClick={(e) => (e.preventDefault(), document.getElementById('main')?.focus())}>
@@ -194,14 +210,7 @@ export function App() {
       </a>
       <div className="ambient" aria-hidden="true" />
       <Header />
-      {tgError && (
-        <div className="page" style={{ paddingBottom: 0 }}>
-          <div className="notice notice-warn" role="alert">
-            {tgError === 'bot-token-missing' ? t('auth.tgTokenMissing') : t('auth.tgFailed', { err: tgError })}
-          </div>
-        </div>
-      )}
-      <ResumeGame />
+      {!arena && notices}
       <main id="main" tabIndex={-1} key={route.path} className="main page-enter">
         {page}
       </main>
