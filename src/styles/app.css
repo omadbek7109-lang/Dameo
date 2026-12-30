@@ -11602,3 +11602,4 @@ html.app-paused .yr * { animation-play-state: paused !important; }
 .yr-pic { position: relative; }
 @keyframes yr-spin { to { transform: rotate(1turn); } }
 @media (prefers-reduced-motion: reduce) { .yr-in > * { animation: none; } .yr-snow { display: none; } }
+.wn-slide-yil .wn-hero-sub { max-width: 46%; }

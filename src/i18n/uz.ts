@@ -1894,7 +1894,7 @@ export const uz = {
   'yr.badge': "✨ 2026-yil yakuni",
   'yr.h1': "Sizning",
   'yr.h2': "2026-yilingiz",
-  'yr.hs': "Nechta o'yin, nechta g'alaba? Yil natijangizni ko'ring va storyga qo'ying.",
+  'yr.hs': "Natijangizni ko'ring va storyga qo'ying",
   'yr.hb': "Ko'rish",
   'yr.introT': "Yilingizni eslaymizmi?",
   'yr.introS': "{name}, bu yil taxtada nimalar bo'lganini bir ko'raylik.",

@@ -1896,7 +1896,7 @@ export const en: Record<TKey, string> = {
   'yr.badge': "✨ 2026 in review",
   'yr.h1': "Your year",
   'yr.h2': "2026",
-  'yr.hs': "How many games, how many wins? See your year and post it to your story.",
+  'yr.hs': "See your results and post them to your story",
   'yr.hb': "See it",
   'yr.introT': "Shall we look back?",
   'yr.introS': "{name}, let's see what happened on the board this year.",
