@@ -11543,23 +11543,23 @@ html.theme-winter .wlb-page .lb-card.wk-gold { border-color: transparent !import
 .ew-row { padding: 6px 8px; gap: 8px; }
 
 /* ---- 2026-yil yakuni (#/yil): full-screen slides about the player's year. Transform and opacity only, so phones stay cool ---- */
-.yr { position: fixed; inset: 0; z-index: 60; overflow: hidden; background: linear-gradient(rgba(6, 12, 34, 0.34), rgba(6, 12, 34, 0.52) 30%, rgba(6, 12, 34, 0.4) 75%, rgba(6, 12, 34, 0.1)), url('../winter/bg-plain.webp') center / cover #0a1430; color: #f1efe9; font-family: 'DAMEO Lora', Georgia, serif; font-weight: 600; font-variant-numeric: lining-nums; -webkit-user-select: none; user-select: none; }
+.yr { position: fixed; inset: 0; z-index: 60; overflow: hidden; background: url('../yil/bg.webp') center bottom / cover #031c39; color: #f1efe9; font-family: 'DAMEO Lora', Georgia, serif; font-weight: 600; font-variant-numeric: lining-nums; -webkit-user-select: none; user-select: none; }
 .yr button { font: inherit; }
 .yr-snow { position: absolute; inset: 0; pointer-events: none; }
 .yr-snow i { position: absolute; top: -8px; width: var(--s); height: var(--s); border-radius: 50%; background: #fff; opacity: 0.7; animation: yr-snow linear infinite; }
 @keyframes yr-snow { to { transform: translate(22px, 104vh); } }
 .yr-bars { position: absolute; z-index: 3; top: calc(var(--tg-top, 0px) + 10px); left: 14px; right: 14px; display: flex; gap: 5px; }
-.yr-bars span { flex: 1; height: 3px; border-radius: 2px; overflow: hidden; background: #ffffff3d; }
+.yr-bars span { flex: 1; height: 3px; border-radius: 2px; overflow: hidden; background: #dfe6fb59; box-shadow: 0 0 0 1px #06102b73; }
 .yr-bars b { display: block; height: 100%; border-radius: 2px; background: #f3d28f; transform: scaleX(0); transform-origin: left; }
 .yr-bars .is-full b { transform: none; }
 .yr-bars .is-on b { animation: yr-bar 6s linear both; }
 html.app-paused .yr * { animation-play-state: paused !important; }
 @keyframes yr-bar { to { transform: none; } }
-.yr-x { position: absolute; z-index: 4; top: calc(var(--tg-top, 0px) + 22px); right: 10px; width: 44px; height: 44px; display: grid; place-items: center; border: 0; background: none; color: #f1efe9; font-size: 1.45rem !important; cursor: pointer; filter: drop-shadow(0 1px 4px #000a); }
+.yr-x { position: absolute; z-index: 4; top: calc(var(--tg-top, 0px) + 22px); right: 12px; width: 44px; height: 44px; display: grid; place-items: center; border: 1px solid #ffffff38; border-radius: 50%; background: #06102ba6; color: #f1efe9; font-size: 1.45rem !important; cursor: pointer; filter: drop-shadow(0 1px 4px #000a); }
 .yr-tap { position: absolute; z-index: 2; top: 0; bottom: 0; border: 0; padding: 0; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .yr-prev { left: 0; width: 30%; }
 .yr-next { right: 0; width: 70%; }
-.yr-in { position: absolute; inset: calc(var(--tg-top, 0px) + 66px) 0 calc(var(--tg-bottom, 0px) + 20px); max-width: 460px; margin: 0 auto; padding: 0 24px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; }
+.yr-in { position: absolute; inset: calc(var(--tg-top, 0px) + 66px) 0 calc(var(--tg-bottom, 0px) + 20vh); max-width: 460px; margin: 0 auto; padding: 0 24px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; }
 .yr-in > * { animation: yr-up 0.6s cubic-bezier(0.2, 0.8, 0.3, 1) both; }
 .yr-in > :nth-child(2) { animation-delay: 0.12s; }
 .yr-in > :nth-child(3) { animation-delay: 0.26s; }
@@ -11576,20 +11576,18 @@ html.app-paused .yr * { animation-play-state: paused !important; }
 .yr-lead { font-size: 1.35rem; line-height: 1.35; text-shadow: 0 1px 8px #040a1e; }
 .yr-sub { font-size: 1.12rem; line-height: 1.45; color: #dfe6fb; text-wrap: balance; text-shadow: 0 1px 8px #040a1e; }
 .yr-hint { margin-top: 34px; font-size: 0.95rem; color: #c9d3f0; text-shadow: 0 1px 6px #040a1e; }
-.yr-facts { list-style: none; margin-top: 22px !important; padding: 6px 20px; width: 100%; border-radius: 20px; border: 1px solid #e9c07480; background: #09123099; font-size: 1.05rem; line-height: 1.4; }
+.yr-facts { list-style: none; margin-top: 22px !important; padding: 6px 20px; width: 100%; border-radius: 20px; border: 1px solid #e9c07480; background: #091230c7; font-size: 1.05rem; line-height: 1.4; }
 .yr-facts li { padding: 11px 0; text-wrap: balance; }
 .yr-facts li + li { border-top: 1px solid #e9c07433; }
 .yr-facts b { color: #f3d28f; }
-.yr-score { display: grid; grid-template-columns: 1fr auto 1fr; align-items: start; gap: 8px; width: 100%; margin: 18px 0; padding: 14px 16px 16px; border-radius: 22px; border: 1px solid #e9c07480; background: #09123099; }
+.yr-score { display: grid; grid-template-columns: 1fr auto 1fr; align-items: start; gap: 8px; width: 100%; margin: 18px 0; padding: 14px 16px 16px; border-radius: 22px; border: 1px solid #e9c07480; background: #091230c7; }
 .yr-score span { min-width: 0; display: grid; gap: 2px; font-size: 1rem; }
 .yr-score em { font-style: normal; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .yr-score b, .yr-score i { font: 700 4rem / 1.1 'DAMEO Serif', Georgia, serif; }
 .yr-score i { font-size: 3rem; line-height: 1.35; color: #f3d28f; }
-.yr-wreath { position: relative; width: min(62vw, 250px, 34vh); display: grid; place-items: center; margin: 6px 0; }
-.yr-wreath img { width: 100%; height: auto; }
-.yr-wreath .yr-piece { position: absolute; width: 54%; top: 50%; left: 50%; transform: translate(-50%, -44%); }
+.yr-emblem { width: min(68vw, 280px, 36vh); height: auto; margin: 6px 0; filter: drop-shadow(0 10px 26px #000a); }
 .yr-mid { gap: 18px; }
-.yr-card { gap: 10px; }
+.yr-card { gap: 10px; bottom: calc(var(--tg-bottom, 0px) + 18px); }
 .yr-pic { flex: 1; min-height: 0; aspect-ratio: 9 / 16; max-width: 100%; display: grid; place-items: center; border-radius: 18px; overflow: hidden; border: 1.5px solid #e6c078; background: #0a1430; box-shadow: 0 14px 40px #000a; }
 .yr-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .yr-in .nyc-go { flex: none; max-width: 380px; font-family: 'DAMEO Lora', Georgia, serif; font-size: 1.2rem; }

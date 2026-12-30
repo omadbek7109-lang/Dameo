@@ -7,7 +7,7 @@ import { navigate } from '../router.tsx';
 import { referralLink, referralOverview } from '../services/referral.ts';
 import { appActive, botUsername, DAMEO_BOT, haptic, tg } from '../services/telegram.ts';
 import {
-  canDownload, canStory, downloadStory, drawStory, loadRecap, markRecapSeen, openStory, peakLevel, recapLink, shareRecap, storyStats, titleOf, uploadStory, winPct, YR_MIN_GAMES,
+  canDownload, canStory, downloadStory, drawStory, emblemOf, loadRecap, markRecapSeen, openStory, peakLevel, recapLink, shareRecap, storyStats, titleOf, uploadStory, winPct, YR_MIN_GAMES,
   type YearRecap as Recap,
 } from '../services/yearRecap.ts';
 
@@ -270,10 +270,7 @@ export function YearRecap() {
         {step === 'title' && (
           <>
             <p className="yr-lead">{t('yr.titleA')}</p>
-            <span className="yr-wreath">
-              <img src="winter/wreath.webp" alt="" width={260} height={263} />
-              <img className="yr-piece" src="boards/v6/coin-stone.webp" alt="" />
-            </span>
+            <img className="yr-emblem" src={emblemOf(r)} alt="" width={420} height={420} />
             <h1 className="yr-h yr-big">{title}</h1>
             <p className="yr-sub">
               {t(`yr.w.${titleOf(r)}` as TKey, { streak: r.streak, pct: winPct(r), games: num(r.games), opponents: num(r.opponents) })}
