@@ -8322,8 +8322,6 @@ html.calm .pfx-orbit, html.calm .pfx-breath, html.calm .pfx-sheen { display: non
   display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 8px; border-radius: 999px; font-size: 0.7rem; font-weight: 700; white-space: nowrap;
   color: rgba(225, 215, 255, 0.92); background: rgba(16, 8, 52, 0.55); border: 1px solid rgba(170, 140, 255, 0.5);
 }
-.pf2-idchip { cursor: pointer; font-family: inherit; letter-spacing: 0.02em; }
-.pf2-idchip svg { font-size: 0.8rem; opacity: 0.85; }
 .pf2-chips .level-badge { height: 22px; font-size: 0.72rem; }
 .pf2-online { align-self: flex-start; }
 .pf2-online.is-on { color: #86efac; border-color: rgba(74, 222, 128, 0.55); background: rgba(20, 83, 45, 0.45); }
@@ -8450,7 +8448,6 @@ img.league-shield { object-fit: contain; }
 .pf2-chips { flex-wrap: nowrap; min-width: 0; }
 .pf2-chips2 { flex-wrap: wrap; row-gap: 4px; }
 .pf2-chips .level-badge { flex: none; }
-.pf2-idchip { min-width: 0; overflow: hidden; }
 .pf2-title { display: inline-flex; min-width: 0; }
 .pf2-title .pt { height: 22px; padding: 0 8px; font-size: 0.66rem; white-space: nowrap; }
 .pf2-strip { margin-top: 8px; padding: 6px 2px; }
