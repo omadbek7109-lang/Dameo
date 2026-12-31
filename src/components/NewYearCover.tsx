@@ -5,7 +5,7 @@ import { navigate } from '../router.tsx';
 import { fairOpen } from '../services/fair.ts';
 import { myOpenGame } from '../services/online.ts';
 import { readJSON, writeJSON } from '../services/localStore.ts';
-import { nyBoxSeason, nyCached, nyCoverDue, nyCoverKind, nyCoverSeen, nyMyBox, NY_COVER_OPEN_KEY, NY_EVENT, NY_OPENS_AT } from '../services/newYearBox.ts';
+import { nyBoxSeason, nyCached, nyCoverSeen, nyMyBox, NY_COVER_OPEN_KEY, NY_EVENT, NY_OPENS_AT } from '../services/newYearBox.ts';
 
 const ART = 'quti/cover-3.webp';
 
@@ -34,8 +34,8 @@ type Kind = 'new' | 'send' | 'open';
 let checked = false; // the box is read once per app start for the badge, later only when the window is due
 
 /**
- * 🎁 The New Year box window on the Arena (the owner's art). At most once in 5 hours, whatever the player did with it:
- * no box yet → create one; a box with fewer than 3 letters → send the link. Once more when the player's box opens.
+ * 🎁 The New Year box window on the Arena (the owner's art). Only once, when the player's box opens (31 Dec, 23:59).
+ * The reminders before it (create a box / send the link, every 5 hours) were taken off by the owner on 31 Dec 2026.
  */
 export function NewYearCover({ home }: { home: boolean }) {
   const { t } = useI18n();
@@ -54,13 +54,13 @@ export function NewYearCover({ home }: { home: boolean }) {
     const now = Date.now();
     if (!home || !known || !nyBoxSeason(now)) return;
     const opened = now >= NY_OPENS_AT;
-    const due = !fairOpen(now) && (opened ? !readJSON<boolean>(OPEN_KEY, false) : nyCoverDue(now)); // the Winter Fair window goes first
+    const due = !fairOpen(now) && opened && !readJSON<boolean>(OPEN_KEY, false); // the Winter Fair window goes first
     if (checked && !due) return;
     checked = true;
     let alive = true;
     void (async () => {
       const b = await nyMyBox();
-      const k: Kind | null = !due ? null : b.open ? (b.code ? 'open' : null) : nyCoverKind(b, played);
+      const k: Kind | null = due && b.open && b.code ? 'open' : null;
       if (!k || !alive) return;
       if (mode === 'live' && (await myOpenGame())) return; // a game is waiting: do not stand in the way
       const im = new Image();
