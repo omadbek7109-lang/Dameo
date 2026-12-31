@@ -1881,6 +1881,7 @@ export const uz = {
   'nyb.t2': "nima tilaydi?",
   'nyb.sub': "Quti yarating, havolani yuboring. Maktublar 31-dekabr 23:59 da ochiladi.",
   'nyb.btn': "Ochish",
+  'nys.hi': "Yangi yilingiz muborak!",
   'nyb.coverT': "Yangi yil qutisi",
   'nyb.coverS': "Do'stlaringiz sizga tilak yozadi.\n31-dekabr 23:59 da ochiladi!",
   'nyb.coverB': "Quti yaratish",

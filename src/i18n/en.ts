@@ -1883,6 +1883,7 @@ export const en: Record<TKey, string> = {
   'nyb.t2': "friends wish you?",
   'nyb.sub': "Create a box and send the link. The letters open on 31 December at 23:59.",
   'nyb.btn': "Open",
+  'nys.hi': "Happy New Year!",
   'nyb.coverT': "New Year box",
   'nyb.coverS': "Your friends write you wishes.\nThey open on 31 December, 23:59!",
   'nyb.coverB': "Create a box",
