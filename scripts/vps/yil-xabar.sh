@@ -67,7 +67,7 @@ def text(games): return ("✨ <b>2026-yilingiz tayyor!</b>\n\n"
     + ("\n\n💌 <i>Maktub qutilari bugun 23:59 da ochiladi. Yaqinlaringiz yozib ulgursin!</i>" if box() else ""))
 # (the "?x=" matters: Telegram adds its own data to the address after it)
 def keys(style): return {'inline_keyboard': [[{'text': "✨ Yilimni ko'rish", 'web_app': {'url': APP + '#/yil?x=1'}, **({'style': 'success'} if style else {})}]]
-    + ([[{'text': '💌 Maktub qutim', 'url': 'https://t.me/Dameo_game?startapp=quti'}]] if box() else [])}
+    + ([[{'text': '💌 Qutimni ochish', 'url': 'https://t.me/Dameo_game?startapp=quti', **({'style': 'danger'} if style else {})}]] if box() else [])}
 def games(ids): return {int(a): int(b) for a, b in (x.split('|') for x in sql("select tg_id, (public._year_recap(id)->>'games') from profiles where tg_id in (" + ','.join(map(str, ids)) + ')').split('\n') if x)}
 def post(body):
     req = urllib.request.Request(f'{API}/bot{TOKEN}/sendMessage', json.dumps(body).encode(), {'Content-Type': 'application/json'})
