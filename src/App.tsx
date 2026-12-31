@@ -16,7 +16,6 @@ import { NewYearBox } from './pages/NewYearBox.tsx';
 import { YearRecap } from './pages/YearRecap.tsx';
 import { YearRecapOpener } from './components/YearRecapOpener.tsx';
 import { NewYearCover } from './components/NewYearCover.tsx';
-import { NewYearSalute } from './components/NewYearSalute.tsx';
 import { Friends } from './pages/Friends.tsx';
 import { Game } from './pages/Game.tsx';
 import { Home } from './pages/Home.tsx';
@@ -54,17 +53,6 @@ function NotFound() {
 }
 
 export function App() {
-  const [up, setUp] = useState(false); // the intro is over
-  const { path } = useRoute();
-  return (
-    <>
-      <Shell onUp={setUp} />
-      {up && <NewYearSalute busy={path.startsWith('/game') || path.startsWith('/event/')} />}
-    </>
-  );
-}
-
-function Shell({ onUp }: { onUp: (up: boolean) => void }) {
   // Winter Season 02 look (1 Dec – 10 Jan); outside the dates the usual purple DAMEO
   useEffect(() => {
     document.documentElement.classList.toggle('theme-winter', isWinter());
@@ -99,10 +87,6 @@ function Shell({ onUp }: { onUp: (up: boolean) => void }) {
     };
   }, []);
   const introDone = minTime && artReady;
-
-  useEffect(() => {
-    if (ready && introDone) onUp(true);
-  }, [ready, introDone, onUp]);
 
   // the boot copy of the intro (index.html) goes away once the app has drawn its own (identical) intro
   useEffect(() => {

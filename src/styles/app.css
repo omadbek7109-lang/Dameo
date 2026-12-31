@@ -11618,11 +11618,3 @@ html .wn-notices > .page.page { width: auto; max-width: none; margin: 0; padding
 .lvg button { min-height: 50px; padding: 0 16px; border-radius: 16px; font: inherit; font-weight: 700; cursor: pointer; }
 .lvg-stay { border: 0; background: linear-gradient(#f7e4b4, #dcb569 55%, #c5974a); color: #2b1b05; }
 .lvg-go { border: 1px solid #ff8d8d73; background: #ff5a5a1f; color: #ffb4b4; }
-
-/* 🎆 New Year fireworks over the app for ~11 s; touches go through */
-.nys { position: fixed; inset: 0; z-index: 390; pointer-events: none; background: linear-gradient(#030818f0, #030818e6 55%, #0308188c); animation: nys-veil 11.5s linear both; }
-.nys canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-.nys p { position: absolute; left: 0; right: 0; top: calc(30% + min(82vw, 420px) * 0.17 + 16px); margin: 0; padding: 0 16px 0.2em; text-align: center; font: italic 700 clamp(22px, 7.4vw, 40px) / 1.2 'DAMEO Lora', Georgia, serif; color: #ffe3a4; text-shadow: 0 2px 14px #071226, 0 0 26px #ffc65a73; animation: nys-hi 6.6s 3.7s ease both; }
-@keyframes nys-veil { 0%, 100% { opacity: 0; } 5%, 88% { opacity: 1; } }
-@keyframes nys-hi { 0% { opacity: 0; transform: translateY(14px) scale(0.94); } 12%, 86% { opacity: 1; transform: none; } 100% { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .nys, .nys p { animation: none; } }
