@@ -20,6 +20,8 @@ export const LEGEND_ART_BY_ID: Record<string, { src: string; cx: number; cy: num
   '959f198e-739f-4a25-a714-4e628fb819aa': { src: 'frames/afsona-nazir.webp', cx: 0.5007, cy: 0.4949, r: 0.303 },
   // TRONY: ruby and gold (shows by itself once he reaches Level 100)
   'b7f78b24-82db-42d1-8017-1d4d26f80310': { src: 'frames/afsona-trony.webp', cx: 0.5007, cy: 0.4949, r: 0.303 },
+  // Xurshid: turquoise (feruza) and gold
+  'a3d80120-d934-49cb-8810-fbdd02fbad60': { src: 'frames/afsona-xurshid.webp', cx: 0.5007, cy: 0.4949, r: 0.303 },
 };
 
 export interface LegendEntry {
