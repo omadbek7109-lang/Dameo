@@ -56,12 +56,18 @@ def sql(q):
     if r.returncode: raise SystemExit('✗ baza: ' + r.stderr.strip()[:300])
     return r.stdout.strip()
 lit = lambda s: "'" + str(s).replace("'", "''") + "'"
+# until 23:00 on 31 December the message also reminds of the New Year box, with a second button
+def box():
+    now = datetime.now(timezone(timedelta(hours=5)))
+    return now.date() == date(2026, 12, 31) and now.hour < 23
 def text(games): return ("✨ <b>2026-yilingiz tayyor!</b>\n\n"
     + (f"Bu yil DAMEO'da <b>{games} ta o'yin</b> o'ynadingiz. " if games else "")
     + "Nechtasida yutdingiz, kim bilan eng ko'p uchrashdingiz va qanday unvon oldingiz?\n\n"
-    "📸 Natijangizni ko'ring va storyga qo'ying")
+    "📸 Natijangizni ko'ring va storyga qo'ying, do'stlaringiz ham ko'rsin"
+    + ("\n\n💌 <i>Maktub qutilari bugun 23:59 da ochiladi. Yaqinlaringiz yozib ulgursin!</i>" if box() else ""))
 # (the "?x=" matters: Telegram adds its own data to the address after it)
-def keys(style): return {'inline_keyboard': [[{'text': "✨ Yilimni ko'rish", 'web_app': {'url': APP + '#/yil?x=1'}, **({'style': 'success'} if style else {})}]]}
+def keys(style): return {'inline_keyboard': [[{'text': "✨ Yilimni ko'rish", 'web_app': {'url': APP + '#/yil?x=1'}, **({'style': 'success'} if style else {})}]]
+    + ([[{'text': '💌 Maktub qutim', 'url': 'https://t.me/Dameo_game?startapp=quti'}]] if box() else [])}
 def games(ids): return {int(a): int(b) for a, b in (x.split('|') for x in sql("select tg_id, (public._year_recap(id)->>'games') from profiles where tg_id in (" + ','.join(map(str, ids)) + ')').split('\n') if x)}
 def post(body):
     req = urllib.request.Request(f'{API}/bot{TOKEN}/sendMessage', json.dumps(body).encode(), {'Content-Type': 'application/json'})
