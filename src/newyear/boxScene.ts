@@ -137,7 +137,7 @@ p{margin:0;font-size:clamp(13px,min(calc(var(--ch,7px)*2.2),calc(var(--cw,4px)*4
 #wait{position:absolute;inset:0;z-index:8;display:grid;place-content:center;justify-items:center;gap:14px;padding:26px;text-align:center;background:#071226d9}
 #wait i{width:38px;height:38px;border-radius:50%;border:3px solid #f0cf8c44;border-top-color:#f0cf8c;animation:spin 1s linear infinite}@keyframes spin{to{transform:rotate(1turn)}}
 #wait p{font-size:17px;max-width:30ch}#wait button{min-height:46px;padding:0 26px;border-radius:24px;border:1px solid #c99f5c;color:var(--gold);font-weight:700}
-.rep{position:absolute;right:11%;bottom:11%;min-height:40px;font-size:13px;color:#7a6255;text-decoration:underline;text-underline-offset:3px}
+.rep{position:absolute;right:11%;bottom:11%;min-height:40px;font-size:13px;color:#7a6255;text-decoration:underline;text-underline-offset:3px}.rep:disabled{text-decoration:none;opacity:.7;cursor:default}
 #test{position:absolute;z-index:9;left:50%;bottom:3px;transform:translateX(-50%);padding:6px 14px;border-radius:18px;background:#0c1936d0;border:1px dashed #c99f5c;font:600 13px/1.2 Lora,serif;color:var(--gold)}
 @media(max-height:560px){.div{display:none}}
 `;
@@ -228,7 +228,9 @@ const count=()=>{$('n').textContent=mine?.count??0;$('m').textContent=all().leng
 function fitLetter(f){const p=$('let').querySelector('p'),run=()=>{if(dead||$('let').hidden)return;const c=getComputedStyle($('let')),room=$('let').clientHeight-parseFloat(c.paddingTop)-parseFloat(c.paddingBottom)-$('let').querySelector('small').offsetHeight-14;
  for(let z=f.r;z>=11;z-=.5){p.style.font=`${f.w} ${z}px/1.25 ${f.f}`;if(p.offsetHeight<=room)break}};
  run();document.fonts?.load?.(`${f.w} 20px ${f.f.split(',')[0]}`).then(run,()=>{})}
-function letterText(){const l=all()[st.at],txt=l.body||t.hidden,w=l.from;$('let').querySelector('p').innerHTML='';const words=txt.split(/\s+/),gap=Math.min(.07,2.2/words.length);words.forEach((w,k)=>{const i=document.createElement('i');i.textContent=w;i.style.animationDelay=.25+k*gap+'s';$('let').querySelector('p').append(i,' ')});$('let').querySelector('small').textContent=w||t.secret;fitLetter(FONTS[l.style]??FONTS[0]);}
+/* shikoyat maktubni o'chirmaydi: u qutida qoladi, faqat tugma o'zgaradi */
+function repText(){const r=!!all()[st.at]?.rep;$('rep').textContent=r?t.repDone:t.report;$('rep').disabled=r}
+function letterText(){repText();const l=all()[st.at],txt=l.body||t.hidden,w=l.from;$('let').querySelector('p').innerHTML='';const words=txt.split(/\s+/),gap=Math.min(.07,2.2/words.length);words.forEach((w,k)=>{const i=document.createElement('i');i.textContent=w;i.style.animationDelay=.25+k*gap+'s';$('let').querySelector('p').append(i,' ')});$('let').querySelector('small').textContent=w||t.secret;fitLetter(FONTS[l.style]??FONTS[0]);}
 function letter(){const L=all();$('cnt').textContent=`${st.at+1} / ${L.length}`;$('seald').hidden=st.shown;$('let').hidden=!st.shown;if(st.shown&&!$('let').querySelector('p').childNodes.length)letterText();if(!st.shown)$('let').querySelector('p').textContent='';$('next').hidden=!st.shown;$('next').textContent=st.at+1<L.length?t.next:t.again}
 function show(v){st.view=v;$('toast').classList.remove('show');for(const k of['box','write','open'])$('v-'+k).hidden=k!=v;mask(false);
  if(v=='write'){$('sent').hidden=true;$('sheet').hidden=false;$('sheet').classList.remove('gone');$('v-write').classList.remove('done');$('v-write').querySelector('.wh').hidden=false}
@@ -365,7 +367,7 @@ $('openb').onclick=$('burst').onclick=()=>{if(!all().length)return o.exit();if(!
 $('seald').onclick=unseal;$('next').onclick=following;
 
 every(clock,1000);
-$('rep').onclick=async()=>{const l=all()[st.at];if(busy||!l)return;try{await o.api.report(l.id)}catch(e){return toast(errText(e))}mine.letters.splice(st.at,1);mine.count--;toast(t.reported);if(!all().length)return o.exit();st.at=(st.at-1+all().length)%all().length;following()};
+$('rep').onclick=async()=>{const l=all()[st.at];if(busy||!l||l.rep)return;try{await o.api.report(l.id)}catch(e){return toast(errText(e))}if(dead)return;l.rep=true;if(all()[st.at]===l)repText();toast(t.reported)};
 if($('test'))$('test').onclick=async()=>{mask(true);try{const b=await o.preview();if(dead)return;if(!b.letters?.length){mask(false);return toast(t.testNone)}mine=b;st.opened=st.shown=false;st.at=0;testing=true;show('open')}catch(e){mask(false);toast(errText(e))}};
 function back(){if(testing){testing=false;party=1+party%3;play(0);return load()}o.exit()}
 

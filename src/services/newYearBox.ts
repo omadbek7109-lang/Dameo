@@ -22,6 +22,8 @@ export interface NyLetter {
   from: string | null;
   /** the handwriting the author picked, 0–3 (boxScene FONTS) */
   style: number;
+  /** the owner reported it; it stays in the box (0096) */
+  rep: boolean;
 }
 export interface NyBox {
   code: string | null;
@@ -85,7 +87,7 @@ function box(r: any): NyBox {
     count: Number(r?.count ?? 0),
     open: r?.open === true,
     letters: Array.isArray(r?.letters)
-      ? r.letters.map((l: any) => ({ id: Number(l.id), body: isBlockedText(String(l.body)) ? '' : String(l.body), from: l.from ?? null, style: Number(l.style ?? 0) }))
+      ? r.letters.map((l: any) => ({ id: Number(l.id), body: isBlockedText(String(l.body)) ? '' : String(l.body), from: l.from ?? null, style: Number(l.style ?? 0), rep: l.rep === true }))
       : null,
     opensAt: Date.parse(r?.opens_at) || NY_OPENS_AT,
     skew: (Date.parse(r?.now) || Date.now()) - Date.now(),
