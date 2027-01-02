@@ -6,9 +6,14 @@
  * Window, prices and "already owned" are checked on the server.
  */
 import { backendConfigured } from './config.ts';
-import type { FairOffer } from './fair.ts';
 import { db, getSession } from './supabase.ts';
 import { tg } from './telegram.ts';
+
+/** a fair item, or a profile picture (services/avatars.ts): both are sold by the same order system */
+export interface Buyable {
+  kind: 'board' | 'frame' | 'piece' | 'avatar';
+  id: string;
+}
 
 const live = () => backendConfigured && !!getSession()?.access_token;
 
@@ -23,7 +28,7 @@ function reason(msg: string): FairBuyError {
   return 'failed';
 }
 
-export async function buyFairCoins(o: FairOffer): Promise<FairBuyResult> {
+export async function buyFairCoins(o: Buyable): Promise<FairBuyResult> {
   if (!live()) return fail('failed');
   try {
     await db.rpc('fair_buy', { p_kind: o.kind, p_id: o.id });
@@ -33,9 +38,9 @@ export async function buyFairCoins(o: FairOffer): Promise<FairBuyResult> {
   }
 }
 
-const owns = (o: FairOffer) => db.rpc<string[]>('fair_mine').then((l) => l.includes(`${o.kind}:${o.id}`));
+const owns = (o: Buyable) => db.rpc<string[]>('fair_mine').then((l) => l.includes(`${o.kind}:${o.id}`));
 
-export async function buyFairStars(o: FairOffer, lang: 'uz' | 'en'): Promise<FairBuyResult> {
+export async function buyFairStars(o: Buyable, lang: 'uz' | 'en'): Promise<FairBuyResult> {
   if (!tg?.openInvoice || !live()) return fail('no_telegram');
   const inv = await db
     .invokeFunction<{ ok: boolean; link?: string; error?: string }>('payments', { action: 'fair', kind: o.kind, id: o.id, lang })

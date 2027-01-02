@@ -117,7 +117,7 @@ Deno.serve(async (req) => {
   if (body?.action === 'fair') {
     const kind = String(body.kind ?? '');
     const id = String(body.id ?? '');
-    if (!/^(piece|board|frame)$/.test(kind) || !/^[a-z0-9-]{2,40}$/.test(id)) return json({ ok: false, error: 'bad-item' }, 400);
+    if (!/^(piece|board|frame|avatar)$/.test(kind) || !/^[a-z0-9-]{2,40}$/.test(id)) return json({ ok: false, error: 'bad-item' }, 400);
     const { data: order, error } = await admin.rpc('fair_order_create', { p_user: uid, p_kind: kind, p_id: id });
     if (error || !order) {
       const msg = error?.message ?? '';
@@ -125,9 +125,12 @@ Deno.serve(async (req) => {
     }
     const en = body.lang === 'en';
     const what = en ? { piece: '3D pieces', board: 'board', frame: 'avatar frame' }[kind] : { piece: '3D donalar', board: 'doska', frame: 'avatar ramkasi' }[kind];
-    const title = `❄️ ${en ? order.name_en : order.name_uz}`.slice(0, 32);
+    const ava = kind === 'avatar'; // profile pictures (0103): always on sale, not a part of the fair
+    const title = `${ava ? '🖼' : '❄️'} ${en ? order.name_en : order.name_uz}`.slice(0, 32);
     const board = en ? order.board_en : order.board_uz;
-    const description = en
+    const description = ava
+      ? (en ? 'DAMEO: a picture for your profile. Yours forever.' : "DAMEO: profilingiz uchun avatar. Abadiy sizniki bo'ladi.")
+      : en
       ? `DAMEO Winter Fair: ${what}${board ? ` + the "${board}" board as a gift` : ''}. Yours forever.`
       : `DAMEO Qishki yarmarka: ${what}${board ? ` + "${board}" doskasi sovg'a` : ''}. Abadiy sizniki bo'ladi.`;
     const link = await botApi(token, 'createInvoiceLink', {

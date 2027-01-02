@@ -24,6 +24,7 @@ import { Play } from './pages/Play.tsx';
 import { Profile } from './pages/Profile.tsx';
 import { Settings } from './pages/Settings.tsx';
 import { Shop } from './pages/Shop.tsx';
+import { Avatars } from './pages/Avatars.tsx';
 import { Inventory } from './pages/Inventory.tsx';
 import { Wallet } from './pages/Wallet.tsx';
 import { Referral } from './pages/Referral.tsx';
@@ -139,6 +140,9 @@ export function App() {
       break;
     case 'shop':
       page = <Shop />;
+      break;
+    case 'avatar':
+      page = <Avatars />;
       break;
     case 'inventory':
       page = <Inventory />;

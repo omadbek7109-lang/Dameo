@@ -6,6 +6,7 @@ import { backendConfigured } from '../services/config.ts';
 import { BadgeArt, NameEmoji, PassFrame, ProfileBg, TitleTag, useWorn } from '../components/PassArt.tsx';
 import { LuCamera, LuChartColumn, LuCheck, LuChevronRight, LuCrown, LuGamepad2, LuHistory, LuImage, LuLayers, LuLoader, LuPencil, LuSettings, LuShare2, LuShieldCheck, LuTrophy, LuUsers, LuX, LuFootprints } from 'react-icons/lu';
 import { useAuth } from '../auth/AuthProvider.tsx';
+import { useAvatarsOn } from '../services/avatars.ts';
 import { Avatar, LevelBadge, isPhoto } from '../components/Avatar.tsx';
 import { Modal } from '../components/Modal.tsx';
 import { RatingChart } from '../components/RatingChart.tsx';
@@ -92,6 +93,7 @@ function weekDelta(rating: number, history: RatingPoint[]): number | undefined {
 const S3_TILE: Record<string, string> = { inv: 's3/menu/inventory.webp', friends: 's3/profile/rivals.webp', titles: 's3/profile/legend.webp' };
 
 function ProfileView({ view }: { view: View }) {
+  const avatarsOn = useAvatarsOn();
   const { t, num, relative, lang } = useI18n();
   const { mode } = useAuth();
   const { toast } = useToast();
@@ -170,6 +172,11 @@ function ProfileView({ view }: { view: View }) {
             <PassFrame id={worn.frame} size={avSize}>
               <Avatar name={p.username} seed={p.avatar} size={avSize} online={isMod ? undefined : online} ring={rank === 1 ? 'gold' : undefined} userId={p.id} />
             </PassFrame>
+            {own && avatarsOn && (
+              <button type="button" className="pf2-ava-btn" onClick={() => navigate('/avatar')} aria-label={t('ava.title')}>
+                <LuCamera />
+              </button>
+            )}
           </div>
           {/* mockup: three compact rows — name (+ emoji, badge) · level · online + title */}
           <div className="pf2-id">
@@ -372,6 +379,7 @@ function EditProfile({ open, onClose, player }: { open: boolean; onClose: () => 
   const [preview, setPreview] = useState<string | null>(null);
   const [err, setErr] = useState<TKey | null>(null);
   const [busy, setBusy] = useState(false);
+  const avatarsOn = useAvatarsOn();
 
   useEffect(() => {
     if (open) {
@@ -430,6 +438,11 @@ function EditProfile({ open, onClose, player }: { open: boolean; onClose: () => 
       <form onSubmit={submit} className="form" noValidate>
         <div className="edit-photo">
           <Avatar name={name || '?'} seed={shown} size={88} />
+          {avatarsOn && (
+            <button type="button" className="btn btn-primary btn-sm" onClick={() => (onClose(), navigate('/avatar'))}>
+              {t('ava.choose')}
+            </button>
+          )}
           {/* No picture can be set here for now (Jan 2027): only a colour. Pictures set earlier stay until the player picks a colour. */}
         </div>
         <fieldset className="fieldset">

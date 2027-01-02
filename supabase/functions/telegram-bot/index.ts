@@ -158,8 +158,15 @@ Deno.serve(async (req) => {
     });
     if (error) return new Response('retry', { status: 500 });
     const en = msg.from?.language_code?.startsWith('en');
-    const r = data as { ok: boolean; duplicate?: boolean; name_uz?: string; name_en?: string };
-    if (r?.ok && !r.duplicate) {
+    const r = data as { ok: boolean; duplicate?: boolean; name_uz?: string; name_en?: string; kind?: string };
+    if (r?.ok && !r.duplicate && r.kind === 'avatar') {
+      // a profile picture (0103)
+      await tg(token, 'sendMessage', {
+        chat_id: msg.chat.id,
+        text: en ? `🖼 “${r.name_en}” is yours forever!` : `🖼 «${r.name_uz}» abadiy sizniki!`,
+        reply_markup: { inline_keyboard: [[{ text: en ? '🖼 My pictures' : '🖼 Avatarlarim', web_app: { url: `${WEBAPP_URL}#/avatar` } }]] },
+      });
+    } else if (r?.ok && !r.duplicate) {
       await tg(token, 'sendMessage', {
         chat_id: msg.chat.id,
         text: en ? `❄️ “${r.name_en}” is yours forever! Open the fair and wear it.` : `❄️ «${r.name_uz}» abadiy sizniki! Yarmarkani ochib, kiyib oling.`,

@@ -16,6 +16,7 @@ import { GiftShop } from '../components/GiftShop.tsx';
 import { WinterFair } from '../components/WinterFair.tsx';
 import { fairState } from '../services/fair.ts';
 import { boardStock, limitedStock, coins, equipItem, itemDesc, itemName, newKey, pricingSettings, shopBuy, shopCatalog, wearBought, type BoardStock, type Catalog, type ShopItem } from '../services/shop.ts';
+import { useAvatarsOn } from '../services/avatars.ts';
 import { registerSkins } from '../services/skins.ts';
 import { SbError } from '../services/supabase.ts';
 import { haptic } from '../services/telegram.ts';
@@ -25,6 +26,7 @@ const COLLECTION_ORDER = ['football', 'signature', 'classic', 'girls', 'boys', '
 
 /** DAMEO Shop: categories, collections, previews, buying with DAMEO Coins and equipping. */
 export function Shop() {
+  const avatarsOn = useAvatarsOn();
   const { t, lang } = useI18n();
   const route = useRoute();
   const { signedIn, mode } = useAuth();
@@ -93,6 +95,18 @@ export function Shop() {
           </div>
         )}
       </div>
+
+      {avatarsOn && cat !== 'fair' && (
+        <button type="button" className="ava-promo" onClick={() => navigate('/avatar')}>
+          {['ice', 'boss', 'shade', 'fire'].map((id) => (
+            <img key={id} src={`ava/${id}-s.webp`} alt="" />
+          ))}
+          <span>
+            <b>{t('ava.promo')}</b>
+            <small>{t('ava.promoSub')}</small>
+          </span>
+        </button>
+      )}
 
       <div className="chip-tabs" role="tablist" aria-label={t('shop.categories')}>
         {fairOn && (

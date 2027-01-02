@@ -12051,3 +12051,42 @@ html.achat-typing .achat-mods { display: none; }
 }
 /* messages go to the top while such a window is open: at the bottom they covered its button */
 body:has(.modal .buy-bar) .toasts { bottom: auto; top: calc(10px + max(var(--tg-top, 0px), env(safe-area-inset-top, 0px))); }
+/* 🖼 Ready-made profile pictures (#/avatar) */
+.ava-head { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+.ava-head .h1 { flex: 1; margin: 0; }
+.ava-pair, .ava-card, .ava-promo { display: block; width: 100%; padding: 0; overflow: hidden; text-align: left; color: #fff; cursor: pointer; border: 1.5px solid transparent; border-radius: 20px; background: linear-gradient(180deg, #0f2440, #081222) padding-box, linear-gradient(110deg, #6cc6ff, #dcecff 45%, #ffd2a4 58%, #ff7a2a) border-box; }
+.ava-pair-art { display: grid; grid-template-columns: 1fr 1fr; }
+.ava-pair-art img, .ava-card img, .ava-buy-art img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; }
+.ava-pair-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; }
+.ava-pair-foot b { display: block; font-size: 1.12rem; }
+.ava-pair-foot small, .ava-look small, .ava-promo small { color: #bcd0ec; font-size: 0.82rem; }
+.ava-price { flex: none; padding: 6px 13px; border-radius: 99px; font-weight: 800; white-space: nowrap; background: #a3401a; }
+.ava-have { display: inline-flex; align-items: center; gap: 5px; flex: none; font-weight: 700; color: #9fdcff; }
+.ava-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+.ava-card { border-color: rgba(120, 190, 245, 0.4); background: #0b1a30; }
+.ava-card:active, .ava-pair:active { transform: scale(0.985); }
+.ava-card-foot { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 50px; padding: 8px 10px 8px 12px; }
+.ava-card-foot b { font-size: 0.9rem; line-height: 1.2; }
+.ava-card-foot small { flex: none; color: #9fdcff; font-weight: 700; }
+.ava-card-foot .ava-price { padding: 4px 9px; font-size: 0.86rem; }
+.ava-on { flex: none; width: 22px; height: 22px; color: #6fe3a1; }
+.ava-h2 { margin: 22px 0 10px; font-size: 1.1rem; }
+.ava-mine { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px 6px; }
+.ava-mine button { display: grid; justify-items: center; align-content: start; gap: 6px; padding: 0; border: 0; background: none; color: #cfe0f8; font-size: 0.76rem; line-height: 1.2; text-align: center; cursor: pointer; }
+.ava-mine .avatar { outline: 2px solid transparent; outline-offset: 3px; }
+.ava-mine .is-on .avatar { outline-color: #6fe3a1; }
+.ava-buy { display: grid; gap: 12px; }
+.ava-buy .small { margin: 0; text-align: center; }
+.ava-buy-art { width: min(100%, 300px); margin: 0 auto; }
+.ava-buy-art.is-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; }
+.ava-buy-art button { display: block; width: 100%; padding: 0; overflow: hidden; border: 2px solid transparent; border-radius: 18px; background: none; }
+.ava-buy-art button.is-on { border-color: #fff; }
+.ava-look { display: flex; align-items: center; gap: 14px; min-height: 84px; padding: 6px 16px; border-radius: 16px; background: rgba(3, 10, 24, 0.55); }
+.ava-look b { display: block; }
+.ava-look .pf { flex: none; margin: 8px; }
+.ava-promo { display: flex; align-items: center; margin: 0 0 12px; padding: 10px 12px; }
+.ava-promo img { width: 44px; height: 44px; margin-right: -12px; border-radius: 50%; border: 2px solid #0b1a30; }
+.ava-promo span { margin-left: 24px; }
+.ava-promo b { display: block; }
+.pf2-ava-btn { position: absolute; right: -6px; bottom: -6px; z-index: 5; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 2px solid #0b1a30; border-radius: 50%; color: #fff; background: #1c6db0; cursor: pointer; }
+.pf2-ava-btn::after { content: ''; position: absolute; inset: -8px; }

@@ -8,6 +8,7 @@ import { isArtFrame, type FrameId } from '../services/frames.ts';
 import { PassFrame } from './PassArt.tsx';
 import { PrestigeBadge } from './PrestigeBadge.tsx';
 import { legendOf } from '../services/legends.ts';
+import { avatarIdOf, avatarImg } from '../services/avatars.ts';
 
 /** DAMEO Pass frames are 'f-…'; shop frames are 'dameo', 'champion' and the art slugs */
 const isPassFrame = (f: string | null | undefined): f is string => !!f && f.startsWith('f-');
@@ -40,7 +41,9 @@ export function Avatar({ name, seed, size = 40, online, ring, className = '', us
   const [broken, setBroken] = useState(false);
   const frames = useFrames();
   const fr = frame !== undefined ? frame : (frames?.frameOf(userId) ?? null);
-  const photo = isPhoto(seed) && !broken;
+  const ready = avatarIdOf(seed); // a ready-made picture (#/avatar)
+  const src = ready ? avatarImg(ready, size <= 48) : seed;
+  const photo = (!!ready || isPhoto(seed)) && !broken;
   const hue = hueOf(photo ? name : (seed ?? name));
   const initial = (name.trim()[0] ?? '?').toUpperCase();
   if (isPassFrame(fr)) {
@@ -67,7 +70,7 @@ export function Avatar({ name, seed, size = 40, online, ring, className = '', us
           <i /><i /><i /><i />
         </span>
       )}
-      {photo ? <img src={seed} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setBroken(true)} /> : <span className="avatar-face">{initial}</span>}
+      {photo ? <img src={src} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setBroken(true)} /> : <span className="avatar-face">{initial}</span>}
       {online !== undefined && <span className={`dot ${online ? 'dot-on' : 'dot-off'}`} />}
     </span>
   );
