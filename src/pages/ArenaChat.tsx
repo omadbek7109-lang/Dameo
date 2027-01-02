@@ -1,18 +1,22 @@
 import { WeekKing } from '../components/WeekKing.tsx';
-import { useEffect, useRef, useState } from 'react';
-import { LuCornerUpLeft, LuEyeOff, LuInfo, LuEllipsisVertical, LuSend, LuShieldCheck, LuSmile, LuSwords, LuTrash2, LuTriangleAlert, LuUser, LuX } from 'react-icons/lu';
+import { createPortal } from 'react-dom';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { LuCheck, LuChevronDown, LuCornerUpLeft, LuEyeOff, LuInfo, LuKeyboard, LuPencil, LuSend, LuShieldCheck, LuSmile, LuSwords, LuTrash2, LuTriangleAlert, LuUser, LuX } from 'react-icons/lu';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { Avatar } from '../components/Avatar.tsx';
 import { BadgeArt, PassFrame, useWorn } from '../components/PassArt.tsx';
+import { GameKeyboard } from '../components/GameKeyboard.tsx';
 import { useToast } from '../components/Toast.tsx';
 import { useI18n } from '../i18n/index.tsx';
 import { navigate } from '../router.tsx';
 import { isBlockedText } from '../services/chatFilter.ts';
+import { eraseAt, insertAt, wantsCapital, type Edit, type KbPage } from '../services/gameKeys.ts';
+import { readString, writeString } from '../services/localStore.ts';
 import { haptic } from '../services/telegram.ts';
 import { levelOf } from '../services/levels.ts';
 import {
-  MAX_LEN, SLOW_MS, deleteMessage, hasCardNumber, hasLink, hasUrl, hideMessage, inviteOpen, loadRecent, mergeMessages, myLimit, onChat, onlineCount, reportMessage, reportedIds, sendMessage,
-  type ArenaMsg, type SendError,
+  MAX_LEN, SLOW_MS, TYPING_TTL, canEdit, deleteMessage, editMessage, hasCardNumber, hasLink, hasUrl, hideMessage, inviteOpen, loadRecent, mergeMessages, myLimit, onChat, onlineCount,
+  reportMessage, reportedIds, sendMessage, sendTyping, type ArenaMsg, type SendError,
 } from '../services/arenaChat.ts';
 import { adminMe } from '../services/admin.ts';
 import { MODE_TITLE } from './EventRoom.tsx';
@@ -32,6 +36,15 @@ function ChatBadge({ userId }: { userId: string | null }) {
 }
 
 const QUICK = ['👋', '🔥', '😎', '😅', '🤝', '❄️', '🎁', '💪'];
+const QUICK_TEXT = ['achat.q1', 'achat.q2', 'achat.q3', 'achat.q4'] as const;
+const NOTICE_KEY = 'dameo.achat.noticeSeen';
+const KB_KEY = 'dameo.achat.keyboard';
+const EASE = 'cubic-bezier(0.22, 0.8, 0.26, 1)';
+/** calm mode / reduced motion: no sliding */
+const still = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('calm');
+/** messages of one player closer than this stand together under one name */
+const GROUP_MS = 5 * 60_000;
+const dayOf = (ms: number) => new Date(ms).toDateString();
 const hhmm = (ms: number) => {
   const d = new Date(ms);
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
@@ -51,10 +64,17 @@ export function ArenaChat() {
   const [blocked, setBlocked] = useState<string | null>(null);
   const [shake, setShake] = useState(0);
   const [reply, setReply] = useState<ArenaMsg | null>(null);
+  /** my message being edited, and the text that was in the input before it */
+  const [editing, setEditing] = useState<ArenaMsg | null>(null);
+  const draft = useRef('');
   const [menu, setMenuId] = useState<string | null>(null);
   const [menuUp, setMenuUp] = useState(false);
   const [emoji, setEmoji] = useState(false);
   const [rules, setRules] = useState(false);
+  /** the short rules line: until the player closes it once (the ⓘ button keeps the full rules) */
+  const [notice, setNotice] = useState(() => readString(NOTICE_KEY) !== '1');
+  /** messages that came while the reader was further up; null = at the newest message */
+  const [behind, setBehind] = useState<number | null>(null);
   const [wait, setWait] = useState(0); // ms left in slow mode
   const lastSent = useRef(0);
   const list = useRef<HTMLDivElement>(null);
@@ -66,10 +86,24 @@ export function ArenaChat() {
   const [max, setMax] = useState(MAX_LEN);
   const long = max > MAX_LEN;
 
+  /** who is writing right now (the header shows it, like Telegram) */
+  const [typers, setTypers] = useState<{ id: string; name: string }[]>([]);
+  const [top, setTop] = useState<Element | null>(null);
+  useEffect(() => setTop(document.getElementById('achat-top')), []);
+
+  const myId = useRef<string | undefined>(undefined);
+  myId.current = me?.id;
   // the last messages, then live ones (+ a slow poll for anything missed, and on coming back to the app)
   const lastId = useRef(0);
   useEffect(() => {
     let alive = true;
+    /** who is writing → the timer that takes the name away */
+    const gone = new Map<string, number>();
+    const quiet = (id: string) => {
+      window.clearTimeout(gone.get(id));
+      gone.delete(id);
+      setTypers((l) => (l.some((x) => x.id === id) ? l.filter((x) => x.id !== id) : l));
+    };
     const pull = async () => {
       const more = await loadRecent(lastId.current).catch(() => null);
       if (!alive || !more) return;
@@ -84,10 +118,18 @@ export function ArenaChat() {
       (m) => {
         lastId.current = Math.max(lastId.current, Number(m.id));
         setMsgs((l) => mergeMessages(l, [m]));
+        if (m.userId) quiet(m.userId);
       },
       (id) => setMsgs((l) => l.filter((x) => x.id !== id)),
       (open) => open && void pull(),
       (rc) => setMsgs((l) => l.map((x) => (x.invite?.code === rc ? { ...x, invite: { ...x.invite, open: false } } : x))),
+      (m) => setMsgs((l) => l.map((x) => (x.id === m.id ? m : x))),
+      (who) => {
+        if (!who.name || who.id === myId.current) return;
+        window.clearTimeout(gone.get(who.id));
+        gone.set(who.id, window.setTimeout(() => quiet(who.id), TYPING_TTL));
+        setTypers((l) => (l.some((x) => x.id === who.id) ? l : [...l, who]));
+      },
     );
     const poll = window.setInterval(() => document.visibilityState === 'visible' && void pull(), 20_000);
     const vis = () => document.visibilityState === 'visible' && void pull();
@@ -104,18 +146,34 @@ export function ArenaChat() {
     return () => {
       alive = false;
       sub.close();
+      gone.forEach((id) => window.clearTimeout(id));
       window.clearInterval(poll);
       window.clearInterval(onT);
       document.removeEventListener('visibilitychange', vis);
     };
   }, []);
 
+  // room invites close by the clock too: look again every half minute
+  const [clock, setClock] = useState(0);
+  useEffect(() => {
+    const id = window.setInterval(() => setClock((n) => n + 1), 30_000);
+    return () => window.clearInterval(id);
+  }, []);
+
   // keep the newest message in view (only if the reader is already near the bottom of the list)
   const atBottom = useRef(true);
+  const lastShown = msgs[msgs.length - 1]?.id;
   useEffect(() => {
     const el = list.current;
+    if (!lastShown) return;
     if (el && atBottom.current) el.scrollTop = el.scrollHeight;
-  }, [msgs.length]);
+    else setBehind((n) => (n ?? 0) + 1);
+  }, [lastShown]);
+  const toNewest = () => {
+    atBottom.current = true;
+    setBehind(null);
+    list.current?.scrollTo({ top: list.current.scrollHeight, behavior: 'smooth' });
+  };
   useEffect(() => {
     const el = list.current;
     if (!el) return;
@@ -129,6 +187,7 @@ export function ArenaChat() {
         return;
       }
       atBottom.current = el.scrollTop + el.clientHeight > el.scrollHeight - 120;
+      setBehind((n) => (atBottom.current ? null : (n ?? 0)));
     };
     el.addEventListener('scroll', on, { passive: true });
     // the list gets shorter (keyboard, rules, reply bar, emoji row): stay on the newest message
@@ -143,10 +202,97 @@ export function ArenaChat() {
     };
   }, []);
 
-  // typing mode: while the keyboard is open the tab bar, the title and the notice step aside and the input
-  // sits right above the keyboard (Android shrinks the page; iOS / Telegram only the visual viewport → --kb)
-  const [typing, setTyping] = useState(false);
+  /* ---------------- keyboards: DAMEO's own (default on phones) or the phone's */
+  const [gameOn, setGame] = useState(() => readString(KB_KEY) !== 'phone' && window.matchMedia('(pointer: coarse)').matches);
+  /** read by the focus handler, which may run before the render */
+  const gameNow = useRef(gameOn);
+  // long messages need line breaks: those accounts write with the phone's keyboard
+  const game = gameOn && !long;
+  if (long) gameNow.current = false;
+  const [kbPage, setKbPage] = useState<KbPage>('abc');
+  const [kbOpen, setKbOpen] = useState(false);
+  const page = useRef<HTMLDivElement>(null);
+  const inner = useRef<HTMLDivElement>(null);
+  const compose = useRef<HTMLDivElement>(null);
   const blurT = useRef(0);
+
+  // the background keeps its size when the phone's keyboard makes the page shorter (it used to zoom and jump)
+  useEffect(() => {
+    const root = document.documentElement;
+    let w = 0;
+    let h = 0;
+    const size = () => {
+      if (window.innerWidth !== w) h = 0;
+      w = window.innerWidth;
+      if (window.innerHeight <= h) return;
+      h = window.innerHeight;
+      root.style.setProperty('--achat-h', `${h}px`);
+    };
+    size();
+    window.addEventListener('resize', size);
+    return () => {
+      window.removeEventListener('resize', size);
+      root.style.removeProperty('--achat-h');
+    };
+  }, []);
+
+  const slides = useRef<Animation[]>([]);
+  const endSlide = useRef<() => void>(() => undefined);
+  /** moves the messages and the input together; `end` puts the page into its new layout */
+  const slide = (list0: [number, number], input0: [number, number], end: () => void = () => undefined) => {
+    const parts: [HTMLElement | null, [number, number]][] = [[inner.current, list0], [compose.current, input0]];
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      end();
+      slides.current.forEach((x) => x.cancel());
+      slides.current = [];
+    };
+    endSlide.current = finish;
+    if (still()) return finish();
+    slides.current = parts.flatMap(([el, [from, to]]) =>
+      el ? [el.animate([{ transform: `translate3d(0, ${from}px, 0)` }, { transform: `translate3d(0, ${to}px, 0)` }], { duration: 240, easing: EASE, fill: 'both' })] : [],
+    );
+    if (slides.current[0]) slides.current[0].onfinish = finish;
+    else finish();
+  };
+
+  // the game keyboard: the page is laid out for it only after (opening) / before (closing) the slide,
+  // so nothing is measured or repainted on the way
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    if (wasOpen.current === kbOpen) return;
+    wasOpen.current = kbOpen;
+    endSlide.current();
+    const p = page.current;
+    const l = list.current;
+    const kb = p?.querySelector<HTMLElement>('.gk');
+    if (!p || !l) return;
+    if (kbOpen) {
+      if (!kb) return;
+      const lift = kb.offsetHeight + 8 - (window.innerHeight - p.getBoundingClientRect().bottom);
+      const free = Math.max(0, l.clientHeight - (inner.current?.offsetHeight ?? 0) - 14);
+      const from = l.scrollTop;
+      slide([0, -Math.max(0, lift - free)], [0, -lift], () => {
+        p.style.bottom = `${kb.offsetHeight + 8}px`;
+        l.scrollTop = from + lift;
+      });
+    } else {
+      const from = l.scrollTop;
+      const was = p.getBoundingClientRect().bottom;
+      p.style.bottom = '';
+      const lift = p.getBoundingClientRect().bottom - was;
+      l.scrollTop = Math.max(0, from - lift);
+      slide([l.scrollTop - from, 0], [-lift, 0]);
+    }
+  }, [kbOpen]);
+  useEffect(() => () => slides.current.forEach((x) => x.cancel()), []);
+
+  // the phone's keyboard: Android shrinks the page, iOS / Telegram only the visual viewport (→ --kb). Either way
+  // the page changes in one jump, so the input and the messages slide from the old place to the new one.
+  const [typing, setTyping] = useState(false);
+  const visibleH = useRef(window.innerHeight);
   useEffect(() => {
     const root = document.documentElement;
     root.classList.toggle('achat-typing', typing);
@@ -154,7 +300,13 @@ export function ArenaChat() {
     const fit = () => {
       const kb = vv ? Math.max(0, window.innerHeight - vv.height - vv.offsetTop) : 0;
       root.style.setProperty('--kb', `${Math.round(kb)}px`);
-      if (list.current && atBottom.current) requestAnimationFrame(() => list.current && (list.current.scrollTop = list.current.scrollHeight));
+      endSlide.current();
+      const l = list.current;
+      if (l && atBottom.current) l.scrollTop = l.scrollHeight;
+      const h = window.innerHeight - kb;
+      const d = visibleH.current - h;
+      visibleH.current = h;
+      if (Math.abs(d) > 60) slide([d, 0], [d, 0]);
     };
     fit();
     vv?.addEventListener('resize', fit);
@@ -172,14 +324,36 @@ export function ArenaChat() {
   }, []);
   const onFocus = () => {
     window.clearTimeout(blurT.current);
-    setTyping(true);
+    setRules(false);
+    setKbOpen(gameNow.current);
+    setTyping(!gameNow.current);
   };
   const onBlur = () => {
     window.clearTimeout(blurT.current);
-    blurT.current = window.setTimeout(() => setTyping(false), 180);
+    blurT.current = window.setTimeout(() => {
+      setTyping(false);
+      setKbOpen(false);
+    }, 120);
   };
-  /** buttons near the input keep the keyboard open (like in messengers) */
-  const keep = (e: { preventDefault: () => void }) => e.preventDefault();
+  /** switch between the two keyboards and stay in the input */
+  const switchKeyboard = (g: boolean) => {
+    writeString(KB_KEY, g ? 'game' : 'phone');
+    gameNow.current = g;
+    setGame(g);
+    setEmoji(false);
+    setKbPage('abc');
+    setKbOpen(g);
+    setTyping(!g);
+    const el = input.current;
+    if (!el) return;
+    // now, not after the render: phones open the keyboard only inside the tap itself
+    el.blur();
+    el.inputMode = g ? 'none' : 'text';
+    el.focus();
+  };
+
+  /** tell the others that I am writing (not while I only correct an old message) */
+  const writing = (s: string) => void (s.trim() && !editing && sendTyping());
 
   // the long-message box grows with its text (CSS limits it)
   useEffect(() => {
@@ -188,6 +362,41 @@ export function ArenaChat() {
     el.style.height = 'auto';
     el.style.height = `${el.scrollHeight}px`;
   }, [text, long]);
+
+  // the game keyboard edits the text at the caret
+  const textNow = useRef('');
+  textNow.current = text;
+  const caret = useRef<number | null>(null);
+  const [capital, setCapital] = useState(true);
+  const lookCaret = () => {
+    const el = input.current;
+    if (el) setCapital(wantsCapital(el.value.slice(0, el.selectionStart ?? el.value.length)));
+  };
+  const edit = (f: (s: string, from: number, to: number) => Edit | null) => {
+    const el = input.current;
+    const s = textNow.current;
+    const from = caret.current ?? el?.selectionStart ?? s.length;
+    const to = caret.current ?? el?.selectionEnd ?? s.length;
+    const r = f(s, from, to);
+    if (!r) return haptic('error');
+    textNow.current = r.text;
+    caret.current = r.caret;
+    setText(r.text);
+    setBlocked(null);
+    writing(r.text);
+    setCapital(wantsCapital(r.text.slice(0, r.caret)));
+  };
+  useEffect(() => {
+    const el = input.current;
+    if (el && caret.current !== null) {
+      el.setSelectionRange(caret.current, caret.current);
+      if (caret.current === text.length) el.scrollLeft = el.scrollWidth;
+    }
+    caret.current = null;
+    if (!text) setCapital(true);
+  }, [text]);
+  /** buttons near the input keep the keyboard open (like in messengers) */
+  const keep = (e: { preventDefault: () => void }) => e.preventDefault();
 
   // slow-mode countdown
   useEffect(() => {
@@ -217,22 +426,60 @@ export function ArenaChat() {
     setMenuId(id);
   };
 
+  const startEdit = (m: ArenaMsg) => {
+    setMenu(null);
+    setReply(null);
+    if (!editing) draft.current = textNow.current;
+    setEditing(m);
+    setBlocked(null);
+    setText(m.body);
+    caret.current = m.body.length;
+    input.current?.focus();
+  };
+  const stopEdit = () => {
+    setEditing(null);
+    setBlocked(null);
+    setText(draft.current);
+    caret.current = draft.current.length;
+    draft.current = '';
+  };
+  const remove = (m: ArenaMsg) => {
+    setMenu(null);
+    if (editing?.id === m.id) stopEdit();
+    void deleteMessage(m.id).then((ok) => {
+      if (ok) {
+        setMsgs((l) => l.filter((x) => x.id !== m.id));
+        toast('info', t('achat.deleted'));
+      } else toast('error', t('achat.failed'));
+    });
+  };
+
   const errText = (e: SendError): string =>
     e === 'link' ? t('achat.noLinks') : e === 'card' ? t('achat.noCards') : e === 'duplicate' ? t('achat.dup') : e === 'muted' ? t('achat.muted')
       : e === 'restricted' ? t('achat.restricted') : t('achat.failed');
+  const refuse = (why: string) => {
+    setBlocked(why);
+    setShake((n) => n + 1);
+    haptic('error');
+  };
   const send = async () => {
     const body = text.trim();
     if (!body || !me || sending) return;
-    if (Date.now() - lastSent.current < SLOW_MS) {
+    if (!editing && Date.now() - lastSent.current < SLOW_MS) {
       setWait(SLOW_MS - (Date.now() - lastSent.current));
       return;
     }
     // nothing that breaks the rules leaves the phone: card numbers, links, swear words / insults / begging / ads
     const why = hasCardNumber(body) ? t('achat.noCards') : !owner && (long ? hasUrl(body) : hasLink(body)) ? t('achat.noLinks') : isBlockedText(body) ? t('achat.blockedWhy') : null;
-    if (why) {
-      setBlocked(why);
-      setShake((n) => n + 1);
-      haptic('error');
+    if (why) return refuse(why);
+    if (editing) {
+      if (body === editing.body) return stopEdit();
+      setSending(true);
+      const r = await editMessage(editing.id, body, max);
+      setSending(false);
+      if (!r.ok) return refuse(errText(r.error));
+      setMsgs((l) => l.map((x) => (x.id === r.message.id ? r.message : x)));
+      stopEdit();
       return;
     }
     setSending(true);
@@ -244,10 +491,7 @@ export function ArenaChat() {
         setWait(r.waitMs ?? SLOW_MS);
         return;
       }
-      setBlocked(errText(r.error));
-      setShake((n) => n + 1);
-      haptic('error');
-      return;
+      return refuse(errText(r.error));
     }
     lastSent.current = Date.now();
     setWait(SLOW_MS);
@@ -258,6 +502,47 @@ export function ArenaChat() {
     setReply(null);
     setEmoji(false);
   };
+
+  // swipe a message to the right to answer it
+  const drag = useRef<{ x: number; y: number; el: HTMLElement; dx: number; side: boolean } | null>(null);
+  const startReply = (m: ArenaMsg) => {
+    if (editing) stopEdit();
+    setReply(m);
+    setMenu(null);
+    input.current?.focus();
+  };
+  const swipe = (m: ArenaMsg) => ({
+    onTouchStart: (e: { touches: ArrayLike<{ clientX: number; clientY: number }>; currentTarget: HTMLElement }) => {
+      drag.current = { x: e.touches[0].clientX, y: e.touches[0].clientY, el: e.currentTarget, dx: 0, side: false };
+    },
+    onTouchMove: (e: { touches: ArrayLike<{ clientX: number; clientY: number }> }) => {
+      const d = drag.current;
+      if (!d) return;
+      const dx = e.touches[0].clientX - d.x;
+      const dy = Math.abs(e.touches[0].clientY - d.y);
+      if (!d.side) {
+        if (dy > 10) return void (drag.current = null); // scrolling the list
+        if (dx < 10) return;
+        d.side = true;
+      }
+      d.dx = Math.max(0, Math.min(72, dx));
+      d.el.style.transform = `translateX(${d.dx}px)`;
+    },
+    onTouchEnd: () => {
+      const d = drag.current;
+      drag.current = null;
+      if (!d) return;
+      d.el.style.transform = '';
+      if (d.dx > 52 && canWrite) {
+        haptic('move');
+        startReply(m);
+      }
+    },
+    onTouchCancel: () => {
+      if (drag.current) drag.current.el.style.transform = '';
+      drag.current = null;
+    },
+  });
 
   const joinRoom = (m: ArenaMsg) => {
     setMenu(null);
@@ -277,29 +562,196 @@ export function ArenaChat() {
     );
   };
 
-  const shown = msgs.filter((m) => !hidden.has(m.id));
   const canWrite = signedIn && !!me;
+  const canSend = !!text.trim() && !sending && (!!editing || wait <= 0);
+  /** the messages are drawn again only when they change, not on every typed letter */
+  const rows = useMemo(() => {
+    const shown = msgs.filter((m) => !hidden.has(m.id));
+    return shown.map((m, i) => {
+          const prev = shown[i - 1];
+          const newDay = !prev || dayOf(prev.at) !== dayOf(m.at);
+          const day = newDay && (
+            <div className="achat-day">
+              <span>{dayOf(m.at) === dayOf(Date.now()) ? t('achat.today') : dayOf(m.at) === dayOf(Date.now() - 86_400_000) ? t('achat.yesterday') : new Date(m.at).toLocaleDateString('ru-RU')}</span>
+            </div>
+          );
+          const mine = !!me && m.userId === me.id;
+          /** continues the same player's previous message: no second avatar and name */
+          const more = !newDay && prev.userId === m.userId && prev.name === m.name && m.at - prev.at < GROUP_MS;
+          const quote = m.replyTo && (
+            <span className={`achat-quote ${!mine && me && m.replyTo.name === me.username ? 'achat-quote-me' : ''}`}>
+              <b>{m.replyTo.name}</b> {m.replyTo.body}
+            </span>
+          );
+          const time = <time className="achat-in-time">{m.edited && `${t('achat.edited')} `}{hhmm(m.at)}</time>;
+          const live = inviteOpen(m);
+          const inviteBtn = m.invite && (
+            <div className={`achat-inv ${live ? '' : 'is-closed'}`}>
+              <img src={`event/m-${m.invite.mode}.webp`} alt="" aria-hidden="true" />
+              <span className="achat-inv-t">{t('achat.inviteTitle', { mode: t(MODE_TITLE[m.invite.mode] ?? 'tv.title'), code: m.invite.code })}</span>
+              <button
+                className="achat-inv-btn"
+                disabled={!live}
+                onClick={() => (mine ? navigate(`/event/room?mode=${m.invite!.mode}&host=${m.invite!.code}`) : joinRoom(m))}
+              >
+                <LuSwords aria-hidden="true" /> {!live ? t('achat.inviteClosed') : mine ? t('achat.inviteMine') : t('achat.inviteJoin')}
+              </button>
+            </div>
+          );
+          if (mine)
+            return (
+              <Fragment key={m.id}>
+                {day}
+                <div className={`achat-row achat-mine ${more ? 'is-more' : ''} ${menu === m.id ? 'achat-row-menu' : ''}`}>
+                  <button
+                    type="button"
+                    className={`achat-bubble achat-bubble-mine ${editing?.id === m.id ? 'is-editing' : ''}`}
+                    aria-haspopup="menu"
+                    aria-expanded={menu === m.id}
+                    onContextMenu={(e: { preventDefault: () => void }) => e.preventDefault()}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setMenu(menu === m.id ? null : m.id, e.currentTarget);
+                    }}
+                  >
+                    {quote}
+                    {m.body}
+                    {time}
+                  </button>
+                  {menu === m.id && (
+                    <div className={`achat-menu achat-menu-mine ${menuUp ? 'achat-menu-up' : ''}`} role="menu" onClick={(e) => e.stopPropagation()}>
+                      {canEdit(m) && (
+                        <button role="menuitem" onClick={() => startEdit(m)}>
+                          <LuPencil /> {t('achat.edit')}
+                        </button>
+                      )}
+                      <button role="menuitem" className="achat-menu-bad" onClick={() => remove(m)}>
+                        <LuTrash2 /> {t('achat.delete')}
+                      </button>
+                    </div>
+                  )}
+                  {inviteBtn}
+                </div>
+              </Fragment>
+            );
+          const lv = levelOf(m.rating).level;
+          return (
+            <Fragment key={m.id}>
+              {day}
+              <div className={`achat-row ${more ? 'is-more' : ''} ${menu === m.id ? 'achat-row-menu' : ''}`}>
+                {more ? (
+                  <span className="achat-av" />
+                ) : (
+                  <button className="achat-av" onClick={() => m.userId && navigate(`/profile/${m.userId}`)} aria-label={m.name}>
+                    <ChatAvatar m={m} size={34} />
+                  </button>
+                )}
+                <div className="achat-main">
+                  {!more && (
+                    <div className="achat-meta">
+                      <span className="achat-name">{m.name}</span>
+                      <WeekKing userId={m.userId} small />
+                      {m.mod ? (
+                        <span className="achat-lv achat-lv-mod">
+                          <LuShieldCheck aria-hidden="true" /> {t('achat.moderator')}
+                        </span>
+                      ) : (
+                        <span className="achat-lv">LV {lv}</span>
+                      )}
+                      <ChatBadge userId={m.userId} />
+                    </div>
+                  )}
+                  <div className="achat-bubble-wrap" {...swipe(m)}>
+                    {/* a tap opens the actions: answer, profile, report */}
+                    <button
+                      type="button"
+                      className="achat-bubble"
+                      aria-haspopup="menu"
+                      aria-expanded={menu === m.id}
+                      onContextMenu={(e: { preventDefault: () => void }) => e.preventDefault()}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setMenu(menu === m.id ? null : m.id, e.currentTarget.parentElement);
+                      }}
+                    >
+                      {quote}
+                      {m.body}
+                      {time}
+                    </button>
+                    {menu === m.id && (
+                      <div className={`achat-menu ${menuUp ? 'achat-menu-up' : ''}`} role="menu" onClick={(e) => e.stopPropagation()}>
+                        {canWrite && (
+                          <button role="menuitem" onClick={() => startReply(m)}>
+                            <LuCornerUpLeft /> {t('achat.reply')}
+                          </button>
+                        )}
+                        {m.userId && (
+                          <button role="menuitem" onClick={() => navigate(`/profile/${m.userId}`)}>
+                            <LuUser /> {t('achat.profile')}
+                          </button>
+                        )}
+                        {mod && (
+                          <button role="menuitem" className="achat-menu-bad" onClick={() => modHide(m)}>
+                            <LuEyeOff /> {t('achat.hide')}
+                          </button>
+                        )}
+                        <button role="menuitem" className="achat-menu-bad" onClick={() => report(m)}>
+                          <LuTriangleAlert /> {t('achat.report')}
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                  {inviteBtn}
+                </div>
+              </div>
+            </Fragment>
+          );
+        });
+  }, [msgs, hidden, menu, menuUp, me, canWrite, editing, mod, clock, t]);
+  const status = typers.length === 0 ? null
+    : typers.length === 1 ? t('achat.typing1', { a: typers[0].name })
+    : typers.length === 2 ? t('achat.typing2', { a: typers[0].name, b: typers[1].name })
+    : t('achat.typingN', { n: typers.length });
 
   return (
-    <div className="page page-achat">
-      <div className="achat-head">
-        <h1 className="achat-title">{t('achat.title')}</h1>
-        {online > 0 ? (
-          <span className="achat-online">
-            <span className="dot dot-on" /> {t('achat.online', { n: online })}
-          </span>
-        ) : (
-          <span />
+    <div className="page page-achat" ref={page}>
+      {top &&
+        createPortal(
+          <button type="button" className="achat-topbar" onClick={() => setRules((v) => !v)} aria-expanded={rules}>
+            <h1>
+              {t('achat.title')} <LuInfo aria-hidden="true" />
+            </h1>
+            {status ? (
+              <span className="achat-status is-typing">
+                <span>{status}</span>
+                <i className="achat-dots" aria-hidden="true"><i /><i /><i /></i>
+              </span>
+            ) : (
+              online > 0 && (
+                <span className="achat-status">
+                  <span className="dot dot-on" /> <span>{t('achat.online', { n: online })}</span>
+                </span>
+              )
+            )}
+          </button>,
+          top,
         )}
-        <button className="icon-btn achat-info" onClick={() => setRules((v) => !v)} aria-label={t('achat.rulesTitle')} aria-expanded={rules}>
-          <LuInfo />
-        </button>
-      </div>
 
-      {!rules && (
+      {!rules && notice && (
         <div className="achat-notice">
           <LuInfo aria-hidden="true" />
           <span>{t('achat.notice')}</span>
+          <button
+            type="button"
+            className="achat-notice-x"
+            aria-label={t('common.close')}
+            onClick={() => {
+              writeString(NOTICE_KEY, '1');
+              setNotice(false);
+            }}
+          >
+            <LuX />
+          </button>
         </div>
       )}
       {rules && (
@@ -317,148 +769,30 @@ export function ArenaChat() {
       )}
 
       <div className="achat-list" ref={list} role="log" aria-live="polite">
-        {loaded && shown.length === 0 && <div className="achat-sys">{t('achat.empty')}</div>}
-        {shown.map((m) => {
-          const mine = !!me && m.userId === me.id;
-          const lv = levelOf(m.rating).level;
-          const live = inviteOpen(m);
-          const inviteBtn = m.invite && (
-            <div className={`achat-inv ${live ? '' : 'is-closed'}`}>
-              <img src={`event/m-${m.invite.mode}.webp`} alt="" aria-hidden="true" />
-              <span className="achat-inv-t">{t('achat.inviteTitle', { mode: t(MODE_TITLE[m.invite.mode] ?? 'tv.title'), code: m.invite.code })}</span>
-              <button
-                className="achat-inv-btn"
-                disabled={!live}
-                onClick={() => (mine ? navigate(`/event/room?mode=${m.invite!.mode}&host=${m.invite!.code}`) : joinRoom(m))}
-              >
-                <LuSwords aria-hidden="true" /> {!live ? t('achat.inviteClosed') : mine ? t('achat.inviteMine') : t('achat.inviteJoin')}
-              </button>
-            </div>
-          );
-          if (mine)
-            return (
-              <div key={m.id} className={`achat-row achat-mine ${menu === m.id ? 'achat-row-menu' : ''}`}>
-                <span className="achat-time">{hhmm(m.at)}</span>
-                <button
-                  className="achat-more"
-                  aria-label={t('achat.actions')}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setMenu(menu === m.id ? null : m.id, e.currentTarget.parentElement);
-                  }}
-                >
-                  <LuEllipsisVertical />
-                </button>
-                {menu === m.id && (
-                  <div className={`achat-menu achat-menu-mine ${menuUp ? 'achat-menu-up' : ''}`} role="menu" onClick={(e) => e.stopPropagation()}>
-                    <button
-                      role="menuitem"
-                      className="achat-menu-bad"
-                      onClick={() => {
-                        setMenu(null);
-                        void deleteMessage(m.id).then((ok) => {
-                          if (ok) {
-                            setMsgs((l) => l.filter((x) => x.id !== m.id));
-                            toast('info', t('achat.deleted'));
-                          } else toast('error', t('achat.failed'));
-                        });
-                      }}
-                    >
-                      <LuTrash2 /> {t('achat.delete')}
-                    </button>
-                  </div>
-                )}
-                <div className="achat-bubble achat-bubble-mine">
-                  {m.replyTo && (
-                    <span className="achat-quote">
-                      <b>@{m.replyTo.name}</b> {m.replyTo.body}
-                    </span>
-                  )}
-                  {m.body}
-                </div>
-                {inviteBtn}
-              </div>
-            );
-          return (
-            <div key={m.id} className={`achat-row ${menu === m.id ? 'achat-row-menu' : ''}`}>
-              <button className="achat-av" onClick={() => m.userId && navigate(`/profile/${m.userId}`)} aria-label={m.name}>
-                <ChatAvatar m={m} size={34} />
-              </button>
-              <div className="achat-main">
-                <div className="achat-meta">
-                  <span className="achat-name">{m.name}</span>
-                  <WeekKing userId={m.userId} />
-                  {m.mod ? (
-                    <span className="achat-lv achat-lv-mod">
-                      <LuShieldCheck aria-hidden="true" /> {t('achat.moderator')}
-                    </span>
-                  ) : (
-                    <span className="achat-lv">LV {lv}</span>
-                  )}
-                  <ChatBadge userId={m.userId} />
-                  <span className="achat-time">{hhmm(m.at)}</span>
-                </div>
-                <div className="achat-bubble-wrap">
-                  <div
-                    className="achat-bubble"
-                    onContextMenu={(e: { preventDefault: () => void; currentTarget: Element }) => {
-                      e.preventDefault();
-                      setMenu(m.id, e.currentTarget);
-                    }}
-                  >
-                    {m.replyTo && (
-                      <span className={`achat-quote ${me && m.replyTo.name === me.username ? 'achat-quote-me' : ''}`}>
-                        <b>@{m.replyTo.name}</b> {m.replyTo.body}
-                      </span>
-                    )}
-                    {m.body}
-                  </div>
-                  <button
-                    className="achat-more"
-                    aria-label={t('achat.actions')}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setMenu(menu === m.id ? null : m.id, e.currentTarget.parentElement);
-                    }}
-                  >
-                    <LuEllipsisVertical />
-                  </button>
-                  {menu === m.id && (
-                    <div className={`achat-menu ${menuUp ? 'achat-menu-up' : ''}`} role="menu" onClick={(e) => e.stopPropagation()}>
-                      <button
-                        role="menuitem"
-                        onClick={() => {
-                          setReply(m);
-                          setMenu(null);
-                          input.current?.focus();
-                        }}
-                      >
-                        <LuCornerUpLeft /> {t('achat.reply')}
-                      </button>
-                      {m.userId && (
-                        <button role="menuitem" onClick={() => navigate(`/profile/${m.userId}`)}>
-                          <LuUser /> {t('achat.profile')}
-                        </button>
-                      )}
-                      {mod && (
-                        <button role="menuitem" className="achat-menu-bad" onClick={() => modHide(m)}>
-                          <LuEyeOff /> {t('achat.hide')}
-                        </button>
-                      )}
-                      <button role="menuitem" className="achat-menu-bad" onClick={() => report(m)}>
-                        <LuTriangleAlert /> {t('achat.report')}
-                      </button>
-                    </div>
-                  )}
-                </div>
-                {inviteBtn}
-              </div>
-            </div>
-          );
-        })}
+        <div className="achat-list-in" ref={inner}>
+          {loaded && rows.length === 0 && <div className="achat-sys">{t('achat.empty')}</div>}
+          {rows}
+        </div>
       </div>
 
-      <div className="achat-compose">
+      <div className="achat-compose" ref={compose}>
+        {behind !== null && (
+          <button type="button" className="achat-down" onMouseDown={keep} onClick={toNewest} aria-label={t('achat.toNew')}>
+            {behind > 0 && <b>{behind > 99 ? '99+' : behind}</b>}
+            <LuChevronDown aria-hidden="true" />
+          </button>
+        )}
+        {editing && (
+          <div className="achat-replying">
+            <LuPencil aria-hidden="true" />
+            <span>
+              <b>{t('achat.editing')}</b> {editing.body}
+            </span>
+            <button className="icon-btn" onMouseDown={keep} onClick={stopEdit} aria-label={t('common.close')}>
+              <LuX />
+            </button>
+          </div>
+        )}
         {reply && (
           <div className="achat-replying">
             <LuCornerUpLeft aria-hidden="true" />
@@ -470,7 +804,16 @@ export function ArenaChat() {
             </button>
           </div>
         )}
-        {emoji && (
+        {!game && emoji && (
+          <div className="achat-quick">
+            {QUICK_TEXT.map((k) => (
+              <button key={k} type="button" onMouseDown={keep} onClick={() => setText((s) => `${s}${s && !s.endsWith(' ') ? ' ' : ''}${t(k)}`.slice(0, max))}>
+                {t(k)}
+              </button>
+            ))}
+          </div>
+        )}
+        {!game && emoji && (
           <div className="achat-emoji">
             {QUICK.map((e) => (
               <button key={e} type="button" onMouseDown={keep} onClick={() => setText((s) => (s + e).slice(0, max))}>
@@ -495,8 +838,12 @@ export function ArenaChat() {
               void send();
             }}
           >
-            <button type="button" className="achat-emoji-btn" onMouseDown={keep} onClick={() => setEmoji((v) => !v)} aria-label="Emoji">
-              <LuSmile />
+            <button type="button" className="achat-emoji-btn" onMouseDown={keep} onClick={() => {
+                if (!game) return setEmoji((v) => !v);
+                setKbPage(kbOpen && kbPage === 'emoji' ? 'abc' : 'emoji');
+                input.current?.focus();
+              }} aria-label="Emoji">
+              {game && kbOpen && kbPage === 'emoji' ? <LuKeyboard /> : <LuSmile />}
             </button>
             {long ? (
               <textarea
@@ -522,19 +869,46 @@ export function ArenaChat() {
                 onChange={(e) => {
                   setText(e.target.value);
                   if (blocked) setBlocked(null);
+                  writing(e.target.value);
                 }}
                 placeholder={wait > 0 ? t('achat.wait', { n: Math.ceil(wait / 1000) }) : t('achat.placeholder')}
                 enterKeyHint="send"
+                inputMode={game ? 'none' : 'text'}
+                onSelect={lookCaret}
+                autoComplete="off"
               />
             )}
-            <button type="submit" className="achat-send" onMouseDown={keep} disabled={!text.trim() || wait > 0 || sending} aria-label={t('achat.send')}>
-              {wait > 0 ? <span className="achat-send-n">{Math.ceil(wait / 1000)}</span> : <LuSend />}
+            {!game && !long && typing && (
+              <button type="button" className="achat-emoji-btn" onMouseDown={keep} onClick={() => switchKeyboard(true)} aria-label={t('gk.game')}>
+                <LuKeyboard />
+              </button>
+            )}
+            <button type="submit" className="achat-send" onMouseDown={keep} disabled={!canSend} aria-label={editing ? t('common.save') : t('achat.send')}>
+              {editing ? <LuCheck /> : wait > 0 ? <span className="achat-send-n">{Math.ceil(wait / 1000)}</span> : <LuSend />}
             </button>
           </form>
         ) : (
           <div className="achat-input achat-input-off">{t('achat.signIn')}</div>
         )}
       </div>
+
+      {canWrite && game && (
+        <GameKeyboard
+          open={kbOpen}
+          page={kbPage}
+          setPage={setKbPage}
+          capital={capital}
+          canSend={canSend}
+          saving={!!editing}
+          phrases={QUICK_TEXT.map((k) => t(k))}
+          onText={(x) => edit((v, from, to) => insertAt(v, from, to, x, max))}
+          onPhrase={(x) => edit((v, from, to) => insertAt(v, from, to, from > 0 && v[from - 1] !== ' ' ? ` ${x}` : x, max))}
+          onBack={() => edit(eraseAt)}
+          onSend={() => void send()}
+          onPhone={() => switchKeyboard(false)}
+          onHide={() => input.current?.blur()}
+        />
+      )}
     </div>
   );
 }

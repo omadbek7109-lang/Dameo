@@ -12,6 +12,7 @@ declare module 'react' {
   export function useEffect(f: () => void | (() => void), d?: readonly unknown[]): void;
   export function useMemo<T>(f: () => T, d: readonly unknown[]): T;
   export function useCallback<T extends (...a: any[]) => any>(f: T, d: readonly unknown[]): T;
+  export const Fragment: (p: { children?: any }) => any;
   export function useRef<T>(i: T): { current: T };
   export function useRef<T>(i: T | null): { current: T | null };
   export function useId(): string;

@@ -60,6 +60,9 @@ export function Home({ notices }: { notices?: any } = {}) {
       (id) => {
         if (alive && chatLastId.current === id) reload(); // deleted / hidden → show the one before it
       },
+      undefined,
+      undefined,
+      (m) => alive && chatLastId.current === m.id && setChatLast(m),
     );
     return () => {
       alive = false;

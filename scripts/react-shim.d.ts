@@ -22,6 +22,7 @@ declare module 'react' {
   export function useEffect(f: () => void | (() => void), d?: unknown[]): void;
   export function useLayoutEffect(f: () => void | (() => void), d?: unknown[]): void;
   export function useSyncExternalStore<T>(subscribe: (onChange: () => void) => () => void, get: () => T, getServer?: () => T): T;
+  export const Fragment: (p: { children?: any }) => any;
   export function useRef<T>(i: T): { current: T };
   export function useRef<T>(i: T | null): { current: T | null };
   export function useMemo<T>(f: () => T, d: unknown[]): T;

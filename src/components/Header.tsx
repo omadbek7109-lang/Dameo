@@ -63,6 +63,8 @@ export function Header() {
             </button>
           )
         )}
+        {/* the chat's name, online count and "… yozmoqda" (ArenaChat renders them here) */}
+        {path.startsWith('/chat') && <div id="achat-top" className="achat-top" />}
         <Link to="/" className="brand" aria-label={t('nav.home')}>
           <Logo size={34} />
         </Link>

@@ -4,6 +4,7 @@
  * no bank card numbers, no repeats; swear words / insults / begging / channel ads are stopped in the app before
  * sending (./chatFilter.ts — the list ships only as hashes). 3 reports from different players hide a message.
  * A message can carry an Event room invite (code + mode): the chat shows a button that opens the room.
+ * Own messages can be changed for 24 hours and "… yozmoqda" is shown while somebody writes (0097).
  * New messages arrive live on the public Realtime topic 'achat'; a slow poll covers missed ones.
  */
 import { db, subscribeBroadcast, type Subscription } from './supabase.ts';
@@ -22,6 +23,8 @@ export interface ArenaMsg {
   body: string;
   at: number;
   replyTo?: { name: string; body: string } | null;
+  /** the author changed the text later */
+  edited?: boolean;
   /** an Event room invite attached by the author */
   invite?: { code: string; mode: TicketMode; open?: boolean } | null;
 }
@@ -48,6 +51,7 @@ interface ServerMsg {
   avatar: string;
   rating: number;
   mod?: boolean;
+  edited?: boolean;
   body: string;
   at: number;
   invite_code: string | null;
@@ -66,6 +70,7 @@ const fromServer = (m: ServerMsg): ArenaMsg => ({
   body: m.body,
   at: m.at,
   replyTo: m.reply,
+  edited: m.edited === true,
   invite: m.invite_code && m.invite_mode ? { code: m.invite_code, mode: m.invite_mode as TicketMode, open: !!m.invite_open } : null,
 });
 
@@ -121,6 +126,8 @@ export function onChat(
   onHide: (id: string) => void,
   onStatus?: (open: boolean) => void,
   onRoomClosed?: (code: string) => void,
+  onEdit?: (m: ArenaMsg) => void,
+  onTyping?: (who: { id: string; name: string }) => void,
 ): Subscription {
   return subscribeBroadcast(
     'achat',
@@ -128,6 +135,8 @@ export function onChat(
       if (ev === 'msg' && p?.id) onMsg(fromServer(p as ServerMsg));
       else if (ev === 'hide' && p?.id) onHide(String(p.id));
       else if (ev === 'room' && p?.code) onRoomClosed?.(String(p.code));
+      else if (ev === 'edit' && p?.id) onEdit?.(fromServer(p as ServerMsg));
+      else if (ev === 'typing' && p?.id) onTyping?.({ id: String(p.id), name: String(p.name ?? '') });
     },
     (s) => onStatus?.(s === 'open'),
   );
@@ -146,6 +155,31 @@ export async function deleteMessage(id: string): Promise<boolean> {
   if (!/^\d+$/.test(id)) return false;
   const r = await db.rpc<{ ok: boolean }>('arena_chat_delete', { p_id: Number(id) }).catch(() => ({ ok: false }));
   return r.ok;
+}
+
+/** my own message with another text (up to 24 hours old; the server checks the text like a new one) */
+export const EDIT_MS = 24 * 3_600_000;
+export const canEdit = (m: ArenaMsg, now = Date.now()) => !m.invite && now - m.at < EDIT_MS - 60_000;
+export async function editMessage(id: string, body: string, max = MAX_LEN): Promise<{ ok: true; message: ArenaMsg } | { ok: false; error: SendError }> {
+  if (!/^\d+$/.test(id)) return { ok: false, error: 'failed' };
+  try {
+    const r = await db.rpc<{ ok: boolean; message?: ServerMsg; error?: SendError }>('arena_chat_edit', { p_id: Number(id), p_body: body.slice(0, max) });
+    return r.ok && r.message ? { ok: true, message: fromServer(r.message) } : { ok: false, error: r.error ?? 'failed' };
+  } catch {
+    return { ok: false, error: 'failed' };
+  }
+}
+
+/** "I am writing": at most one signal per 4 s; stops asking for good if the server does not know it */
+const TYPING_MS = 4_000;
+/** a name leaves the header when no new signal came for this long */
+export const TYPING_TTL = 6_500;
+let typingAt = 0;
+let typingOff = false;
+export function sendTyping(now = Date.now()): void {
+  if (typingOff || now - typingAt < TYPING_MS) return;
+  typingAt = now;
+  db.rpc('arena_chat_typing').catch(() => (typingOff = true));
 }
 
 /** an invite is good for 3 minutes (the server closes the room then) */
