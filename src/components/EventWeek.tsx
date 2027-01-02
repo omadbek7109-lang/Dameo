@@ -91,7 +91,8 @@ export function WeekTab({ onPlay }: { onPlay: () => void }) {
         <div className="ew-row ew-row-h"><span /><span /><span>{t('ew.player')}</span><span>{t('ew.winCol')}</span><span>{t('ew.ptsCol')}</span></div>
         {w.top.map((r) => <Row key={r.id} r={r} mine={r.id === me?.id} />)}
         {!w.top.length && <p>{t('ew.empty')}</p>}
-        {me && !inTop && <Row r={{ id: me.id, name: me.username, avatar: me.avatar, points: w.me.points, wins: w.me.wins, rank: w.me.rank ?? 0 }} mine />}
+        {/* points but no place: an account that is kept out of the rating (owner, moderators) */}
+        {me && !inTop && !(w.me.points > 0 && w.me.rank === null) && <Row r={{ id: me.id, name: me.username, avatar: me.avatar, points: w.me.points, wins: w.me.wins, rank: w.me.rank ?? 0 }} mine />}
         {w.last && <p>{t('ew.last', { a: w.last.name, n: num(w.last.points) })}</p>}
       </section>
     </>
