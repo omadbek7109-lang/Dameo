@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { LuBot, LuCheck, LuClock, LuInfo, LuLoader, LuSend, LuSwords, LuTimer, LuUsers, LuX } from 'react-icons/lu';
+import { LuBot, LuCheck, LuChevronDown, LuClock, LuInfo, LuLoader, LuSend, LuSwords, LuTimer, LuUsers, LuX } from 'react-icons/lu';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { useI18n } from '../i18n/index.tsx';
 import { navigate, useRoute } from '../router.tsx';
@@ -49,6 +49,25 @@ const loadTc = (): TimeControl => {
     return DEFAULT_TIME_CONTROL;
   }
 };
+
+/** The rules of the search: one short line (it still says a virtual opponent may come); a tap opens the rest. */
+function MatchRules() {
+  const { t } = useI18n();
+  return (
+    <details className="mm-info">
+      <summary>
+        <LuInfo aria-hidden="true" />
+        <span>{t('mmr.short')}</span>
+        <LuChevronDown className="mm-info-chev" aria-hidden="true" />
+      </summary>
+      <ul>
+        {(['mmr.1', 'mmr.2', 'mmr.3', 'mmr.4', 'mmr.5'] as const).map((k) => (
+          <li key={k}>{t(k)}</li>
+        ))}
+      </ul>
+    </details>
+  );
+}
 
 /** Live matchmaking: 60 s search → offer bot or keep waiting; plus the lobby list with direct challenges. */
 export function LiveQuickPanel({ autoStart = 0, winter = false }: { autoStart?: number; winter?: boolean }) {
@@ -349,10 +368,7 @@ export function LiveQuickPanel({ autoStart = 0, winter = false }: { autoStart?: 
                 </button>
               ))}
             </div>
-            <p className="muted small wp-tc-rule">{t('tc.rule')}</p>
-            <p className="muted small mm-rule wp-tc-rule">
-              <LuInfo /> {t('virtual.rule')}
-            </p>
+            <MatchRules />
           </div>
         )}
         {phase === 'idle' && !winter && (
@@ -367,10 +383,7 @@ export function LiveQuickPanel({ autoStart = 0, winter = false }: { autoStart?: 
                 </button>
               ))}
             </div>
-            <p className="muted small">{t('tc.rule')}</p>
-            <p className="muted small mm-rule">
-              <LuInfo /> {t('virtual.rule')}
-            </p>
+            <MatchRules />
           </div>
         )}
         {phase === 'searching' && (
@@ -392,9 +405,7 @@ export function LiveQuickPanel({ autoStart = 0, winter = false }: { autoStart?: 
               </svg>
               <span>{left}</span>
             </div>
-            <p className="muted small mm-rule">
-              <LuInfo /> {t('virtual.rule')}
-            </p>
+            <MatchRules />
             <button className="btn btn-ghost" onClick={stop}>
               {t('common.cancel')}
             </button>

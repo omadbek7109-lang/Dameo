@@ -1652,7 +1652,7 @@ a.row:hover,
   display: grid;
   place-items: center;
 }
-.radar span {
+.radar > span:not([class]) {
   position: absolute;
   inset: 0;
   border-radius: 50%;
@@ -1660,10 +1660,10 @@ a.row:hover,
   opacity: 0;
   animation: radar 2.4s ease-out infinite;
 }
-.radar span:nth-child(2) {
+.radar > span:not([class]):nth-child(2) {
   animation-delay: 0.8s;
 }
-.radar span:nth-child(3) {
+.radar > span:not([class]):nth-child(3) {
   animation-delay: 1.6s;
 }
 @keyframes radar {
@@ -4884,8 +4884,6 @@ a.ach-strip:hover { border-color: rgba(143, 179, 255, 0.35); }
 @media (prefers-reduced-motion: reduce) { .ach-pop, .ach-pop-ico, .ach-pop-burst span { animation: none; } }
 
 /* matchmaking rule note + VS stats + virtual profile note */
-.mm-rule { display: flex; gap: 6px; align-items: flex-start; max-width: 420px; margin: 8px auto 0; text-align: left; line-height: 1.4; }
-.mm-rule svg { flex: none; margin-top: 2px; }
 .vs-stats { font-size: 0.75rem; color: var(--muted); }
 .vp-note { display: flex; gap: 6px; align-items: flex-start; }
 .vp-note svg { flex: none; margin-top: 2px; }
@@ -10634,7 +10632,6 @@ html.in-telegram .wn-hero { padding-top: calc(var(--header-h) + var(--tg-top, 0p
   .bottom-nav .bn-item span { font-size: 0.64rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 }
 .wn-chat-on { display: inline-flex; align-items: center; gap: 5px; font-size: 0.72rem; font-weight: 700; color: #bbf7d0; }
-.wp-tc-rule { margin: 8px 0 0; text-align: center; line-height: 1.35; }
 /* Arena chat: a message that breaks the rules is not sent — red notice above the input */
 .achat-blocked {
   display: flex; align-items: flex-start; gap: 8px; margin: 0 0 6px; padding: 8px 12px; border-radius: 14px;
@@ -11973,3 +11970,15 @@ html.theme-winter.theme-winter.theme-winter body:has(.page-achat) .header::befor
 .game-after { display: grid; gap: 8px; }
 .game-after > div { display: flex; gap: 8px; }
 .game-after .btn { flex: 1; width: 100%; min-height: 48px; justify-content: center; }
+/* search rules: one short line, a tap opens the list */
+.mm-info { width: 100%; max-width: 420px; margin: 10px auto 0; color: var(--muted); font-size: 0.82rem; line-height: 1.35; text-align: left; }
+.mm-info summary { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 4px 2px; list-style: none; cursor: pointer; }
+.mm-info summary::-webkit-details-marker { display: none; }
+.mm-info summary span { flex: 1; }
+.mm-info summary svg { flex: none; width: 18px; height: 18px; }
+.mm-info-chev { transition: transform 0.2s; }
+.mm-info[open] .mm-info-chev { transform: rotate(180deg); }
+.mm-info ul { display: grid; gap: 6px; margin: 2px 0 6px; padding: 0 0 0 26px; }
+.mm-info li { list-style: disc; }
+/* the players looking for a game: the card has a full border now, so its text needs room at the sides */
+.lobby { padding: 14px; }
