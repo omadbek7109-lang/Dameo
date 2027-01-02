@@ -12,9 +12,9 @@ export const LAYOUT: Record<Exclude<KbPage, 'emoji'>, Key[][]> = {
   abc: [
     DIGITS,
     chars('qwertyuiop'),
-    chars("asdfghjkl'"),
+    chars('asdfghjkl'),
     [{ k: '#shift', w: 1.5 }, ...chars('zxcvbnm'), { k: '#back', w: 1.5 }],
-    [{ k: '#sym', w: 1.4 }, { k: '#cyr', w: 1.2 }, "o'", "g'", { k: ' ', w: 2.4 }, { k: ',', w: 0.8 }, { k: '.', w: 0.8 }, { k: '#send', w: 1.4 }],
+    [{ k: '#sym', w: 1.4 }, { k: '#cyr', w: 1.2 }, { k: ' ', w: 4.4 }, { k: ',', w: 0.8 }, { k: '.', w: 0.8 }, { k: '#send', w: 1.4 }],
   ],
   cyr: [
     chars('ўқғҳёъ?!,.'),

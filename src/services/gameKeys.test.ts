@@ -20,8 +20,11 @@ describe('game keyboard', () => {
     expect(wantsCapital('Salom ')).toBe(false);
   });
   test('both alphabets are complete', () => {
-    const all = (p: 'abc' | 'cyr') => LAYOUT[p].flat().map((k) => (typeof k === 'string' ? k : k.k));
-    for (const c of "abcdefghijklmnopqrstuvwxyz'") expect(all('abc')).toContain(c);
+    const all = (p: 'abc' | 'cyr' | 'sym') => LAYOUT[p].flat().map((k) => (typeof k === 'string' ? k : k.k));
+    for (const c of 'abcdefghijklmnopqrstuvwxyz') expect(all('abc')).toContain(c);
+    // the owner took ', o' and g' off the letters page; the apostrophe stays on ?123
+    for (const c of ["'", "o'", "g'"]) expect(all('abc')).not.toContain(c);
+    expect(all('sym')).toContain("'");
     for (const c of 'абвгдеёжзийклмнопрстуфхцчшщъьыэюяўқғҳ') expect(all('cyr')).toContain(c);
   });
 });
