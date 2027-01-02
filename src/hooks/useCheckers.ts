@@ -1,3 +1,4 @@
+import { botPause } from '../bot/pace.ts';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Difficulty } from '../bot/ai.ts';
 import { requestBotMove, requestHint } from '../bot/botClient.ts';
@@ -90,9 +91,8 @@ export function useCheckers(cfg: GameConfig, hooks: { onHumanMove?: (m: Move) =>
     setThinking(true);
     const started = Date.now();
     requestBotMove(game, cfg.difficulty ?? 'medium').then((m) => {
-      // never instant: lets the player see the move (a capture plays hop by hop on the board, ~0.36 s per hop)
-      const hops = game.history.length ? game.history[game.history.length - 1].path.length : 1;
-      const wait = Math.max(0, 520 + 360 * (hops - 1) - (Date.now() - started));
+      // never at once: the bot "thinks" like a person
+      const wait = Math.max(0, botPause(game) - (Date.now() - started));
       window.setTimeout(() => {
         if (token.current !== my) return;
         setThinking(false);

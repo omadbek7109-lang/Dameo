@@ -21,6 +21,7 @@ import { useI18n, type TKey } from '../i18n/index.tsx';
 import { navigate, useRoute } from '../router.tsx';
 import { DEMO_PLAYERS } from '../services/demoData.ts';
 import { clockView, formatClock, GRACE_MS, LAG_COMP_MS } from '../services/clock.ts';
+import { botPause } from '../bot/pace.ts';
 import { claimTimeout, isTransient, commitBotMove, getMatch, getMoves, resignOnline, startBotMatch, submitMove, toLocalMs, watchMatch, type OnlineMatch } from '../services/online.ts';
 import { Link } from '../router.tsx';
 import { AchievementUnlocked } from '../components/Achievements.tsx';
@@ -217,6 +218,8 @@ function OnlineGame({ matchId }: { matchId: string }) {
     const { history } = gRef.current.game;
     // a move was made or arrived while the list was on its way: this copy is older than the screen, don't go back to it
     if (history.length > before && moves.length < history.length) return;
+    // the bot's move is known, but the bot is still "thinking" about it
+    if (held.current && moves.length === held.current.ply + 1 && history.length === held.current.ply) return;
     // nothing new: keep the running animation, the selected piece, and the end of the game (a resignation or a lost clock is
     // not in the list of moves, so building the board again would show the finished game as still running)
     if (moves.length === history.length && moves.every((m, i) => m.from === history[i].from && m.path.join() === history[i].path.join())) return;
@@ -239,6 +242,7 @@ function OnlineGame({ matchId }: { matchId: string }) {
       const len = gRef.current.game.history.length; // the local copy may or may not include this move yet
       const ply = len % 2 === myParity ? len : len - 1;
       const thinkMs = Date.now() - turnSeen.current;
+      movedAt.current = Date.now();
       try {
         const r = await submitMove(matchId, mv.from, mv.path, { ply, thinkMs }, (n) => setSendTry(n));
         if (!r.ok) throw new Error(r.error);
@@ -258,10 +262,7 @@ function OnlineGame({ matchId }: { matchId: string }) {
         // virtual opponent: the server planned its reply — show "thinking" until it is due
         if (r.pending?.due_at) setMatch((m) => (m ? { ...m, botDueAt: toLocalMs(r.pending!.due_at, m.skewMs) } : m));
         // Server bot reply comes back in the same response (realtime delivers it too; the ply check de-duplicates).
-        if (r.bot && gRef.current.game.history.length === r.bot.ply) {
-          gRef.current.applyRemote(r.bot.from, r.bot.path);
-          setTimeout(() => playSound(moveSound(gRef.current.game.history[r.bot!.ply], false)), 250);
-        }
+        if (r.bot) showBotMove(r.bot);
       } catch (e) {
         // Say exactly why the server refused the move, then re-sync the board from the server's copy.
         const code = e instanceof SbError ? e.message : isTransient(e) ? 'network' : 'server';
@@ -290,6 +291,47 @@ function OnlineGame({ matchId }: { matchId: string }) {
   });
   const gRef = useRef(g);
   gRef.current = g;
+  /* ---- practice bot: the server answers at once, the move is shown after a human-like pause (bot/pace.ts) ---- */
+  const held = useRef<{ ply: number; timer: number } | null>(null);
+  const movedAt = useRef(0);
+  const [botBusy, setBotBusy] = useState(false);
+  /** the end of the game came while its last move was still held back */
+  const ending = useRef<OnlineMatch | null>(null);
+  const dropHeld = () => {
+    if (held.current) window.clearTimeout(held.current.timer);
+    held.current = null;
+    ending.current = null;
+    setBotBusy(false);
+  };
+  useEffect(() => () => window.clearTimeout(held.current?.timer), []);
+  const showBotMove = (b: { ply: number; from: number; path: number[] }) => {
+    const { game } = gRef.current;
+    if (held.current?.ply === b.ply || game.history.length !== b.ply || game.result.status !== 'playing') return;
+    const show = () => {
+      const end = ending.current;
+      dropHeld();
+      if (gRef.current.game.history.length === b.ply && gRef.current.game.result.status === 'playing') {
+        turnSeen.current = Date.now();
+        gRef.current.applyRemote(b.from, b.path);
+        setTimeout(() => playSound(moveSound(gRef.current.game.history[b.ply], false)), 30);
+      }
+      if (end) setTimeout(() => setMatch(end), 500); // the last move is seen first, then the result
+    };
+    held.current = { ply: b.ply, timer: window.setTimeout(show, Math.max(0, movedAt.current + botPause(game) - Date.now())) };
+    setBotBusy(true);
+  };
+  const showBotRef = useRef(showBotMove);
+  showBotRef.current = showBotMove;
+  const practiceRef = useRef(false);
+  practiceRef.current = !!match && match.vsBot && !match.virtual;
+  /** the server's copy of the game; its end waits for a move that is still held back (not when I resign) */
+  const putMatch = useCallback((m: OnlineMatch) => {
+    if (held.current && m.status === 'finished') {
+      if (m.reason !== 'resign') return void (ending.current = m);
+      dropHeld();
+    }
+    setMatch(m);
+  }, []);
   const humanColorRef = useRef(humanColor);
   humanColorRef.current = humanColor;
   // my turn just appeared on this screen (opponent's move arrived, or the game was (re)loaded) → start my think time
@@ -305,7 +347,7 @@ function OnlineGame({ matchId }: { matchId: string }) {
       const m = await getMatch(matchId);
       if (!m) return setError(true);
       loadedOnce.current = true;
-      setMatch(m);
+      putMatch(m);
       // my move is still on its way: don't replace the board with the server's copy that doesn't have it yet
       if (!sending.current) await resync(gRef.current.loadMoves);
     } catch {
@@ -401,7 +443,7 @@ function OnlineGame({ matchId }: { matchId: string }) {
   const practiceBot = !!match && match.vsBot && !match.virtual && match.status === 'active';
   const myMoveNow = g.game.result.status === 'playing' && g.game.turn === humanColor;
   useEffect(() => {
-    if (!practiceBot || myMoveNow || waitingServer) return;
+    if (!practiceBot || myMoveNow || waitingServer || botBusy) return;
     let stopped = false;
     let id: ReturnType<typeof setTimeout>;
     const ask = async (tries: number) => {
@@ -409,10 +451,8 @@ function OnlineGame({ matchId }: { matchId: string }) {
         try {
           const b = (await commitBotMove(matchId)).bot;
           if (stopped) return;
-          if (b && gRef.current.game.history.length === b.ply) {
-            gRef.current.applyRemote(b.from, b.path);
-            setTimeout(() => playSound(moveSound(gRef.current.game.history[b.ply], false)), 30);
-          } else void load();
+          if (b && gRef.current.game.history.length === b.ply) showBotRef.current(b);
+          else void load();
         } catch {
           if (stopped) return;
           void load(); // it has already moved / the game is over / no internet → read the server's copy
@@ -426,7 +466,7 @@ function OnlineGame({ matchId }: { matchId: string }) {
       clearTimeout(id);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [practiceBot, myMoveNow, waitingServer, plies, matchId]);
+  }, [practiceBot, myMoveNow, waitingServer, botBusy, plies, matchId]);
   const lowWarned = useRef(-1);
   useEffect(() => {
     if (!view || !match?.clock || match.status !== 'active' || view.side !== humanColor) return;
@@ -479,7 +519,8 @@ function OnlineGame({ matchId }: { matchId: string }) {
       onMove: (mv) => {
         lastLive.current = Date.now();
         const have = gRef.current.game.history.length;
-        if (mv.ply === have) {
+        if (mv.ply === have && practiceRef.current) showBotRef.current(mv);
+        else if (mv.ply === have) {
           turnSeen.current = Date.now();
           gRef.current.applyRemote(mv.from, mv.path);
           setTimeout(() => playSound(moveSound(gRef.current.game.history[mv.ply], false)), 30);
@@ -488,7 +529,7 @@ function OnlineGame({ matchId }: { matchId: string }) {
       },
       onMatch: (m) => {
         lastLive.current = Date.now();
-        setMatch(m);
+        putMatch(m);
       },
       onStatus: (s) => {
         setConn(s);
@@ -623,7 +664,7 @@ function OnlineGame({ matchId }: { matchId: string }) {
           : () => navigate('/play?mode=quick')
       }
       onExit={() => navigate('/play')}
-      serverThinking={(waitingServer && match.vsBot && !virtualOpp) || (!!virtualOpp && match.status === 'active' && match.botDueAt !== null)}
+      serverThinking={((waitingServer || botBusy) && match.vsBot && !virtualOpp) || (!!virtualOpp && match.status === 'active' && match.botDueAt !== null)}
       skin={skin}
       extraControls={
         pvp ? (
