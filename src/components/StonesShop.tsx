@@ -6,7 +6,7 @@ import { useAuth } from '../auth/AuthProvider.tsx';
 import { useCosmetics } from '../cosmetics/CosmeticsProvider.tsx';
 import { useI18n } from '../i18n/index.tsx';
 import { navigate } from '../router.tsx';
-import { boardArt, coins, equipItem, itemDesc, itemName, newKey, serialLabel, shopBuy, type BoardStock, type ShopItem } from '../services/shop.ts';
+import { boardArt, coins, equipItem, itemDesc, itemName, newKey, serialLabel, shopBuy, wearBought, type BoardStock, type ShopItem } from '../services/shop.ts';
 import { registerSkins, skinClasses } from '../services/skins.ts';
 import { MATERIALS, stoneMat } from '../services/stoneMaterials.ts';
 import { SbError } from '../services/supabase.ts';
@@ -216,7 +216,9 @@ function StoneModal({ item, stock, starsPer1000, equipped, onClose, onChanged }:
     try {
       const r = (await shopBuy(item.slug, key.current)) as { serial?: number; supply?: number | null };
       haptic('win');
-      toast('success', r.serial ? t('lb.bought', { name, serial: serialLabel(r.serial, r.supply ?? stock?.supply ?? null) }) : t('shop.bought', { name }));
+      const on = await wearBought('piece', item.slug);
+      if (on) cos?.setEquipped('piece', { slug: item.slug, style: item.style });
+      toast('success', on ? t('shop.boughtOn', { name }) : r.serial ? t('lb.bought', { name, serial: serialLabel(r.serial, r.supply ?? stock?.supply ?? null) }) : t('shop.bought', { name }));
       key.current = newKey();
       setConfirm(false);
       await onChanged();
@@ -270,7 +272,7 @@ function StoneModal({ item, stock, starsPer1000, equipped, onClose, onChanged }:
               </span>
             )}
           </div>
-          {stock && <EditionPlate serial={stock.mine?.serial ?? null} supply={stock.supply} />}
+          {stock?.mine && <EditionPlate serial={stock.mine.serial} supply={stock.supply} />}
         </div>
         <div className="item-info">
           <div className="item-tags">
@@ -278,6 +280,7 @@ function StoneModal({ item, stock, starsPer1000, equipped, onClose, onChanged }:
             <RarityBadge r={item.rarity} />
           </div>
           <p className="muted">{itemDesc(item, lang)}</p>
+          <div className="buy-bar">
           {owned ? (
             equipped ? (
               item.is_free ? (
@@ -290,13 +293,13 @@ function StoneModal({ item, stock, starsPer1000, equipped, onClose, onChanged }:
                   <LuCheck /> {t('shop.equipped')}
                 </p>
                 <button className="btn btn-secondary btn-block" onClick={() => equip(false)} disabled={busy !== null}>
-                  {busy === 'equip' ? <LuLoader className="spin" /> : <LuCheck />} {t('shop.unequip')}
+                  {busy === 'equip' && <LuLoader className="spin" />} {t('shop.unequip')}
                 </button>
                 </>
               )
             ) : (
               <button className="btn btn-primary btn-block" onClick={() => equip(true)} disabled={busy !== null}>
-                {busy === 'equip' ? <LuLoader className="spin" /> : <LuSparkles />} {t('stones.select')}
+                {busy === 'equip' ? <LuLoader className="spin" /> : <LuSparkles />} {t('shop.equip')}
               </button>
             )
           ) : stock?.sold_out ? (
@@ -325,7 +328,7 @@ function StoneModal({ item, stock, starsPer1000, equipped, onClose, onChanged }:
               </div>
             </div>
           ) : (
-            <>
+            <div className="buy-row">
               <div className="ltd-price ltd-price-lg">
                 <strong>🪙 {coins(price)}</strong>
                 <span className="ltd-stars">⭐ {coins(starsFor(price, starsPer1000))}</span>
@@ -333,13 +336,14 @@ function StoneModal({ item, stock, starsPer1000, equipped, onClose, onChanged }:
               <button className="btn btn-primary btn-block btn-lg" onClick={() => setConfirm(true)}>
                 <LuShoppingBag /> {t('lb.buy')}
               </button>
-            </>
+            </div>
           )}
-          {signedIn && (
+          {signedIn && !owned && (
             <p className="muted small">
               {t('wallet.balance')}: 🪙 {coins(balance)}
             </p>
           )}
+          </div>
         </div>
       </div>
     </Modal>

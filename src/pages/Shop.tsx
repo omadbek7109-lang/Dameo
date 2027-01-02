@@ -15,7 +15,7 @@ import { StonesShop } from '../components/StonesShop.tsx';
 import { GiftShop } from '../components/GiftShop.tsx';
 import { WinterFair } from '../components/WinterFair.tsx';
 import { fairState } from '../services/fair.ts';
-import { boardStock, limitedStock, coins, equipItem, itemDesc, itemName, newKey, pricingSettings, shopBuy, shopCatalog, type BoardStock, type Catalog, type ShopItem } from '../services/shop.ts';
+import { boardStock, limitedStock, coins, equipItem, itemDesc, itemName, newKey, pricingSettings, shopBuy, shopCatalog, wearBought, type BoardStock, type Catalog, type ShopItem } from '../services/shop.ts';
 import { registerSkins } from '../services/skins.ts';
 import { SbError } from '../services/supabase.ts';
 import { haptic } from '../services/telegram.ts';
@@ -231,7 +231,10 @@ function ItemModal({ item, equipped, onClose, onChanged }: { item: ShopItem; equ
     try {
       await shopBuy(item.slug, key.current);
       haptic('win');
-      toast('success', t('shop.bought', { name: itemName(item, lang) }));
+      const on = await wearBought(item.slot, item.slug);
+      if (on && (item.slot as string) === 'background') window.dispatchEvent(new Event(PASS_EVENT));
+      else if (on) cos?.setEquipped(item.slot, { slug: item.slug, style: item.style });
+      toast('success', t(on ? 'shop.boughtOn' : 'shop.bought', { name: itemName(item, lang) }));
       key.current = newKey();
       setConfirm(false);
       await onChanged();
@@ -271,6 +274,7 @@ function ItemModal({ item, equipped, onClose, onChanged }: { item: ShopItem; equ
             {item.discount_percent > 0 && <span className="badge badge-free">−{item.discount_percent}%</span>}
           </div>
           <p className="muted">{itemDesc(item, lang)}</p>
+          <div className="buy-bar">
           {item.owned || item.is_free ? (
             equipped ? (
               item.is_default ? (
@@ -279,7 +283,7 @@ function ItemModal({ item, equipped, onClose, onChanged }: { item: ShopItem; equ
                 </p>
               ) : (
                 <button className="btn btn-secondary btn-block" onClick={() => equip(false)} disabled={busy !== null}>
-                  {busy === 'equip' ? <LuLoader className="spin" /> : <LuCheck />} {t('shop.unequip')}
+                  {busy === 'equip' && <LuLoader className="spin" />} {t('shop.unequip')}
                 </button>
               )
             ) : (
@@ -324,6 +328,7 @@ function ItemModal({ item, equipped, onClose, onChanged }: { item: ShopItem; equ
               {t('wallet.balance')}: 🪙 {coins(balance)}
             </p>
           )}
+          </div>
         </div>
       </div>
     </Modal>

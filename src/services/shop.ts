@@ -76,6 +76,8 @@ export const shopCatalog = () => db.rpc<Catalog>('shop_catalog');
 export const newKey = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`);
 export const shopBuy = (slug: string, key: string) => db.rpc<{ ok: boolean; balance: number; duplicate?: boolean }>('shop_buy', { p_slug: slug, p_key: key });
 export const equipItem = (slot: Slot | 'background', slug: string | null) => db.rpc<{ ok: boolean }>('equip_item', { p_slot: slot, p_slug: slug });
+/** What was just bought is worn at once (the last purchase wins). The purchase stands even if this fails: false = not worn. */
+export const wearBought = (slot: Slot | 'background', slug: string) => equipItem(slot, slug).then(() => true, () => false);
 export const cosmeticsOf = (userId: string) => db.rpc<{ piece: Cosmetic | null; board: Cosmetic | null; effect: Cosmetic | null } | null>('cosmetics_of', { p_user: userId });
 export const walletMe = () => db.rpc<{ balance: number; updated_at: string | null }>('wallet_me');
 export const walletHistory = (before?: number) => db.rpc<LedgerRow[]>('wallet_history', before ? { p_limit: 30, p_before: before } : { p_limit: 30 });
@@ -116,6 +118,10 @@ export interface BoardStock {
   remaining: number | null;
   sold_out: boolean;
   mine: { serial: number; acquired_at: string } | null;
+  /** always on sale: no edition, no serial number */
+  always?: boolean;
+  /** shown in the 'New boards' block above the older collection */
+  fresh?: boolean;
   name_uz: string;
   name_en: string;
   rarity: Rarity;
@@ -150,7 +156,9 @@ export interface Pricing {
   stars_per_1000: number;
   som_per_coin: number;
 }
-export const boardStock = () => db.rpc<BoardStock[]>('board_catalog_list');
+/** Season 03 boards (2 Jan 2027, server: 0102): 10-15 numbered copies each, in their own block at the top of the shop */
+export const NEW_BOARDS = ['qoplon-board', 'ormon-board', 'ametist-board', 'sakura-board'];
+export const boardStock = () => db.rpc<BoardStock[]>('board_catalog_list').then((l) => (l ?? []).map((s) => (NEW_BOARDS.includes(s.slug) ? { ...s, fresh: true } : s)));
 export const collectionOf = (userId: string) => db.rpc<Collection>('board_collection_of', { p_user: userId });
 export const setCollectionPublic = (on: boolean) => db.rpc<{ ok: boolean }>('collection_set_public', { p_public: on });
 export const pricingSettings = () => db.select<Pricing>('pricing_settings', { select: 'stars_per_1000,som_per_coin' }).then((r) => r[0] ?? { stars_per_1000: 25, som_per_coin: 10 });

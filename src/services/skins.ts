@@ -367,6 +367,8 @@ export function matchSkin(
 const BOARD_RANK: Record<string, number> = {
   'midnight-blue': 1, graphite: 2, 'royal-wood': 3, 'emerald-board': 4, 'cyber-purple': 5, 'royal-marble': 6, 'obsidian-gold': 7, 'celestial-crown': 8,
   'pass-violet': 3.5, 'pass-royal-gold': 6.5,
+  // Season 03: 10 and 15 copies, rarer than Celestial Crown (30)
+  'qoplon-board': 10, 'ormon-board': 10, 'ametist-board': 9, 'sakura-board': 9,
 };
 export const boardRank = (slug: string) => BOARD_RANK[safeSlug(slug)] ?? 0;
 export const fxOf = (style: unknown): FxKind => oneOf((style as EffectStyle | undefined)?.fx, FX_KINDS, 'sparkle');

@@ -12024,3 +12024,30 @@ html.achat-typing .achat-mods { display: none; }
 .chist-hide { justify-self: start; display: flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--border); background: none; color: var(--muted); font: inherit; font-size: 0.8rem; cursor: pointer; }
 .chist-hide.is-sure { border-color: #ffb27e; background: #7a2e12; color: #fff; }
 .chist-empty { padding: 24px 0; text-align: center; color: var(--muted); }
+/* the new boards (Season 03) stand above the Limited Collection */
+.ltd-grid-new { margin-bottom: 26px; }
+
+/* ---------- shop windows: price and the buy button always stay on screen ---------- */
+.buy-bar { display: grid; gap: 6px; }
+.buy-row { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 14px; }
+.buy-row .ltd-price { display: grid; gap: 4px; justify-items: start; margin: 0; }
+.buy-row .btn { min-width: 0; padding-inline: 12px; }
+@media (max-width: 719px) {
+  .modal:has(.buy-bar) { --mp: 18px; padding: 16px var(--mp) var(--mp); }
+  .modal:has(.buy-bar) .modal-head { margin-bottom: 10px; }
+  .modal .ltd-detail:has(.buy-bar), .modal .item-detail:has(.buy-bar) { display: flex; flex-direction: column; align-items: stretch; gap: 10px; }
+  .modal .item-info:has(.buy-bar) { display: contents; }
+  .modal .buy-bar {
+    position: sticky;
+    bottom: calc(-1 * var(--mp));
+    z-index: 6;
+    margin: 4px calc(-1 * var(--mp)) calc(-1 * var(--mp));
+    padding: 12px var(--mp) 14px;
+    border-top: 1px solid rgba(150, 190, 240, 0.2);
+    background: #0a1526;
+    box-shadow: 0 -10px 20px rgba(4, 8, 18, 0.55);
+  }
+  .modal .buy-bar > p { margin: 0; }
+}
+/* messages go to the top while such a window is open: at the bottom they covered its button */
+body:has(.modal .buy-bar) .toasts { bottom: auto; top: calc(10px + max(var(--tg-top, 0px), env(safe-area-inset-top, 0px))); }
