@@ -1360,6 +1360,7 @@ export const en: Record<TKey, string> = {
   "achat.actions": "Actions",
   'achat.today': 'Today',
   'achat.yesterday': 'Yesterday',
+  'achat.toAnswer': 'Answers to you: {n}',
   'achat.toNew': 'Go to the newest messages',
   'achat.q1': 'Who wants to play?',
   'achat.q2': 'Good luck everyone!',

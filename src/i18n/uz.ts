@@ -1358,6 +1358,7 @@ export const uz = {
   "achat.actions": "Amallar",
   "achat.today": "Bugun",
   "achat.yesterday": "Kecha",
+  'achat.toAnswer': 'Sizga yozilgan javoblar: {n}',
   "achat.toNew": "Yangi xabarlarga tushish",
   "achat.q1": "Kim o'ynaydi?",
   "achat.q2": "Hammaga omad!",

@@ -142,6 +142,22 @@ export function onChat(
   );
 }
 
+/* ---------------------------------------------------------------- answers to me: the @ button stays until I see them */
+const SEEN_KEY = 'dameo.arenaChat.seenReplies';
+/** everything up to `base` is old; `ids` = newer answers I have already seen */
+export interface SeenReplies { base: number; ids: string[] }
+export const loadSeen = (): SeenReplies | null => readJSON<SeenReplies | null>(SEEN_KEY, null);
+export const saveSeen = (s: SeenReplies): SeenReplies => {
+  const kept = { base: s.base, ids: s.ids.slice(-200) };
+  writeJSON(SEEN_KEY, kept);
+  return kept;
+};
+/** the answers to me that I have not seen yet, oldest first */
+export const unseenReplies = (list: ArenaMsg[], me: { id: string; username: string } | null | undefined, seen: SeenReplies | null): string[] =>
+  !me || !seen
+    ? []
+    : list.filter((m) => m.userId !== me.id && m.replyTo?.name === me.username && Number(m.id) > seen.base && !seen.ids.includes(m.id)).map((m) => m.id);
+
 export const reportedIds = () => new Set(readJSON<string[]>(REPORTED_KEY, []));
 export async function reportMessage(id: string): Promise<void> {
   const s = reportedIds();

@@ -1,7 +1,7 @@
 import { WeekKing } from '../components/WeekKing.tsx';
 import { createPortal } from 'react-dom';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
-import { LuCheck, LuChevronDown, LuCornerUpLeft, LuEyeOff, LuInfo, LuKeyboard, LuPencil, LuSend, LuShieldCheck, LuSmile, LuSwords, LuTrash2, LuTriangleAlert, LuUser, LuX } from 'react-icons/lu';
+import { LuCheck, LuChevronDown, LuAtSign, LuCornerUpLeft, LuEyeOff, LuInfo, LuKeyboard, LuPencil, LuSend, LuShieldCheck, LuSmile, LuSwords, LuTrash2, LuTriangleAlert, LuUser, LuX } from 'react-icons/lu';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { Avatar } from '../components/Avatar.tsx';
 import { BadgeArt, PassFrame, useWorn } from '../components/PassArt.tsx';
@@ -16,7 +16,7 @@ import { haptic } from '../services/telegram.ts';
 import { levelOf } from '../services/levels.ts';
 import {
   MAX_LEN, SLOW_MS, TYPING_TTL, canEdit, deleteMessage, editMessage, hasCardNumber, hasLink, hasUrl, hideMessage, inviteOpen, loadRecent, mergeMessages, myLimit, onChat, onlineCount,
-  reportMessage, reportedIds, sendMessage, sendTyping, type ArenaMsg, type SendError,
+  loadSeen, reportMessage, reportedIds, saveSeen, sendMessage, sendTyping, unseenReplies, type ArenaMsg, type SeenReplies, type SendError,
 } from '../services/arenaChat.ts';
 import { adminMe } from '../services/admin.ts';
 import { MODE_TITLE } from './EventRoom.tsx';
@@ -169,6 +169,48 @@ export function ArenaChat() {
     if (el && atBottom.current) el.scrollTop = el.scrollHeight;
     else setBehind((n) => (n ?? 0) + 1);
   }, [lastShown]);
+
+  // answers to me: the @ button waits until each of them has been on the screen
+  const [seen, setSeen] = useState<SeenReplies | null>(() => loadSeen());
+  useEffect(() => {
+    // the very first visit with this feature: what is already in the chat counts as old
+    if (loaded && !seen) setSeen(saveSeen({ base: lastId.current, ids: [] }));
+  }, [loaded, seen]);
+  const answers = useMemo(() => unseenReplies(msgs.filter((m) => !hidden.has(m.id)), me, seen), [msgs, hidden, me, seen]);
+  const [back, setBack] = useState(0); // the app came back to the screen: look again what is in view
+  useEffect(() => {
+    const on = () => document.visibilityState === 'visible' && setBack((n) => n + 1);
+    document.addEventListener('visibilitychange', on);
+    return () => document.removeEventListener('visibilitychange', on);
+  }, []);
+  const rowOf = (id: string) => list.current?.querySelector<HTMLElement>(`[data-id="${id}"]`) ?? null;
+  const waiting = answers.join(',');
+  useEffect(() => {
+    if (!waiting || !list.current) return;
+    const io = new IntersectionObserver(
+      (es) => {
+        if (document.visibilityState !== 'visible') return;
+        const got = es.filter((e) => e.isIntersecting).map((e) => (e.target as HTMLElement).dataset.id!);
+        if (got.length) setSeen((s) => saveSeen({ base: s?.base ?? 0, ids: [...new Set([...(s?.ids ?? []), ...got])] }));
+      },
+      { root: list.current, threshold: 0.5 },
+    );
+    for (const id of waiting.split(',')) {
+      const el = rowOf(id);
+      if (el) io.observe(el);
+    }
+    return () => io.disconnect();
+  }, [waiting, back]);
+  /** to the oldest answer I have not seen, with a short flash */
+  const toAnswer = () => {
+    const l = list.current;
+    const el = answers[0] ? rowOf(answers[0]) : null;
+    if (!l || !el) return;
+    const r = el.getBoundingClientRect();
+    const b = l.getBoundingClientRect();
+    l.scrollTo({ top: l.scrollTop + r.top - b.top - (b.height - r.height) / 2, behavior: still() ? 'auto' : 'smooth' });
+    el.animate([{ backgroundColor: 'rgba(110, 190, 255, 0.34)' }, { backgroundColor: 'rgba(110, 190, 255, 0)' }], { duration: 1800, easing: 'ease-in' });
+  };
   const toNewest = () => {
     atBottom.current = true;
     setBehind(null);
@@ -503,7 +545,7 @@ export function ArenaChat() {
     setEmoji(false);
   };
 
-  // swipe a message to the right to answer it
+  // swipe a message to the left to answer it (as in Telegram)
   const drag = useRef<{ x: number; y: number; el: HTMLElement; dx: number; side: boolean } | null>(null);
   const startReply = (m: ArenaMsg) => {
     if (editing) stopEdit();
@@ -522,23 +564,26 @@ export function ArenaChat() {
       const dy = Math.abs(e.touches[0].clientY - d.y);
       if (!d.side) {
         if (dy > 10) return void (drag.current = null); // scrolling the list
-        if (dx < 10) return;
+        if (dx > -10) return;
         d.side = true;
       }
-      d.dx = Math.max(0, Math.min(72, dx));
-      d.el.style.transform = `translateX(${d.dx}px)`;
+      d.dx = Math.max(0, Math.min(72, -dx));
+      d.el.style.transform = `translateX(${-d.dx}px)`;
+      d.el.style.setProperty('--sw', String(Math.min(1, d.dx / 52)));
     },
     onTouchEnd: () => {
       const d = drag.current;
       drag.current = null;
       if (!d) return;
       d.el.style.transform = '';
+      d.el.style.removeProperty('--sw');
       if (d.dx > 52 && canWrite) {
         haptic('move');
         startReply(m);
       }
     },
     onTouchCancel: () => {
+      drag.current?.el.style.removeProperty('--sw');
       if (drag.current) drag.current.el.style.transform = '';
       drag.current = null;
     },
@@ -638,7 +683,7 @@ export function ArenaChat() {
           return (
             <Fragment key={m.id}>
               {day}
-              <div className={`achat-row ${more ? 'is-more' : ''} ${menu === m.id ? 'achat-row-menu' : ''}`}>
+              <div data-id={m.id} className={`achat-row ${more ? 'is-more' : ''} ${menu === m.id ? 'achat-row-menu' : ''}`}>
                 {more ? (
                   <span className="achat-av" />
                 ) : (
@@ -662,6 +707,7 @@ export function ArenaChat() {
                     </div>
                   )}
                   <div className="achat-bubble-wrap" {...swipe(m)}>
+                    {canWrite && <LuCornerUpLeft className="achat-swipe" aria-hidden="true" />}
                     {/* a tap opens the actions: answer, profile, report */}
                     <button
                       type="button"
@@ -776,11 +822,21 @@ export function ArenaChat() {
       </div>
 
       <div className="achat-compose" ref={compose}>
-        {behind !== null && (
-          <button type="button" className="achat-down" onMouseDown={keep} onClick={toNewest} aria-label={t('achat.toNew')}>
-            {behind > 0 && <b>{behind > 99 ? '99+' : behind}</b>}
-            <LuChevronDown aria-hidden="true" />
-          </button>
+        {(answers.length > 0 || behind !== null) && (
+          <div className="achat-jump">
+            {answers.length > 0 && (
+              <button type="button" className="achat-down achat-at" onMouseDown={keep} onClick={toAnswer} aria-label={t('achat.toAnswer', { n: answers.length })}>
+                <LuAtSign aria-hidden="true" />
+                <b>{answers.length > 99 ? '99+' : answers.length}</b>
+              </button>
+            )}
+            {behind !== null && (
+              <button type="button" className="achat-down" onMouseDown={keep} onClick={toNewest} aria-label={t('achat.toNew')}>
+                {behind > 0 && <b>{behind > 99 ? '99+' : behind}</b>}
+                <LuChevronDown aria-hidden="true" />
+              </button>
+            )}
+          </div>
         )}
         {editing && (
           <div className="achat-replying">
