@@ -1,10 +1,13 @@
 import { WeekKing } from '../components/WeekKing.tsx';
 import { createPortal } from 'react-dom';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
-import { LuCheck, LuChevronDown, LuAtSign, LuCornerUpLeft, LuEyeOff, LuInfo, LuKeyboard, LuPencil, LuSend, LuShieldCheck, LuSmile, LuSwords, LuTrash2, LuTriangleAlert, LuUser, LuX } from 'react-icons/lu';
+import { LuCheck, LuChevronDown, LuAtSign, LuCornerUpLeft, LuEyeOff, LuHistory, LuInfo, LuKeyboard, LuMessagesSquare, LuPencil, LuPin, LuPinOff, LuSend, LuShieldCheck, LuSmile, LuSwords, LuTrash2, LuTriangleAlert, LuUser, LuX } from 'react-icons/lu';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { Avatar } from '../components/Avatar.tsx';
 import { BadgeArt, PassFrame, useWorn } from '../components/PassArt.tsx';
+import { useChatTop } from '../components/chatTop.ts';
+import { ArenaPins } from '../components/ArenaPins.tsx';
+import { ChatHistory, type HistoryOpen } from '../components/ChatHistory.tsx';
 import { GameKeyboard } from '../components/GameKeyboard.tsx';
 import { useToast } from '../components/Toast.tsx';
 import { useI18n } from '../i18n/index.tsx';
@@ -15,8 +18,8 @@ import { readString, writeString } from '../services/localStore.ts';
 import { haptic } from '../services/telegram.ts';
 import { levelOf } from '../services/levels.ts';
 import {
-  MAX_LEN, SLOW_MS, TYPING_TTL, answersMe, canEdit, deleteMessage, editMessage, hasCardNumber, hasLink, hasUrl, hideMessage, inviteOpen, loadRecent, mergeMessages, myLimit, onChat, onlineCount,
-  loadSeen, reportMessage, reportedIds, saveSeen, sendMessage, sendTyping, unseenReplies, type ArenaMsg, type SeenReplies, type SendError,
+  MAX_LEN, SLOW_MS, TYPING_TTL, answersMe, canEdit, deleteMessage, editMessage, hasCardNumber, hasLink, hasUrl, hideMessage, inviteOpen, chatMod, loadPins, loadRecent, mergeMessages, myLimit, onChat, onlineCount,
+  loadSeen, pinMessage, reportMessage, reportedIds, saveSeen, sendMessage, sendTyping, unseenReplies, type ArenaMsg, type SeenReplies, type SendError,
 } from '../services/arenaChat.ts';
 import { adminMe } from '../services/admin.ts';
 import { CHALLENGE_TTL_MS, cancelChallenge, sendChallenge, watchSentChallenges } from '../services/online.ts';
@@ -40,7 +43,6 @@ function ChatBadge({ userId }: { userId: string | null }) {
 const QUICK = ['👋', '🔥', '😎', '😅', '🤝', '❄️', '🎁', '💪'];
 const QUICK_TEXT = ['achat.q1', 'achat.q2', 'achat.q3', 'achat.q4'] as const;
 const NOTICE_KEY = 'dameo.achat.noticeSeen';
-const KB_KEY = 'dameo.achat.keyboard';
 const EASE = 'cubic-bezier(0.22, 0.8, 0.26, 1)';
 /** calm mode / reduced motion: no sliding */
 const still = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('calm');
@@ -60,7 +62,12 @@ export function ArenaChat() {
   const [loaded, setLoaded] = useState(false);
   const [sending, setSending] = useState(false);
   const [mod, setMod] = useState(false);
-  const [hidden, setHidden] = useState<Set<string>>(() => reportedIds());
+  /** may pin and open the history (the server says so, 0099) */
+  const [chief, setChief] = useState(false);
+  const [newReports, setNewReports] = useState(0);
+  const [history, setHistory] = useState<HistoryOpen | null>(null);
+  const [pins, setPins] = useState<ArenaMsg[]>([]);
+  const [reported, setReported] = useState<Set<string>>(() => reportedIds());
   const [text, setText] = useState('');
   /** why the last message could not be sent (red notice above the input); cleared when the text changes */
   const [blocked, setBlocked] = useState<string | null>(null);
@@ -90,8 +97,7 @@ export function ArenaChat() {
 
   /** who is writing right now (the header shows it, like Telegram) */
   const [typers, setTypers] = useState<{ id: string; name: string }[]>([]);
-  const [top, setTop] = useState<Element | null>(null);
-  useEffect(() => setTop(document.getElementById('achat-top')), []);
+  const top = useChatTop();
 
   const myId = useRef<string | undefined>(undefined);
   myId.current = me?.id;
@@ -115,26 +121,43 @@ export function ArenaChat() {
         setMsgs((l) => mergeMessages(l, more));
       }
     };
+    const pinned = () => loadPins().then((l) => alive && l && setPins(l));
     void pull();
+    void pinned();
     const sub = onChat(
       (m) => {
         lastId.current = Math.max(lastId.current, Number(m.id));
         setMsgs((l) => mergeMessages(l, [m]));
         if (m.userId) quiet(m.userId);
       },
-      (id) => setMsgs((l) => l.filter((x) => x.id !== id)),
-      (open) => open && void pull(),
+      (id) => {
+        setMsgs((l) => l.filter((x) => x.id !== id));
+        setPins((l) => (l.some((x) => x.id === id) ? l.filter((x) => x.id !== id) : l));
+      },
+      (open) => {
+        if (!open) return;
+        void pull();
+        void pinned();
+      },
       (rc) => setMsgs((l) => l.map((x) => (x.invite?.code === rc ? { ...x, invite: { ...x.invite, open: false } } : x))),
-      (m) => setMsgs((l) => l.map((x) => (x.id === m.id ? m : x))),
+      (m) => {
+        setMsgs((l) => l.map((x) => (x.id === m.id ? m : x)));
+        setPins((l) => (l.some((x) => x.id === m.id) ? l.map((x) => (x.id === m.id ? m : x)) : l));
+      },
       (who) => {
         if (!who.name || who.id === myId.current) return;
         window.clearTimeout(gone.get(who.id));
         gone.set(who.id, window.setTimeout(() => quiet(who.id), TYPING_TTL));
         setTypers((l) => (l.some((x) => x.id === who.id) ? l : [...l, who]));
       },
+      setPins,
     );
     const poll = window.setInterval(() => document.visibilityState === 'visible' && void pull(), 20_000);
-    const vis = () => document.visibilityState === 'visible' && void pull();
+    const vis = () => {
+      if (document.visibilityState !== 'visible') return;
+      void pull();
+      void pinned();
+    };
     document.addEventListener('visibilitychange', vis);
     const on = () => void onlineCount().then((n) => alive && setOnline(n));
     on();
@@ -145,6 +168,12 @@ export function ArenaChat() {
       setMod(!!a.role && a.role !== 'support');
       setOwner(a.role === 'super_admin');
     }, () => undefined);
+    if (signedIn) void chatMod().then((r) => {
+      if (!alive || !r?.mod) return;
+      setMod(true);
+      setChief(true);
+      setNewReports(r.reported);
+    });
     return () => {
       alive = false;
       sub.close();
@@ -178,7 +207,7 @@ export function ArenaChat() {
     // the very first visit with this feature: what is already in the chat counts as old
     if (loaded && !seen) setSeen(saveSeen({ base: lastId.current, ids: [] }));
   }, [loaded, seen]);
-  const answers = useMemo(() => unseenReplies(msgs.filter((m) => !hidden.has(m.id)), me, seen), [msgs, hidden, me, seen]);
+  const answers = useMemo(() => unseenReplies(msgs, me, seen), [msgs, me, seen]);
   const [back, setBack] = useState(0); // the app came back to the screen: look again what is in view
   useEffect(() => {
     const on = () => document.visibilityState === 'visible' && setBack((n) => n + 1);
@@ -203,16 +232,19 @@ export function ArenaChat() {
     }
     return () => io.disconnect();
   }, [waiting, back]);
-  /** to the oldest answer I have not seen, with a short flash */
-  const toAnswer = () => {
+  /** scrolls to a message with a short flash; false = it is not among the loaded ones */
+  const goTo = (id: string): boolean => {
     const l = list.current;
-    const el = answers[0] ? rowOf(answers[0]) : null;
-    if (!l || !el) return;
+    const el = rowOf(id);
+    if (!l || !el) return false;
     const r = el.getBoundingClientRect();
     const b = l.getBoundingClientRect();
     l.scrollTo({ top: l.scrollTop + r.top - b.top - (b.height - r.height) / 2, behavior: still() ? 'auto' : 'smooth' });
     el.animate([{ backgroundColor: 'rgba(110, 190, 255, 0.34)' }, { backgroundColor: 'rgba(110, 190, 255, 0)' }], { duration: 1800, easing: 'ease-in' });
+    return true;
   };
+  /** to the oldest answer I have not seen */
+  const toAnswer = () => void (answers[0] && goTo(answers[0]));
   const toNewest = () => {
     atBottom.current = true;
     setBehind(null);
@@ -246,11 +278,8 @@ export function ArenaChat() {
     };
   }, []);
 
-  /* ---------------- keyboards: DAMEO's own (default on phones) or the phone's */
-  const [gameOn, setGame] = useState(() => readString(KB_KEY) !== 'phone' && window.matchMedia('(pointer: coarse)').matches);
-  /** read by the focus handler, which may run before the render */
-  const gameNow = useRef(gameOn);
-  const game = gameOn;
+  /* ---------------- keyboards: DAMEO's own on phones and tablets; a computer has real keys */
+  const [game] = useState(() => window.matchMedia('(pointer: coarse)').matches);
   const [kbPage, setKbPage] = useState<KbPage>('abc');
   const [kbOpen, setKbOpen] = useState(false);
   const page = useRef<HTMLDivElement>(null);
@@ -367,8 +396,8 @@ export function ArenaChat() {
   const onFocus = () => {
     window.clearTimeout(blurT.current);
     setRules(false);
-    setKbOpen(gameNow.current);
-    setTyping(!gameNow.current);
+    setKbOpen(game);
+    setTyping(!game);
   };
   const onBlur = () => {
     window.clearTimeout(blurT.current);
@@ -377,23 +406,6 @@ export function ArenaChat() {
       setKbOpen(false);
     }, 120);
   };
-  /** switch between the two keyboards and stay in the input */
-  const switchKeyboard = (g: boolean) => {
-    writeString(KB_KEY, g ? 'game' : 'phone');
-    gameNow.current = g;
-    setGame(g);
-    setEmoji(false);
-    setKbPage('abc');
-    setKbOpen(g);
-    setTyping(!g);
-    const el = input.current;
-    if (!el) return;
-    // now, not after the render: phones open the keyboard only inside the tap itself
-    el.blur();
-    el.inputMode = g ? 'none' : 'text';
-    el.focus();
-  };
-
   /** tell the others that I am writing (not while I only correct an old message) */
   const writing = (s: string) => void (s.trim() && !editing && sendTyping());
 
@@ -466,10 +478,15 @@ export function ArenaChat() {
     if (id && from && list.current) {
       const r = from.getBoundingClientRect();
       const l = list.current.getBoundingClientRect();
-      setMenuUp(r.bottom + 220 > l.bottom);
+      const need = chief ? 330 : 220;
+      setMenuUp(r.bottom + need > l.bottom && r.top - l.top > l.bottom - r.bottom);
     }
     setMenuId(id);
   };
+  // a long menu (moderators) on a small screen: bring all of it into view
+  useEffect(() => {
+    if (menu) list.current?.querySelector('.achat-menu')?.scrollIntoView({ block: 'nearest' });
+  }, [menu]);
 
   const startEdit = (m: ArenaMsg) => {
     setMenu(null);
@@ -658,7 +675,7 @@ export function ArenaChat() {
   const report = (m: ArenaMsg) => {
     setMenu(null);
     void reportMessage(m.id);
-    setHidden(reportedIds());
+    setReported(reportedIds());
     toast('info', t('achat.reported'));
   };
   const modHide = (m: ArenaMsg) => {
@@ -669,11 +686,31 @@ export function ArenaChat() {
     );
   };
 
+  const pin = (m: ArenaMsg, on: boolean) => {
+    setMenu(null);
+    void pinMessage(m.id, on).then((l) => {
+      if (!l) return toast('error', t('achat.failed'));
+      setPins(l);
+      toast('success', t(on ? 'achat.pinnedOk' : 'achat.unpinnedOk'));
+    });
+  };
+  const openHistory = (h: HistoryOpen) => {
+    setMenu(null);
+    input.current?.blur();
+    setHistory(h);
+  };
+
   const canWrite = signedIn && !!me;
   const canSend = !!text.trim() && !sending && (!!editing || wait <= 0);
   /** the messages are drawn again only when they change, not on every typed letter */
   const rows = useMemo(() => {
-    const shown = msgs.filter((m) => !hidden.has(m.id));
+    const pinnedIds = new Set(pins.map((m) => m.id));
+    const pinBtn = (m: ArenaMsg) => chief && !m.invite && (
+      <button role="menuitem" onClick={() => pin(m, !pinnedIds.has(m.id))}>
+        {pinnedIds.has(m.id) ? <LuPinOff /> : <LuPin />} {t(pinnedIds.has(m.id) ? 'achat.unpin' : 'achat.pin')}
+      </button>
+    );
+    const shown = msgs;
     return shown.map((m, i) => {
           const prev = shown[i - 1];
           const newDay = !prev || dayOf(prev.at) !== dayOf(m.at);
@@ -709,7 +746,7 @@ export function ArenaChat() {
             return (
               <Fragment key={m.id}>
                 {day}
-                <div className={`achat-row achat-mine ${more ? 'is-more' : ''} ${menu === m.id ? 'achat-row-menu' : ''}`}>
+                <div data-id={m.id} className={`achat-row achat-mine ${more ? 'is-more' : ''} ${menu === m.id ? 'achat-row-menu' : ''}`}>
                   <button
                     type="button"
                     className={`achat-bubble achat-bubble-mine ${editing?.id === m.id ? 'is-editing' : ''}`}
@@ -732,6 +769,7 @@ export function ArenaChat() {
                           <LuPencil /> {t('achat.edit')}
                         </button>
                       )}
+                      {pinBtn(m)}
                       <button role="menuitem" className="achat-menu-bad" onClick={() => remove(m)}>
                         <LuTrash2 /> {t('achat.delete')}
                       </button>
@@ -804,13 +842,19 @@ export function ArenaChat() {
                             <LuUser /> {t('achat.profile')}
                           </button>
                         )}
+                        {pinBtn(m)}
+                        {chief && m.userId && (
+                          <button role="menuitem" onClick={() => openHistory({ kind: 'all', user: { id: m.userId!, name: m.name } })}>
+                            <LuMessagesSquare /> {t('achat.userMsgs')}
+                          </button>
+                        )}
                         {mod && (
                           <button role="menuitem" className="achat-menu-bad" onClick={() => modHide(m)}>
                             <LuEyeOff /> {t('achat.hide')}
                           </button>
                         )}
-                        <button role="menuitem" className="achat-menu-bad" onClick={() => report(m)}>
-                          <LuTriangleAlert /> {t('achat.report')}
+                        <button role="menuitem" className="achat-menu-bad" disabled={reported.has(m.id)} onClick={() => report(m)}>
+                          <LuTriangleAlert /> {t(reported.has(m.id) ? 'achat.reportedOne' : 'achat.report')}
                         </button>
                       </div>
                     )}
@@ -821,7 +865,7 @@ export function ArenaChat() {
             </Fragment>
           );
         });
-  }, [msgs, hidden, menu, menuUp, me, canWrite, editing, mod, clock, inviting, sent?.to, t]);
+  }, [msgs, pins, reported, chief, menu, menuUp, me, canWrite, editing, mod, clock, inviting, sent?.to, t]);
   const status = typers.length === 0 ? null
     : typers.length === 1 ? t('achat.typing1', { a: typers[0].name })
     : typers.length === 2 ? t('achat.typing2', { a: typers[0].name, b: typers[1].name })
@@ -850,6 +894,25 @@ export function ArenaChat() {
           </button>,
           top,
         )}
+
+      {chief && (
+        <div className="achat-mods">
+          <button type="button" onClick={() => openHistory({ kind: 'all' })}>
+            <LuHistory aria-hidden="true" /> {t('achat.history')}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setNewReports(0);
+              openHistory({ kind: 'reported' });
+            }}
+          >
+            <LuTriangleAlert aria-hidden="true" /> {t('achat.reports')}
+            {newReports > 0 && <b>{newReports > 99 ? '99+' : newReports}</b>}
+          </button>
+        </div>
+      )}
+      <ArenaPins pins={pins} canUnpin={chief} onUnpin={(m) => pin(m, false)} onGo={goTo} />
 
       {!rules && notice && (
         <div className="achat-notice">
@@ -1014,11 +1077,6 @@ export function ArenaChat() {
                 autoComplete="off"
               />
             )}
-            {!game && typing && (
-              <button type="button" className="achat-emoji-btn" onMouseDown={keep} onClick={() => switchKeyboard(true)} aria-label={t('gk.game')}>
-                <LuKeyboard />
-              </button>
-            )}
             <button type="submit" className="achat-send" onMouseDown={keep} disabled={!canSend} aria-label={editing ? t('common.save') : t('achat.send')}>
               {editing ? <LuCheck /> : wait > 0 ? <span className="achat-send-n">{Math.ceil(wait / 1000)}</span> : <LuSend />}
             </button>
@@ -1042,10 +1100,15 @@ export function ArenaChat() {
           onPhrase={(x) => edit((v, from, to) => insertAt(v, from, to, from > 0 && v[from - 1] !== ' ' ? ` ${x}` : x, max))}
           onBack={() => edit(eraseAt)}
           onSend={() => void send()}
-          onPhone={() => switchKeyboard(false)}
           onHide={() => input.current?.blur()}
         />
       )}
+      {history && <ChatHistory
+          start={history} onClose={() => {
+            setHistory(null);
+            void chatMod().then((r) => r && setNewReports(r.reported));
+          }}
+        />}
     </div>
   );
 }

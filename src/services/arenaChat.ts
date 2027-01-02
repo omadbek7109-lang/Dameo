@@ -2,7 +2,9 @@
  * Arena chat: one public room for all players (server: migration 0069, arena_chat_*).
  * Rules (the server enforces them too): slow mode 1 message / 10 s, max 200 characters (2000 with line breaks for the owner and chosen accounts, 0090), no links / @usernames,
  * no bank card numbers, no repeats; swear words / insults / begging / channel ads are stopped in the app before
- * sending (./chatFilter.ts — the list ships only as hashes). 3 reports from different players hide a message.
+ * sending (./chatFilter.ts — the list ships only as hashes). 3 reports from different players hide a message
+ * (for everyone at once; the player who reported it keeps seeing it until then).
+ * Moderators pin messages and see the whole history, also the removed ones (0099).
  * A message can carry an Event room invite (code + mode): the chat shows a button that opens the room.
  * Own messages can be changed for 24 hours and "… yozmoqda" is shown while somebody writes (0097).
  * New messages arrive live on the public Realtime topic 'achat'; a slow poll covers missed ones.
@@ -83,8 +85,7 @@ export async function loadRecent(after = 0): Promise<ArenaMsg[]> {
 export async function loadLast(): Promise<ArenaMsg | null> {
   try {
     const rows = await db.rpc<ServerMsg[]>('arena_chat_recent', { p_after: 0, p_limit: 1 });
-    const hidden = reportedIds();
-    const list = (rows ?? []).filter(Boolean).map(fromServer).filter((m) => !hidden.has(m.id));
+    const list = (rows ?? []).filter(Boolean).map(fromServer);
     return list[list.length - 1] ?? null;
   } catch {
     return null;
@@ -128,6 +129,7 @@ export function onChat(
   onRoomClosed?: (code: string) => void,
   onEdit?: (m: ArenaMsg) => void,
   onTyping?: (who: { id: string; name: string }) => void,
+  onPins?: (pins: ArenaMsg[]) => void,
 ): Subscription {
   return subscribeBroadcast(
     'achat',
@@ -137,6 +139,7 @@ export function onChat(
       else if (ev === 'room' && p?.code) onRoomClosed?.(String(p.code));
       else if (ev === 'edit' && p?.id) onEdit?.(fromServer(p as ServerMsg));
       else if (ev === 'typing' && p?.id) onTyping?.({ id: String(p.id), name: String(p.name ?? '') });
+      else if (ev === 'pins' && Array.isArray(p?.pins)) onPins?.(pinRows(p.pins));
     },
     (s) => onStatus?.(s === 'open'),
   );
@@ -168,11 +171,11 @@ export async function unseenAnswerIds(newest: string | null): Promise<string[]> 
     if (newest) saveSeen({ base: Number(newest), ids: [] });
     return [];
   }
-  const hidden = reportedIds();
   const ids = await db.rpc<number[]>('arena_chat_answers', { p_after: seen.base }).catch(() => []);
-  return (ids ?? []).map(String).filter((id) => !seen.ids.includes(id) && !hidden.has(id));
+  return (ids ?? []).map(String).filter((id) => !seen.ids.includes(id));
 }
 
+/** messages I have reported: the menu says so, the message itself stays */
 export const reportedIds = () => new Set(readJSON<string[]>(REPORTED_KEY, []));
 export async function reportMessage(id: string): Promise<void> {
   const s = reportedIds();
@@ -218,5 +221,52 @@ export const inviteOpen = (m: ArenaMsg, now = Date.now()) => !!m.invite?.open &&
 
 /** moderators: hide a message for everyone */
 export const hideMessage = (id: string, reason: string) => db.rpc('admin_arena_chat_hide', { p_id: Number(id), p_reason: reason });
+
+/* ---------------------------------------------------------------- pinned messages and the moderators' history (0099) */
+const pinRows = (rows: (ServerMsg | null)[] | null): ArenaMsg[] => (rows ?? []).filter((m): m is ServerMsg => !!m).map(fromServer);
+/** the newest pin first; null = the server did not answer */
+export const loadPins = (): Promise<ArenaMsg[] | null> => db.rpc<ServerMsg[]>('arena_chat_pinned').then(pinRows, () => null);
+export async function pinMessage(id: string, on: boolean): Promise<ArenaMsg[] | null> {
+  const r = await db.rpc<{ ok: boolean; pins?: ServerMsg[] }>('admin_arena_chat_pin', { p_id: Number(id), p_on: on }).catch(() => null);
+  return r?.ok ? pinRows(r.pins ?? []) : null;
+}
+
+const PINS_KEY = 'dameo.arenaChat.pinsClosed';
+/** pins this player has closed; a new pin shows again */
+export const closedPins = () => readJSON<string[]>(PINS_KEY, []);
+export const closePins = (ids: string[]): string[] => {
+  const all = [...new Set([...closedPins(), ...ids])].slice(-60);
+  writeJSON(PINS_KEY, all);
+  return all;
+};
+
+const LOOKED_KEY = 'dameo.arenaChat.reportsLooked';
+/** am I a moderator of this chat, and how many reported messages came since I last looked; null before 0099 */
+export const chatMod = () => db.rpc<{ mod: boolean; reported: number }>('arena_chat_mod', { p_since: readJSON<number>(LOOKED_KEY, 0) }).catch(() => null);
+export const reportsLooked = () => writeJSON(LOOKED_KEY, Date.now());
+
+export type HistoryKind = 'all' | 'reported' | 'hidden';
+export interface HistoryMsg extends ArenaMsg {
+  hidden: boolean;
+  why: 'author' | 'mod' | 'reports' | null;
+  hiddenBy: string | null;
+  hiddenAt: number | null;
+  /** what was written before the author changed it */
+  firstBody: string | null;
+  reports: number;
+}
+export const HISTORY_PAGE = 40;
+type ServerHistory = ServerMsg & { hidden: boolean; why: HistoryMsg['why']; hidden_by: string | null; hidden_at: number | null; first_body: string | null; reports: number };
+/** newest first; `before` = the last id of the page before */
+export async function loadHistory(q: { before?: string | null; userId?: string | null; kind: HistoryKind; query?: string }): Promise<HistoryMsg[]> {
+  const rows = await db.rpc<ServerHistory[]>('admin_arena_chat_history', {
+    p_before: q.before ? Number(q.before) : null,
+    p_user: q.userId ?? null,
+    p_kind: q.kind,
+    p_query: q.query?.trim() || null,
+    p_limit: HISTORY_PAGE,
+  });
+  return (rows ?? []).map((m) => ({ ...fromServer(m), hidden: m.hidden, why: m.why, hiddenBy: m.hidden_by, hiddenAt: m.hidden_at, firstBody: m.first_body, reports: Number(m.reports) || 0 }));
+}
 
 export const onlineCount = () => db.rpc<number>('arena_chat_online').catch(() => 0);

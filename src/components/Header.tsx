@@ -6,6 +6,7 @@ import { Link, useRoute, navigate } from '../router.tsx';
 import { useTheme } from '../theme/ThemeProvider.tsx';
 import { inTelegram } from '../services/telegram.ts';
 import { LevelBadge } from './Avatar.tsx';
+import { setChatTop } from './chatTop.ts';
 import { Avatar } from './Avatar.tsx';
 import { useWorn } from './PassArt.tsx';
 import { useAuthDialog } from './AuthDialog.tsx';
@@ -64,7 +65,7 @@ export function Header() {
           )
         )}
         {/* the chat's name, online count and "… yozmoqda" (ArenaChat renders them here) */}
-        {path.startsWith('/chat') && <div id="achat-top" className="achat-top" />}
+        {path.startsWith('/chat') && <div ref={setChatTop} className="achat-top" />}
         <Link to="/" className="brand" aria-label={t('nav.home')}>
           <Logo size={34} />
         </Link>

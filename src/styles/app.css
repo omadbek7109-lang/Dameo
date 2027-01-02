@@ -11982,3 +11982,43 @@ html.theme-winter.theme-winter.theme-winter body:has(.page-achat) .header::befor
 .mm-info li { list-style: disc; }
 /* the players looking for a game: the card has a full border now, so its text needs room at the sides */
 .lobby { padding: 14px; }
+/* Arena chat: pinned messages under the header (as in Telegram) */
+.achat-pin { flex: none; display: flex; align-items: stretch; gap: 8px; min-height: 48px; padding: 4px 4px 4px 12px; border-radius: 14px; background: #0d1f3a; border: 1px solid rgba(110, 180, 240, 0.42); color: #dcebff; }
+.achat-pin-steps { flex: none; display: grid; gap: 2px; width: 3px; padding: 4px 0; }
+.achat-pin-steps i { border-radius: 2px; background: rgba(127, 208, 255, 0.3); }
+.achat-pin-steps i.is-on { background: #7fd0ff; }
+.achat-pin-main { flex: 1; min-width: 0; display: grid; align-content: center; gap: 1px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.achat-pin-main b { display: flex; align-items: center; gap: 5px; font-size: 0.78rem; color: #7fd0ff; }
+.achat-pin-main > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.88rem; line-height: 1.35; }
+.achat-pin.is-open .achat-pin-main > span { overflow-y: auto; max-height: 34vh; white-space: pre-wrap; overflow-wrap: anywhere; }
+.achat-pin-x { flex: none; display: grid; place-items: center; width: 40px; border: 0; background: none; color: #b9cdea; font-size: 1.05rem; cursor: pointer; }
+.achat-pin-ask { flex: 1; align-self: center; font-size: 0.9rem; }
+.achat-pin-yes, .achat-pin-no { flex: none; align-self: center; min-width: 52px; min-height: 38px; border-radius: 999px; border: 1px solid rgba(110, 180, 240, 0.5); background: #17395f; color: #fff; font: inherit; font-weight: 700; font-size: 0.86rem; cursor: pointer; }
+.achat-pin-yes { border-color: #ffb27e; background: #7a2e12; }
+/* moderators: the chat history and the reports */
+.achat-mods { flex: none; display: flex; gap: 8px; }
+.achat-mods button { flex: 1; display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 40px; border-radius: 999px; border: 1px solid rgba(110, 180, 240, 0.42); background: #0d1f3a; color: #dcebff; font: inherit; font-weight: 700; font-size: 0.86rem; cursor: pointer; }
+.achat-mods b { min-width: 20px; padding: 1px 6px; border-radius: 999px; background: #e5484d; color: #fff; font-size: 0.74rem; }
+html.achat-typing .achat-mods { display: none; }
+.chist { display: grid; gap: 10px; min-width: 0; }
+.chist-search { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; border-radius: 14px; border: 1px solid var(--border); background: rgba(0, 0, 0, 0.25); }
+.chist-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: inherit; font: inherit; font-size: 1rem; }
+.chist-tabs { display: flex; gap: 6px; }
+.chist-tabs button { flex: 1; min-height: 40px; padding: 0 6px; border-radius: 999px; border: 1px solid var(--border); background: none; color: inherit; font: inherit; font-weight: 700; font-size: 0.82rem; cursor: pointer; }
+.chist-tabs .is-on { background: #1c5f9c; border-color: #7fd0ff; color: #fff; }
+.chist-user { justify-self: start; display: flex; align-items: center; gap: 6px; max-width: 100%; min-height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid #ffb27e; background: rgba(122, 46, 18, 0.5); color: #ffe3d0; font: inherit; font-weight: 700; font-size: 0.84rem; cursor: pointer; }
+.chist-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.chist-list li { display: grid; gap: 6px; min-width: 0; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--border); background: rgba(255, 255, 255, 0.04); }
+.chist-list li.is-hidden { border-color: rgba(253, 164, 175, 0.45); background: rgba(127, 29, 29, 0.18); }
+.chist-list p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.4; }
+.chist-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.chist-head time { flex: none; font-size: 0.74rem; color: var(--muted); }
+.chist-who { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 36px; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.chist-who b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chist-quote { padding-left: 8px; border-left: 2px solid #7fd0ff; font-size: 0.8rem; color: var(--muted); overflow-wrap: anywhere; }
+.chist-first { font-size: 0.84rem; color: var(--muted); }
+.chist-marks { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 0.78rem; color: #fda4af; }
+.chist-marks span { display: flex; align-items: center; gap: 5px; }
+.chist-hide { justify-self: start; display: flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--border); background: none; color: var(--muted); font: inherit; font-size: 0.8rem; cursor: pointer; }
+.chist-hide.is-sure { border-color: #ffb27e; background: #7a2e12; color: #fff; }
+.chist-empty { padding: 24px 0; text-align: center; color: var(--muted); }
