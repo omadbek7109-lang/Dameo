@@ -12090,3 +12090,5 @@ body:has(.modal .buy-bar) .toasts { bottom: auto; top: calc(10px + max(var(--tg-
 .ava-promo b { display: block; }
 .pf2-ava-btn { position: absolute; right: -6px; bottom: -6px; z-index: 5; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 2px solid #0b1a30; border-radius: 50%; color: #fff; background: #1c6db0; cursor: pointer; }
 .pf2-ava-btn::after { content: ''; position: absolute; inset: -8px; }
+.buy-two { display: grid; gap: 8px; }
+.buy-two p { margin: 0; text-align: center; }

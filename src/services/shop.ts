@@ -118,6 +118,8 @@ export interface BoardStock {
   remaining: number | null;
   sold_out: boolean;
   mine: { serial: number; acquired_at: string } | null;
+  /** price in Telegram Stars, when it is sold for Stars too (0104) */
+  stars?: number | null;
   /** always on sale: no edition, no serial number */
   always?: boolean;
   /** shown in the 'New boards' block above the older collection */

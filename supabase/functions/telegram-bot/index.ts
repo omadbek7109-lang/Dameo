@@ -158,13 +158,21 @@ Deno.serve(async (req) => {
     });
     if (error) return new Response('retry', { status: 500 });
     const en = msg.from?.language_code?.startsWith('en');
-    const r = data as { ok: boolean; duplicate?: boolean; name_uz?: string; name_en?: string; kind?: string };
+    const r = data as { ok: boolean; duplicate?: boolean; name_uz?: string; name_en?: string; kind?: string; limited?: boolean; serial?: number; supply?: number | null };
     if (r?.ok && !r.duplicate && r.kind === 'avatar') {
       // a profile picture (0103)
       await tg(token, 'sendMessage', {
         chat_id: msg.chat.id,
         text: en ? `🖼 “${r.name_en}” is yours forever!` : `🖼 «${r.name_uz}» abadiy sizniki!`,
         reply_markup: { inline_keyboard: [[{ text: en ? '🖼 My pictures' : '🖼 Avatarlarim', web_app: { url: `${WEBAPP_URL}#/avatar` } }]] },
+      });
+    } else if (r?.ok && !r.duplicate && r.limited) {
+      // a numbered board (0104)
+      const no = `#${String(r.serial ?? 0).padStart(3, '0')}${r.supply ? `/${r.supply}` : ''}`;
+      await tg(token, 'sendMessage', {
+        chat_id: msg.chat.id,
+        text: en ? `♟ “${r.name_en}” ${no} is yours forever!` : `♟ «${r.name_uz}» ${no} abadiy sizniki!`,
+        reply_markup: { inline_keyboard: [[{ text: en ? '♟ Open the boards' : '♟ Doskalarni ochish', web_app: { url: `${WEBAPP_URL}#/shop?cat=boards` } }]] },
       });
     } else if (r?.ok && !r.duplicate) {
       await tg(token, 'sendMessage', {

@@ -121,15 +121,17 @@ Deno.serve(async (req) => {
     const { data: order, error } = await admin.rpc('fair_order_create', { p_user: uid, p_kind: kind, p_id: id });
     if (error || !order) {
       const msg = error?.message ?? '';
-      return json({ ok: false, error: /closed/.test(msg) ? 'closed' : /owned/.test(msg) ? 'owned' : /restricted/.test(msg) ? 'restricted' : /too many/.test(msg) ? 'too-many' : 'server' }, 400);
+      return json({ ok: false, error: /closed/.test(msg) ? 'closed' : /owned/.test(msg) ? 'owned' : /sold out/.test(msg) ? 'sold out' : /restricted/.test(msg) ? 'restricted' : /too many/.test(msg) ? 'too-many' : 'server' }, 400);
     }
     const en = body.lang === 'en';
     const what = en ? { piece: '3D pieces', board: 'board', frame: 'avatar frame' }[kind] : { piece: '3D donalar', board: 'doska', frame: 'avatar ramkasi' }[kind];
     const ava = kind === 'avatar'; // profile pictures (0103): always on sale, not a part of the fair
-    const title = `${ava ? '🖼' : '❄️'} ${en ? order.name_en : order.name_uz}`.slice(0, 32);
+    const title = `${ava ? '🖼' : order.limited ? '♟' : '❄️'} ${en ? order.name_en : order.name_uz}`.slice(0, 32);
     const board = en ? order.board_en : order.board_uz;
     const description = ava
       ? (en ? 'DAMEO: a picture for your profile. Yours forever.' : "DAMEO: profilingiz uchun avatar. Abadiy sizniki bo'ladi.")
+      : order.limited // a numbered board (0104)
+      ? (en ? `DAMEO: a limited board, one of ${order.supply} numbered copies. Yours forever.` : `DAMEO: limited doska, atigi ${order.supply} nusxadan biri, o'z raqami bilan. Abadiy sizniki bo'ladi.`)
       : en
       ? `DAMEO Winter Fair: ${what}${board ? ` + the "${board}" board as a gift` : ''}. Yours forever.`
       : `DAMEO Qishki yarmarka: ${what}${board ? ` + "${board}" doskasi sovg'a` : ''}. Abadiy sizniki bo'ladi.`;

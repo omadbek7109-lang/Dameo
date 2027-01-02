@@ -5,6 +5,7 @@ import { useCosmetics } from '../cosmetics/CosmeticsProvider.tsx';
 import { useI18n } from '../i18n/index.tsx';
 import { navigate } from '../router.tsx';
 import { boardArt, coins, equipItem, itemDesc, itemName, newKey, serialLabel, shopBuy, wearBought, type BoardStock, type ShopItem } from '../services/shop.ts';
+import { buyFairStars } from '../services/fairBuy.ts';
 import { SbError } from '../services/supabase.ts';
 import { haptic } from '../services/telegram.ts';
 import { useAuthDialog } from './AuthDialog.tsx';
@@ -140,7 +141,7 @@ function LimitedCard({ item, stock, starsPer1000, equipped, onOpen }: { item: Sh
           ) : (
             <>
               <strong>🪙 {coins(price)}</strong>
-              {!stock.fresh && <span className="ltd-stars">⭐ {coins(starsFor(price, starsPer1000))}</span>}
+              {stock.stars ? <span className="ltd-stars">⭐ {stock.stars}</span> : !stock.fresh && <span className="ltd-stars">⭐ {coins(starsFor(price, starsPer1000))}</span>}
             </>
           )}
         </div>
@@ -160,7 +161,7 @@ function LimitedModal({ item, stock, starsPer1000, equipped, onClose, onChanged 
   const { openAuth } = useAuthDialog();
   const { toast } = useToast();
   const cos = useCosmetics();
-  const [busy, setBusy] = useState<null | 'buy' | 'equip'>(null);
+  const [busy, setBusy] = useState<null | 'buy' | 'stars' | 'equip'>(null);
   const [confirm, setConfirm] = useState(false);
   const [tab, setTab] = useState<'art' | 'game'>('art');
   const key = useRef(newKey()); // one key per purchase attempt: a retry is never charged twice
@@ -186,6 +187,29 @@ function LimitedModal({ item, stock, starsPer1000, equipped, onClose, onChanged 
       const msg = e instanceof SbError ? e.message : '';
       toast('error', /sold out/.test(msg) ? t('lb.soldOutErr') : t(/insufficient/.test(msg) ? 'shop.err.funds' : /owned/.test(msg) ? 'shop.err.owned' : /restricted/.test(msg) ? 'shop.err.restricted' : 'shop.err.generic'));
       haptic('error');
+      await onChanged();
+    } finally {
+      setBusy(null);
+    }
+  };
+  /** Telegram asks for the payment itself; the copy and its number come from the server after it */
+  const buyStars = async () => {
+    setBusy('stars');
+    try {
+      const r = await buyFairStars({ kind: 'board', id: item.slug }, lang);
+      if (!r.ok && r.error !== 'owned') {
+        if (r.error === 'pending') toast('info', t('fair.pending'));
+        else if (r.error !== 'cancelled') {
+          toast('error', t(r.error === 'sold_out' ? 'lb.soldOutErr' : r.error === 'no_telegram' ? 'fair.noTg' : 'fair.failed'));
+          haptic('error');
+        }
+        if (r.error !== 'cancelled') await onChanged();
+        return;
+      }
+      haptic('win');
+      const on = await wearBought('board', item.slug);
+      if (on) cos?.setEquipped('board', { slug: item.slug, style: item.style });
+      toast('success', t(on ? 'shop.boughtOn' : 'shop.bought', { name }));
       await onChanged();
     } finally {
       setBusy(null);
@@ -252,6 +276,16 @@ function LimitedModal({ item, stock, starsPer1000, equipped, onClose, onChanged 
             <button className="btn btn-primary btn-block" onClick={openAuth}>
               {t('auth.signIn')}
             </button>
+          ) : stock.stars && !confirm ? (
+            <div className="buy-two">
+              <button className="btn btn-primary btn-block" onClick={() => void buyStars()} disabled={busy !== null}>
+                {busy === 'stars' && <LuLoader className="spin" />} ⭐ {t('fair.payStars', { stars: stock.stars })}
+              </button>
+              <button className="btn btn-secondary btn-block" onClick={() => setConfirm(true)} disabled={busy !== null || short}>
+                🪙 {t('fair.payCoins', { price: coins(price) })}
+              </button>
+              {short && <p className="muted small">{t('shop.needMore', { n: coins(price - balance) })}</p>}
+            </div>
           ) : short ? (
             <div className="item-short">
               <p className="muted small">{t('shop.needMore', { n: coins(price - balance) })}</p>

@@ -9,7 +9,7 @@ import { backendConfigured } from './config.ts';
 import { db, getSession } from './supabase.ts';
 import { tg } from './telegram.ts';
 
-/** a fair item, or a profile picture (services/avatars.ts): both are sold by the same order system */
+/** a fair item, a profile picture (services/avatars.ts) or a numbered board (0104): all are sold by the same order system */
 export interface Buyable {
   kind: 'board' | 'frame' | 'piece' | 'avatar';
   id: string;
@@ -17,13 +17,14 @@ export interface Buyable {
 
 const live = () => backendConfigured && !!getSession()?.access_token;
 
-export type FairBuyError = 'cancelled' | 'pending' | 'failed' | 'no_telegram' | 'closed' | 'owned' | 'no_coins';
+export type FairBuyError = 'cancelled' | 'pending' | 'failed' | 'no_telegram' | 'closed' | 'owned' | 'no_coins' | 'sold_out';
 export type FairBuyResult = { ok: true } | { ok: false; error: FairBuyError };
 
 const fail = (error: FairBuyError): FairBuyResult => ({ ok: false, error });
 function reason(msg: string): FairBuyError {
   if (/closed/.test(msg)) return 'closed';
   if (/owned/.test(msg)) return 'owned';
+  if (/sold out/.test(msg)) return 'sold_out';
   if (/insufficient/.test(msg)) return 'no_coins';
   return 'failed';
 }
