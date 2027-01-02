@@ -30,8 +30,8 @@ const openBot = (url: string) => {
 
 const ALL_SLIDES: Slide[] = [
   { id: 'season', badge: 'wn.badge', t1: 'wn.title1', t2: 'wn.title2', sub: 'wn.sub', btn: 'wn.more', go: () => navigate('/pass') },
-  { id: 'bookly', bg: 'winter/hero-bookly.webp', badge: 'wnb.booklyBadge', t1: 'wnb.bookly1', t2: 'wnb.bookly2', sub: 'wnb.booklySub', btn: 'wnb.booklyBtn', go: () => openBot('https://t.me/Booklym_app_Bot') },
   { id: 'flect', bg: 'winter/hero-flect.webp', badge: 'wnb.flectBadge', t1: 'wnb.flect1', t2: 'wnb.flect2', sub: 'wnb.flectSub', btn: 'wnb.flectBtn', go: () => openBot(`https://t.me/${FLECT_STARS_BOT}`) },
+  { id: 'bookly', bg: 'winter/hero-bookly.webp', badge: 'wnb.booklyBadge', t1: 'wnb.bookly1', t2: 'wnb.bookly2', sub: 'wnb.booklySub', btn: 'wnb.booklyBtn', go: () => openBot('https://t.me/Booklym_app_Bot') },
 ];
 const S3_SLIDE: Slide = { id: 's3', art: 's3/hero.webp', badge: Date.now() < Date.parse(PASS_S3_FROM) ? 's3.badgeSoon' : 's3.badge', t1: 's3.t1', t2: 's3.t2', sub: 's3.sub', btn: 's3.btn', go: () => navigate('/pass') };
 const S3 = isIceFire();

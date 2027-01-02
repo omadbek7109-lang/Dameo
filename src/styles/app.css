@@ -11834,6 +11834,8 @@ html.theme-s3 .achat-menu button:is(:active, :hover) { background: rgba(80, 170,
 .s3-art-flect { width: min(90vw, 470px); bottom: calc(150px + 16px - min(90vw, 470px) * 0.2); }
 .s3-art-bookly { width: min(94vw, 490px); bottom: calc(150px + 14px - min(94vw, 490px) * 0.24); }
 .has-s3-art:not(.wn-slide-s3) .wn-hero-title { font-size: min(6.9vw, 29px); filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.8)); }
+/* two questions side by side with the star: a little smaller, so they do not run over it */
+.has-s3-art.wn-slide-flect .wn-hero-title { font-size: min(5.8vw, 25px); }
 .has-s3-art:not(.wn-slide-s3) .wn-hero-title > span:first-child { color: #eaf5ff; }
 .has-s3-art:not(.wn-slide-s3) .wn-hero-title > span:last-child { background-image: linear-gradient(180deg, #ffe08a, #ff9a3d 55%, #f0521c); }
 .has-s3-art:not(.wn-slide-s3) .wn-hero-sub { max-width: 42%; color: #dcebff; text-shadow: 0 1px 4px #000, 0 0 10px #050d19; }
