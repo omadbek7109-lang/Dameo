@@ -5,8 +5,8 @@
  * Every loop animates transform / opacity only (GPU-composited). Loops stop with html.calm, prefers-reduced-motion
  * and html.app-paused (see app.css).
  */
-export type StoneMat = 'porcelain' | 'gold' | 'obsidian' | 'sapphire' | 'emerald' | 'ruby' | 'diamond' | 'celestial' | 'eyegold' | 'eyeviolet' | 'deergold' | 'deerblue' | 'snowgold' | 'snowblue';
-export const STONE_MATS: readonly StoneMat[] = ['porcelain', 'gold', 'obsidian', 'sapphire', 'emerald', 'ruby', 'diamond', 'celestial', 'eyegold', 'eyeviolet', 'deergold', 'deerblue', 'snowgold', 'snowblue'];
+export type StoneMat = 'porcelain' | 'gold' | 'obsidian' | 'sapphire' | 'emerald' | 'ruby' | 'diamond' | 'celestial' | 'eyegold' | 'eyeviolet' | 'deergold' | 'deerblue' | 'snowgold' | 'snowblue' | 'ice' | 'lava';
+export const STONE_MATS: readonly StoneMat[] = ['porcelain', 'gold', 'obsidian', 'sapphire', 'emerald', 'ruby', 'diamond', 'celestial', 'eyegold', 'eyeviolet', 'deergold', 'deerblue', 'snowgold', 'snowblue', 'ice', 'lava'];
 
 /** the 8 Stones Collection slugs → material */
 export const STONE_BY_SLUG: Record<string, StoneMat> = {
@@ -88,6 +88,19 @@ export const MATERIALS: Record<StoneMat, Mat> = {
     ],
     trail: 'linear-gradient(90deg,transparent,rgba(255,90,90,.35) 30%,rgba(255,220,90,.5) 50%,rgba(90,220,160,.55) 65%,rgba(110,160,255,.7) 80%,#fff)',
     shard: 'background:linear-gradient(135deg,#ffffff 0%,#dfeaff 30%,#ffb3d0 55%,#a7f0ff 80%,#ffffff 100%);clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);',
+  },
+  // Season 03 ice: pale glints, breaks into ice splinters
+  ice: gem('#9fdcff', '#2f86cf', 3.4),
+  // Season 03 lava: like obsidian, but the glow stays low so the cracks in the drawn face are clear
+  lava: {
+    c: '#ff8a2e',
+    c2: '#5a1e0c',
+    idle: [
+      'display:block;background:radial-gradient(circle at 50% 96%,rgba(255,120,30,.3),transparent 46%);opacity:0;animation:stm-lava 3.6s ease-in-out infinite;',
+      "content:'';position:absolute;inset:0;border-radius:50%;background:radial-gradient(1.6px 1.6px at 64% 34%,#ffd08a,transparent 70%),radial-gradient(1.4px 1.4px at 32% 68%,#ffb050,transparent 70%);opacity:0;animation:stm-glint 3.6s ease-in-out 1.2s infinite;",
+    ],
+    trail: 'linear-gradient(90deg,transparent,rgba(255,110,20,0) 10%,rgba(255,110,20,.75) 65%,#ffd08a)',
+    shard: 'background:linear-gradient(135deg,#4a4048 0%,#1a1216 55%,#ff7a1e 100%);clip-path:polygon(20% 0,100% 30%,70% 100%,0 70%);',
   },
   // Celestial — a galaxy: the starfield turns, the nebula breathes
   celestial: {

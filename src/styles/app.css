@@ -12092,3 +12092,24 @@ body:has(.modal .buy-bar) .toasts { bottom: auto; top: calc(10px + max(var(--tg-
 .pf2-ava-btn::after { content: ''; position: absolute; inset: -8px; }
 .buy-two { display: grid; gap: 8px; }
 .buy-two p { margin: 0; text-align: center; }
+
+/* Season 03 Pass rewards: titles in ice / fire (no gold), the lava river stays visible in wide profile heads */
+.pt-s3ice { color: #eaf6ff; background: linear-gradient(90deg, #0f4f9e, #2f9be8); box-shadow: inset 0 0 0 1px rgba(190, 228, 255, .7), 0 0 10px rgba(70, 170, 255, .45); }
+.pt-s3fire { color: #fff1e2; background: linear-gradient(90deg, #7a1608, #e2551a); box-shadow: inset 0 0 0 1px rgba(255, 176, 110, .75), 0 0 12px rgba(255, 100, 30, .5); }
+.pbg-img img[src*='s3-bg-lava'] { object-position: center 78%; }
+/* locked Premium art stays bright enough to want it */
+html.theme-s3 .pv-elite .pv-elite_locked .pa-png { opacity: .92; filter: brightness(.88); }
+/* these rings are wide: keep them off the name and the card's edge */
+.pf2-top:has(.pf2-avatar [class*='pf-f-s3-']) { grid-template-columns: 116px minmax(0, 1fr); }
+.pf2-avatar.has-frame:has([class*='pf-f-s3-']) { margin: 14px 16px 12px; }
+.ps-preview .pf[class*='pf-f-s3-'] { margin: 6px 12px 6px 10px; }
+/* the reward window and the "you got it" screen: ice for Free, lava for Premium, no purple or gold */
+html.theme-s3.theme-winter .pd-sheet { background: linear-gradient(180deg, rgba(5, 13, 25, .35), rgba(5, 13, 25, .93) 64%), #050d19 url('../s3/bg.webp') center top / cover no-repeat !important; border-color: rgba(124, 200, 255, .6) !important; }
+html.theme-s3.theme-winter .pd-sheet.pd-elite { background: linear-gradient(180deg, rgba(16, 6, 6, .3), rgba(16, 6, 8, .92) 66%), #14090a url('../pass/s3-bg-lava.webp') center bottom / cover no-repeat !important; border-color: rgba(255, 138, 58, .8) !important; box-shadow: 0 0 22px rgba(255, 110, 35, .3), 0 18px 40px rgba(0, 0, 0, .55) !important; }
+html.theme-s3 .pd-sheet::before, html.theme-s3 .pd-sheet::after { display: none; }
+html.theme-s3 .pd-elite .pd-name, html.theme-s3 .pv-elite .pv-name { color: #ffd9bd; }
+html.theme-s3 .pr-veil { background: radial-gradient(circle at 50% 42%, rgba(24, 92, 160, .9), rgba(4, 12, 26, .98) 70%); }
+html.theme-s3 .pr-veil.pr-prem { background: radial-gradient(circle at 50% 42%, rgba(156, 52, 16, .92), rgba(38, 12, 14, .97) 48%, rgba(5, 8, 18, .99) 78%); }
+html.theme-s3 .pr-rays { background: repeating-conic-gradient(from 0deg, rgba(150, 214, 255, .26) 0 6deg, transparent 6deg 18deg); }
+html.theme-s3 .pr-prem .pr-rays { background: repeating-conic-gradient(from 0deg, rgba(255, 160, 90, .32) 0 6deg, transparent 6deg 16deg); }
+html.theme-s3 .pr-btn { color: #fff; background: linear-gradient(90deg, #14507f, #1f3348 45%, #a3401a); box-shadow: inset 0 0 0 1.5px rgba(255, 190, 150, .55), 0 0 18px rgba(255, 110, 40, .3); }

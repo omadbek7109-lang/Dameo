@@ -26,6 +26,8 @@ export interface PieceSide {
   edge?: string;
   /** Stones Collection: face texture `stones/<tex>.webp` */
   tex?: string;
+  /** the king's own face with its crown drawn in (`stones/<ktex>.webp`, only together with `tex`): replaces the drawn crown */
+  ktex?: string;
   /** Premium Stones motion material (defaults from the slug, see stoneMaterials.ts) */
   mat?: string;
 }
@@ -169,6 +171,15 @@ function pieceSideCss(scopes: string[], cls: 'piece-w' | 'piece-b', s: Partial<P
   if (s.motif) css += `${sel('.piece-disc::before')}{content:${cssString(s.motif)};}`;
   if (tex) css += `${sel('.piece-disc::after')}{display:none;}`; // the stone face has its own rim
   if (s.crown) css += `${sel('.piece-crown')}{color:${col(s.crown, '#e8bb4d')};}`;
+  const ktex = tex && texUrl(s.ktex, 'stones');
+  if (ktex) {
+    const king = (tail: string) => scopes.map((sc) => `.${sc} .${cls}.piece-king${tail}`).join(',');
+    const halo = glow || ring;
+    css +=
+      `${king(' .piece-disc')}{background:${ktex} center/cover no-repeat,${c3};}` +
+      `${king(' .piece-crown')}{display:none;}` +
+      `${king('::after')}{background:conic-gradient(from 0deg,transparent 0 8%,${halo} 16%,transparent 28% 52%,${halo} 66%,transparent 78%);filter:drop-shadow(0 0 3px ${halo});}`;
+  }
   const mat = stoneMat(slug, s.mat);
   if (mat) {
     // Premium Stones: the material's own idle / selection / trail / capture motion (replaces `anim`)

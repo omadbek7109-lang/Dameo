@@ -33,7 +33,8 @@ import { readString, writeString } from '../services/localStore.ts';
 import { DEFAULT_RULES, levelXpFor, MAX_LEVEL, PASS_ADMIN_USERNAME, priceDiscount, type CosmeticKind, type RewardView, type Track, type XpSource } from '../services/pass/core.ts';
 import { buyElite, claimPass, equipCosmetic, getPass, getPassRecent, passCheckin, type PassState } from '../services/pass/index.ts';
 import { MissionsHomeCard } from './Missions.tsx';
-import { coins } from '../services/shop.ts';
+import { coins, shopCatalog, wearBought } from '../services/shop.ts';
+import { useCosmetics } from '../cosmetics/CosmeticsProvider.tsx';
 import { haptic, openTelegramUrl } from '../services/telegram.ts';
 
 const img = (p: string) => new URL(p, document.baseURI).href;
@@ -56,6 +57,7 @@ export function Pass() {
   const { t, lang } = useI18n();
   const { signedIn, me } = useAuth();
   const { toast } = useToast();
+  const cos = useCosmetics();
   const [data, setData] = useState<PassState | null>(null);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
@@ -115,6 +117,12 @@ export function Pass() {
         toast('error', t(`pass.err.${res.error}` as TKey));
       }
       return false;
+    }
+    // a won board or piece set is worn at once, like a bought one
+    if (r.kind === 'item' && res.item) {
+      const won = res.item;
+      const look = await shopCatalog().then((c) => c.items.find((i) => i.slug === won), () => undefined);
+      if (look && (await wearBought(look.slot, look.slug))) cos?.setEquipped(look.slot, { slug: look.slug, style: look.style });
     }
     if (!silent) {
       haptic('win');
@@ -397,7 +405,7 @@ export function Pass() {
                 <LuShield aria-hidden /> FREE PASS
               </span>
               <span className="pv-tag pv-tag-prem">
-                {winter ? <img className="pv-tag-emblem" src={img('pass/s2-premium-emblem-sm.webp')} alt="" aria-hidden /> : <LuCrown aria-hidden />} PREMIUM PASS
+                {winter ? <img className="pv-tag-emblem" src={img(s3 ? 'pass/s3-premium-emblem-sm.webp' : 'pass/s2-premium-emblem-sm.webp')} alt="" aria-hidden /> : <LuCrown aria-hidden />} PREMIUM PASS
               </span>
               {!data.elite && (
                 <button className="pv-buy-mini" onClick={() => premium()} disabled={busy !== null}>
@@ -447,11 +455,11 @@ export function Pass() {
 
           {!data.elite && (
             <section className="ps-elite-card">
-              <img className={`ps-elite-art ${winter ? 'ps-elite-emblem' : ''}`} src={img(winter ? 'pass/s2-premium-emblem.webp' : 'pass/frame-prem-royal.webp')} alt="" aria-hidden />
+              <img className={`ps-elite-art ${winter ? 'ps-elite-emblem' : ''}`} src={img(s3 ? 'pass/s3-premium-emblem.webp' : winter ? 'pass/s2-premium-emblem.webp' : 'pass/frame-prem-royal.webp')} alt="" aria-hidden />
               <div className="ps-elite-top">
                 <div>
                   <div className="ps-elite-title">PREMIUM PASS</div>
-                  <div className="ps-elite-sub">{t(winter ? 'pass.premiumPerksS2' : 'pass.premiumPerks')}</div>
+                  <div className="ps-elite-sub">{t(s3 ? 'pass.premiumPerksS3' : winter ? 'pass.premiumPerksS2' : 'pass.premiumPerks')}</div>
                 </div>
               </div>
               {priceDiscount(data.price) > 0 && (

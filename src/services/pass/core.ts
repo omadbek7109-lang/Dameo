@@ -502,6 +502,10 @@ export const FRAME_FIT: Record<string, { x: number; y: number; w: number; h: num
   'f-s2-crown': { x: 0.2031, y: 0.2788, w: 0.5955, h: 0.5215 },
   'f-s2-king': { x: 0.2316, y: 0.2719, w: 0.5333, h: 0.4754 },
   'f-s2-wood': { x: 0.1939, y: 0.1973, w: 0.5867, h: 0.5476 },
+  // Season 03 "Muz va Olov" frames
+  'f-s3-lava': { x: 0.1364, y: 0.1539, w: 0.7073, h: 0.685 },
+  'f-s3-ice': { x: 0.1443, y: 0.1635, w: 0.7026, h: 0.6619 },
+  'f-s3-wings': { x: 0.1794, y: 0.1866, w: 0.6324, h: 0.6116 },
   // ❄️ Winter Fair frames (the owner's art, hole measured by tools)
   'f-wf-butterfly': { x: 0.1544, y: 0.1907, w: 0.6915, h: 0.6196 },
   'f-wf-lion': { x: 0.1828, y: 0.2269, w: 0.6336, h: 0.5456 },
@@ -541,6 +545,9 @@ export const FRAME_MASK: Record<string, string> = {
   'f-s2-crown': 'pass/s2-f-crown-hole.webp',
   'f-s2-king': 'pass/s2-f-king-hole.webp',
   'f-s2-wood': 'pass/s2-f-wood-hole.webp',
+  'f-s3-lava': 'pass/s3-f-lava-hole.webp',
+  'f-s3-ice': 'pass/s3-f-ice-hole.webp',
+  'f-s3-wings': 'pass/s3-f-wings-hole.webp',
   'f-wf-butterfly': 'pass/fr-wf-butterfly-hole.webp',
   'f-wf-lion': 'pass/fr-wf-lion-hole.webp',
   'f-wf-phoenix': 'pass/fr-wf-phoenix-hole.webp',
@@ -553,6 +560,11 @@ export const FRAME_MASK: Record<string, string> = {
 
 /** picture of a cosmetic by id */
 export const COSMETIC_ART: Record<string, string> = {
+  // Season 03
+  'f-s3-lava': 'pass/s3-f-lava.webp',
+  'f-s3-ice': 'pass/s3-f-ice.webp',
+  'f-s3-wings': 'pass/s3-f-wings.webp',
+  'bg-s3-lava': 'pass/s3-bg-lava.webp',
   'f-wf-butterfly': 'pass/fr-wf-butterfly.webp',
   'f-wf-lion': 'pass/fr-wf-lion.webp',
   'f-wf-phoenix': 'pass/fr-wf-phoenix.webp',
@@ -611,6 +623,12 @@ export const EMOJI_ART: Record<string, string> = {
   'em-s2-deer': 'pass/s2-st-deer.webp',
   'em-s2-santa': 'pass/s2-st-santa.webp',
   'em-s2-snow': 'pass/s2-em-snow.webp',
+  // Season 03
+  'em-s3-flake': 'pass/s3-em-flake.webp',
+  'em-s3-wolf': 'pass/s3-em-wolf.webp',
+  'em-s3-fire': 'pass/s3-em-fire.webp',
+  'em-s3-phoenix': 'pass/s3-em-phoenix.webp',
+  'em-s3-dragon': 'pass/s3-em-dragon.webp',
 };
 
 export interface PassPrice {

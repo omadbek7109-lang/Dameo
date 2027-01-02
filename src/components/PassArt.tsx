@@ -394,7 +394,7 @@ export function BadgeArt({ id, size = 40 }: { id: string; size?: number }) {
     </svg>
   );
 }
-const TITLE_STYLE: Record<string, string> = { 't-active': 'pt-violet', 't-elite': 'pt-gold', 't-champion': 'pt-champ', 't-immortal': 'pt-champ', 't-royal': 'pt-gold', 't-winter': 'pt-ice', 't-iceking': 'pt-gold' };
+const TITLE_STYLE: Record<string, string> = { 't-active': 'pt-violet', 't-elite': 'pt-gold', 't-champion': 'pt-champ', 't-immortal': 'pt-champ', 't-royal': 'pt-gold', 't-winter': 'pt-ice', 't-iceking': 'pt-gold', 't-s3-ice': 'pt-s3ice', 't-s3-fire': 'pt-s3fire' };
 export const TITLE_NAME: Record<string, { uz: string; en: string }> = {
   't-active': { uz: "Faol o'yinchi", en: 'Active player' },
   't-elite': { uz: 'Dameo Elite', en: 'Dameo Elite' },
@@ -403,6 +403,8 @@ export const TITLE_NAME: Record<string, { uz: string; en: string }> = {
   't-royal': { uz: 'Royal Player', en: 'Royal Player' },
   't-winter': { uz: 'Winter Player', en: 'Winter Player' },
   't-iceking': { uz: 'Ice King', en: 'Ice King' },
+  't-s3-ice': { uz: 'Muz sardori', en: 'Ice Captain' },
+  't-s3-fire': { uz: 'Olov hukmdori', en: 'Lord of Fire' },
 };
 export function TitleTag({ id, lang }: { id: string; lang: 'uz' | 'en' }) {
   const n = TITLE_NAME[id];
