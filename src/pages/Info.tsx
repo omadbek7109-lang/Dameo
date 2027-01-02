@@ -45,9 +45,9 @@ export function Help() {
           </details>
         ))}
       </div>
-      <p className="muted small">
-        <Link to="/feedback">{t('menu.feedback')}</Link>
-      </p>
+      <Link className="btn btn-primary btn-lg btn-block" to="/feedback">
+        <LuMessageSquareWarning /> {t('menu.feedback')}
+      </Link>
     </div>
   );
 }
