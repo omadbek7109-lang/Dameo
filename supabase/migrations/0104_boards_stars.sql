@@ -7,9 +7,11 @@
 -- Additive, no player's data changes. Safe to run twice; prices changed later stay as they are.
 alter table public.fair_orders add column if not exists reserved_at timestamptz;
 insert into public.fair_offers (kind, id, name_uz, name_en, stars, coins)
-  select 'board', i.slug, i.name_uz, i.name_en, 35, i.price from public.shop_items i join public.board_inventory s on s.slug = i.slug
+  select 'board', i.slug, i.name_uz, i.name_en, 40, i.price from public.shop_items i join public.board_inventory s on s.slug = i.slug
    where i.slug in ('qoplon-board', 'ormon-board', 'ametist-board', 'sakura-board')
 on conflict (kind, id) do nothing;
+-- the first version of this file said 35
+update public.fair_offers set stars = 40 where kind = 'board' and stars = 35 and id in ('qoplon-board', 'ormon-board', 'ametist-board', 'sakura-board');
 
 create or replace function public._is_limited(p_kind text, p_id text) returns boolean
 language sql stable security definer set search_path = public as $$
