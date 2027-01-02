@@ -1,5 +1,5 @@
 #!/bin/bash
-# DAMEO 0102 - 0104 (Jan 2, 2027): the four new numbered boards (Stars or coins) and the avatar page. Everything in one command:
+# DAMEO 0102 - 0105 (Jan 2, 2027): the four new numbered boards (Stars or coins) and the avatar page. Everything in one command:
 #   curl -fsS https://raw.githubusercontent.com/omadbek7109-lang/dameo/main/scripts/vps/shop-new.sh | bash
 #   another Stars price for the boards:  curl -fsS … | STARS=50 bash
 # 1) payments + telegram-bot: the new part is merged INTO the server's copies, in /tmp (on a conflict nothing is changed)
@@ -33,8 +33,8 @@ for f in payments telegram-bot; do
     echo "✗ $f: to'qnashuv — hech narsa o'zgarmadi. Rasmini Claudega yuboring"; exit 1
   fi
 done
-for M in 0102_new_boards 0103_avatars 0104_boards_stars; do curl -fsS "$RAW/supabase/migrations/$M.sql" >> "$T/all.sql"; echo >> "$T/all.sql"; done
-if [ -n "$STARS" ]; then echo "update public.fair_offers set stars = $STARS where kind = 'board' and id in ('qoplon-board', 'ormon-board', 'ametist-board', 'sakura-board');" >> "$T/all.sql"; fi
+for M in 0102_new_boards 0103_avatars 0104_boards_stars 0105_sakura_own_slug; do curl -fsS "$RAW/supabase/migrations/$M.sql" >> "$T/all.sql"; echo >> "$T/all.sql"; done
+if [ -n "$STARS" ]; then echo "update public.fair_offers set stars = $STARS where kind = 'board' and id in ('qoplon-board', 'ormon-board', 'ametist-board', 'sakura-gold-board');" >> "$T/all.sql"; fi
 
 dameo-update </dev/null
 for n in boards/qoplon boards/ormon boards/ametist boards/sakura ava/boss ava/fire; do
@@ -58,4 +58,4 @@ if [ $CH = 1 ]; then docker restart "$FN" >/dev/null; echo "✓ to'lov qismi qay
 docker exec -i -e PGOPTIONS='-c client_min_messages=warning' "$DB" psql -U postgres -d postgres -v ON_ERROR_STOP=1 -1 -q < "$T/all.sql" \
   || { echo "✗ baza qismi qo'shilmadi, bazada hech narsa o'zgarmadi — rasmini Claudega yuboring"; exit 1; }
 echo "✓ do'konda:"
-docker exec "$DB" psql -U postgres -d postgres -At -c "select '   ♟ ' || i.name_uz || ' — ⭐ ' || o.stars || ' / 🪙 ' || i.price || ', ' || (s.supply - s.sold) || '/' || s.supply || ' dona qoldi' from public.board_inventory s join public.shop_items i on i.slug = s.slug join public.fair_offers o on o.kind = 'board' and o.id = s.slug where s.slug in ('qoplon-board','ormon-board','ametist-board','sakura-board') order by i.sort" -c "select '   🖼 ' || name_uz || ' — ⭐ ' || stars || ' / 🪙 ' || coins from public.fair_offers where kind = 'avatar' order by stars desc, name_uz" </dev/null
+docker exec "$DB" psql -U postgres -d postgres -At -c "select '   ♟ ' || i.name_uz || ' — ⭐ ' || o.stars || ' / 🪙 ' || i.price || ', ' || (s.supply - s.sold) || '/' || s.supply || ' dona qoldi' from public.board_inventory s join public.shop_items i on i.slug = s.slug join public.fair_offers o on o.kind = 'board' and o.id = s.slug where i.active and not i.retired and s.slug in ('qoplon-board','ormon-board','ametist-board','sakura-gold-board') order by i.sort" -c "select '   🖼 ' || name_uz || ' — ⭐ ' || stars || ' / 🪙 ' || coins from public.fair_offers where kind = 'avatar' order by stars desc, name_uz" </dev/null

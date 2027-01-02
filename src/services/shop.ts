@@ -159,7 +159,7 @@ export interface Pricing {
   som_per_coin: number;
 }
 /** Season 03 boards (2 Jan 2027, server: 0102): 10-15 numbered copies each, in their own block at the top of the shop */
-export const NEW_BOARDS = ['qoplon-board', 'ormon-board', 'ametist-board', 'sakura-board'];
+export const NEW_BOARDS = ['qoplon-board', 'ormon-board', 'ametist-board', 'sakura-gold-board'];
 export const boardStock = () => db.rpc<BoardStock[]>('board_catalog_list').then((l) => (l ?? []).map((s) => (NEW_BOARDS.includes(s.slug) ? { ...s, fresh: true } : s)));
 export const collectionOf = (userId: string) => db.rpc<Collection>('board_collection_of', { p_user: userId });
 export const setCollectionPublic = (on: boolean) => db.rpc<{ ok: boolean }>('collection_set_public', { p_public: on });
