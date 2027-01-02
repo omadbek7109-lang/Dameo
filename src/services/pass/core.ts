@@ -29,7 +29,7 @@ export interface SeasonTheme {
 export const THEMES: SeasonTheme[] = [
   { name_uz: 'Royal Legacy', name_en: 'Royal Legacy', hue: 275 },
   { name_uz: 'Winter City ❄️', name_en: 'Winter City ❄️', hue: 210 },
-  { name_uz: 'Oltin toj', name_en: 'Golden Crown', hue: 42 },
+  { name_uz: 'Muz va Olov', name_en: 'Ice and Fire', hue: 205 },
   { name_uz: 'Tungi arena', name_en: 'Night Arena', hue: 265 },
   { name_uz: 'Bahor shamoli', name_en: 'Spring Wind', hue: 140 },
   { name_uz: 'Olov jangi', name_en: 'Battle of Fire', hue: 12 },

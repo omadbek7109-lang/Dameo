@@ -1,3 +1,4 @@
+import { isIceFire } from '../services/season.ts';
 import { useEffect, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { LuClock, LuLoader, LuPlus, LuShoppingCart, LuX } from 'react-icons/lu';
@@ -10,7 +11,7 @@ import { useToast } from './Toast.tsx';
 const som = (n: number) => `${n.toLocaleString('ru-RU').replace(/ /g, ' ')} so'm`;
 
 export function TicketIcon({ size = 22 }: { size?: number }) {
-  return <img className="tk-ico" src="event/ticket.webp" alt="" width={size} height={Math.round(size * 0.78)} aria-hidden="true" />;
+  return <img className="tk-ico" src={isIceFire() ? 's3/ticket.webp' : 'event/ticket.webp'} alt="" width={size} height={Math.round(size * 0.78)} aria-hidden="true" />;
 }
 
 /** "🎟 100 +" counter — tap opens the ticket shop */
@@ -136,16 +137,16 @@ export function TicketShop({ open, onClose }: { open: boolean; onClose: () => vo
             <div className="tk-packs">
               {TICKET_PACKS.map((p) => (
                 <button key={p.id} type="button" className={`tk-pack ${p.best ? 'is-best' : ''} ${p.main ? 'is-main' : ''}`} onClick={() => setPick(p)}>
-                  {p.best && <span className="tk-ribbon">👑 {t('tk.best')}</span>}
+                  {p.best && <span className="tk-ribbon">{isIceFire() ? '' : '👑 '}{t('tk.best')}</span>}
                   <b className="tk-pack-n">{p.tickets}</b>
                   <span className="tk-pack-l">{t('tk.tickets')}</span>
-                  <img src={`event/pack-${p.tickets}.webp`} alt="" aria-hidden="true" />
+                  <img src={isIceFire() ? `s3/tickets-${p.tickets}.webp` : `event/pack-${p.tickets}.webp`} alt="" aria-hidden="true" />
                   <span className="tk-price">{som(p.som)}</span>
                   <small className="tk-stars">⭐ {p.stars}</small>
                 </button>
               ))}
             </div>
-            <p className="tk-info">ℹ️ {t('tk.info')}</p>
+            <p className="tk-info">{isIceFire() ? '' : 'ℹ️ '}{t('tk.info')}</p>
           </>
         )}
       </div>
@@ -164,10 +165,10 @@ export function OutOfTickets({ open, onClose, onShop }: { open: boolean; onClose
         <button type="button" className="tk-x" onClick={onClose} aria-label={t('common.close')}>
           <LuX />
         </button>
-        <img className="tk-out-art" src="event/ticket.webp" alt="" aria-hidden="true" />
+        <img className="tk-out-art" src={isIceFire() ? 's3/tickets-50.webp' : 'event/ticket.webp'} alt="" aria-hidden="true" />
         <h2 className="tk-out-title">{t('tk.outTitle')}</h2>
         <div className="tk-out-offer">
-          <img src="event/pack-100.webp" alt="" aria-hidden="true" />
+          <img src={isIceFire() ? 's3/tickets-100.webp' : 'event/pack-100.webp'} alt="" aria-hidden="true" />
           <span>
             {t('tk.outOffer1')}
             <br />

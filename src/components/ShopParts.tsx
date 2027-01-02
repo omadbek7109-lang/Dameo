@@ -1,3 +1,4 @@
+import { isIceFire } from '../services/season.ts';
 import { useEffect, useMemo, useState } from 'react';
 import { Crown } from './Crown.tsx';
 import { useCosmetics } from '../cosmetics/CosmeticsProvider.tsx';
@@ -14,7 +15,7 @@ export function CoinBadge({ value, to, className = '' }: { value: number | null;
   const body = (
     <>
       <span className="coin-ico" aria-hidden="true">
-        🪙
+        {isIceFire() ? <img src="s3/coin.webp" alt="" width={24} height={24} /> : '🪙'}
       </span>
       <strong>{value === null ? '…' : coins(value)}</strong>
     </>

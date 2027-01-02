@@ -5,6 +5,7 @@ import { navigate } from '../router.tsx';
 import { appActive, openTelegramUrl } from '../services/telegram.ts';
 import { nyBoxSeason } from '../services/newYearBox.ts';
 import { recapSeason } from '../services/yearRecap.ts';
+import { isIceFire, PASS_S3_FROM } from '../services/season.ts';
 import { FLECT_STARS_BOT } from './FlectBanner.tsx';
 
 const EVERY_MS = 6000;
@@ -15,6 +16,8 @@ interface Slide {
   id: string;
   /** own picture for the whole banner; none → the page's winter background shows through */
   bg?: string;
+  /** Season 03 art with soft edges of its own: stands on the search plate over the page background */
+  art?: string;
   badge: TKey;
   t1: TKey;
   t2: TKey;
@@ -34,7 +37,16 @@ const ALL_SLIDES: Slide[] = [
   { id: 'bookly', bg: 'winter/hero-bookly.webp', badge: 'wnb.booklyBadge', t1: 'wnb.bookly1', t2: 'wnb.bookly2', sub: 'wnb.booklySub', btn: 'wnb.booklyBtn', go: () => openBot('https://t.me/Booklym_app_Bot') },
   { id: 'flect', bg: 'winter/hero-flect.webp', badge: 'wnb.flectBadge', t1: 'wnb.flect1', t2: 'wnb.flect2', sub: 'wnb.flectSub', btn: 'wnb.flectBtn', go: () => openBot(`https://t.me/${FLECT_STARS_BOT}`) },
 ];
-const SLIDES = ALL_SLIDES.filter((s) => (s.id !== 'quti' || nyBoxSeason()) && (s.id !== 'yil' || recapSeason()));
+const S3_SLIDE: Slide = { id: 's3', art: 's3/hero.webp', badge: Date.now() < Date.parse(PASS_S3_FROM) ? 's3.badgeSoon' : 's3.badge', t1: 's3.t1', t2: 's3.t2', sub: 's3.sub', btn: 's3.btn', go: () => navigate('/pass') };
+const S3 = isIceFire();
+/** the partner slides in the Season 03 look, with shorter texts */
+const S3_LOOK: Record<string, Partial<Slide>> = {
+  bookly: { bg: undefined, art: 's3/hero-bookly.webp', badge: 's3.bBadge', t1: 's3.b1', t2: 's3.b2', sub: 's3.bSub', btn: 's3.bBtn' },
+  flect: { bg: undefined, art: 's3/hero-flect.webp', badge: 's3.fBadge', t1: 's3.f1', t2: 's3.f2', sub: 's3.fSub', btn: 's3.fBtn' },
+};
+const SLIDES = [...(S3 ? [S3_SLIDE] : []), ...ALL_SLIDES.map((x) => (S3 && S3_LOOK[x.id] ? { ...x, ...S3_LOOK[x.id] } : x))].filter(
+  (s) => (s.id !== 'quti' || nyBoxSeason()) && (s.id !== 'yil' || recapSeason()) && !(S3 && s.id === 'season'),
+);
 
 /** Winter Arena banner: the season slide plus partner ads (Bookly, FLECT STARS) in the same look, sliding by themselves. */
 export function WinterHero() {
@@ -59,7 +71,7 @@ export function WinterHero() {
 
   return (
     <section
-      className={`wn-hero wn-hero-car wn-slide-${s.id}`}
+      className={`wn-hero wn-hero-car wn-slide-${s.id} ${s.art ? 'has-s3-art' : ''}`}
       aria-roledescription="carousel"
       onTouchStart={(e: { touches: ArrayLike<{ clientX: number }> }) => {
         paused.current = true;
@@ -78,14 +90,18 @@ export function WinterHero() {
       }}
     >
       <span className="wn-hero-bgs" aria-hidden="true">
+        {SLIDES.filter((x) => x.art).map((x) => (
+          <span key={x.id} className={`s3-hero-art s3-art-${x.id} ${x.id === s.id ? 'is-on' : ''}`} style={{ backgroundImage: `url('${x.art}')` }} />
+        ))}
         {SLIDES.filter((x) => x.bg).map((x) => (
           <span key={x.id} className={`wn-hero-bg ${x.id === s.id ? 'is-on' : ''}`} style={{ backgroundImage: `url('${x.bg}')` }} />
         ))}
       </span>
       <span key={s.id} className="wn-hero-copy">
-        <span className="wn-hero-badge">{s.id === 'season' ? `❄ ${t(s.badge)}` : t(s.badge)}</span>
+        <span className="wn-hero-badge">{s.id === 'season' ? `❄ ${t(s.badge)}` : s.id === 's3' ? `❄️🔥 ${t(s.badge)}` : t(s.badge)}</span>
         <span className="wn-hero-title">
           <span>{t(s.t1)}</span>
+          {s.id === 's3' && <i>{t('s3.and')}</i>}
           <span>{t(s.t2)}</span>
         </span>
         <span className="wn-hero-sub">{t(s.sub)}</span>

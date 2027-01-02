@@ -10,7 +10,7 @@ import { Avatar } from './Avatar.tsx';
 import { LegendAvatar, PrestigeProgress, PrestigeRules, PrestigeStars, prestigeTitleKey } from './Legend.tsx';
 import { EmptyState } from './States.tsx';
 import { Modal } from './Modal.tsx';
-import { isWinter } from '../services/season.ts';
+import { isIceFire, isWinter } from '../services/season.ts';
 
 /** Rating → "Afsonalar" tab: Level 100 players by Prestige, then the players closest to Level 100. */
 export function LegendsBoard() {
@@ -148,7 +148,7 @@ function WinterLegends() {
           {legends.map(({ player, state }, i) => (
             <li key={player.id}>
               <Link to={`/profile/${player.id}`} className={`wlg-card ${i === 0 ? 'wlg-card-1' : ''} ${player.id === me?.id ? 'is-me' : ''}`}>
-                <LuCrown className="wlg-card-crown" aria-hidden="true" />
+                {!isIceFire() && <LuCrown className="wlg-card-crown" aria-hidden="true" />}
                 {i === 0 && <img className="wlg-lion" src="winter/lg-lion.webp" alt="" aria-hidden="true" onError={hideImg} />}
                 <span className="wlg-hex">{i + 1}</span>
                 <LegendAvatar player={player} state={state} size={58} />

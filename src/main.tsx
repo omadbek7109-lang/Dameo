@@ -10,7 +10,7 @@ import { ToastProvider } from './components/Toast.tsx';
 import { I18nProvider } from './i18n/index.tsx';
 import { SettingsProvider } from './settings/SettingsProvider.tsx';
 import { ThemeProvider } from './theme/ThemeProvider.tsx';
-import { isWinter } from './services/season.ts';
+import { isIceFire, isWinter } from './services/season.ts';
 import { startBoxCode, startMyBox } from './services/newYearBox.ts';
 import { startRecap } from './services/yearRecap.ts';
 
@@ -47,6 +47,7 @@ if (/^#tgWebApp/.test(window.location.hash)) history.replaceState(null, '', wind
 }
 // Winter Season 02 look (1 Dec – 10 Jan) — set before Telegram's colours are chosen
 document.documentElement.classList.toggle('theme-winter', isWinter());
+document.documentElement.classList.toggle('theme-s3', isIceFire());
 // winter header is see-through over the page art: once the page scrolls, give it a frosted backing so content never runs under the logo/buttons
 {
   let on = false;

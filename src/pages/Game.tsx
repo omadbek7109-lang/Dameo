@@ -1,3 +1,5 @@
+import { isIceFire } from '../services/season.ts';
+import { LEVEL_STEP_S2 } from '../services/pass/core.ts';
 import { isModerator } from '../services/moderators.ts';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { LuArrowLeft, LuBookOpen, LuBox, LuCrown, LuEye, LuEyeOff, LuFlag, LuHandshake, LuLightbulb, LuLoader, LuRotateCcw, LuSwords, LuTimer, LuUndo2, LuWifiOff } from 'react-icons/lu';
@@ -996,19 +998,31 @@ function ResultDialog({ trial, open, onClose, result, onPlayAgain, onExit, kind,
     playSound(result.outcome === 'win' ? (victory ? 'victory' : 'win') : result.outcome === 'loss' ? 'loss' : 'draw');
   }, [open, win]);
   const title = result.outcome === 'win' ? t('result.victory') : result.outcome === 'loss' ? t('result.defeat') : result.outcome === 'draw' ? t('result.drawn') : t(result.winnerColor === 'w' ? 'result.whiteWins' : 'result.blackWins');
+  // the reason is written from the winner's side; the player who lost reads it about himself
+  const mineSide = result.outcome === 'loss' ? 'me' : result.outcome === 'win' ? 'opp' : null;
+  const reason =
+    mineSide === 'me' && result.reason === t('reason.no-moves')
+      ? t('reason.no-moves-me')
+      : mineSide && result.reason === t('reason.resign')
+        ? t(mineSide === 'me' ? 'reason.resign-me' : 'reason.resign-opp')
+        : result.reason;
   const hasRating = result.rated && result.before !== undefined && result.after !== undefined;
   const shown = useCountUp(result.before ?? 0, result.after ?? 0, 1200, hasRating);
   const delta = hasRating ? result.after! - result.before! : 0;
   return (
     <Modal open={open} onClose={onClose} title={title}>
       {open && win && victory && <VictoryFx />}
-      <div className={`result ${win ? 'result-win' : ''}`}>
+      <div className={`result ${win ? 'result-win' : ''} ${result.outcome === 'loss' ? 'result-lost' : ''}`}>
         {win && <Confetti />}
         {kind === 'online' && result.rated && <FairPlayNotice delayMs={1200} />}
-        <div className={`result-crown ${win ? 'result-crown-win' : ''}`}>
-          <LuCrown />
-        </div>
-        <p className="muted">{result.reason}</p>
+        {isIceFire() ? (
+          <img className={`s3-res-art ${win ? 'is-win' : ''}`} src={`s3/profile/${win ? 'legend' : result.outcome === 'loss' ? 'league' : 'rivals'}.webp`} alt="" width={104} height={104} />
+        ) : (
+          <div className={`result-crown ${win ? 'result-crown-win' : ''}`}>
+            <LuCrown />
+          </div>
+        )}
+        <p className="muted">{reason}</p>
         {hasRating ? (
           <div className="rating-change" aria-live="polite">
             <div className="rc-number">{num(shown)}</div>
@@ -1023,6 +1037,11 @@ function ResultDialog({ trial, open, onClose, result, onPlayAgain, onExit, kind,
           <Link to="/pass" className="pass-xp-chip" onClick={onClose}>
             <b>{passXp.n > 0 ? t('pass.gameXp', { n: passXp.n }) : t(noXpKey(result))}</b>
             {passXp.left > 0 && <span>{t('pass.gameXpLv', { lv: passXp.lv, left: passXp.left })}</span>}
+            {passXp.left > 0 && (
+              <span className="pass-xp-bar" aria-hidden="true">
+                <i style={{ width: `${Math.max(4, Math.min(100, Math.round((1 - passXp.left / (LEVEL_STEP_S2[passXp.lv + 1] || passXp.left)) * 100)))}%` }} />
+              </span>
+            )}
           </Link>
         )}
         {trial && (
@@ -1064,7 +1083,7 @@ function CoinReward({ coins, win, moves }: { coins: number | null; win: boolean;
   if (coins === 0) return <p className="coin-reward-none muted small">{t(moves < 12 ? 'reward.none' : 'reward.noneLimit')}</p>;
   return (
     <div className={`coin-reward ${win ? 'is-win' : 'is-loss'}`} aria-live="polite">
-      <span className="coin-reward-ico" aria-hidden="true">🪙</span>
+      <span className="coin-reward-ico" aria-hidden="true">{isIceFire() ? <img src="s3/coin.webp" alt="" width={34} height={34} /> : '🪙'}</span>
       <span className="coin-reward-main">
         <strong className="coin-reward-n">+{num(shown)}</strong>
         <span className="coin-reward-label">DAMEO Coins</span>

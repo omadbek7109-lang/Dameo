@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { LuInbox, LuTriangleAlert } from 'react-icons/lu';
 import { useT } from '../i18n/index.tsx';
 import { LogoMark } from './Logo.tsx';
-import { isWinter } from '../services/season.ts';
+import { isIceFire, isWinter } from '../services/season.ts';
 
 export function Spinner({ label }: { label?: string }) {
   const t = useT();
@@ -46,6 +46,12 @@ const FLAKES = Array.from({ length: 34 }, (_, i) => {
   return { left: r(1) * 100, size: 2 + r(2) * 4, dur: 6 + r(3) * 7, delay: -r(4) * 12, drift: (r(5) - 0.5) * 60, op: 0.35 + r(6) * 0.55 };
 });
 
+/** Season 03: a few ice splinters sink on the left, a few sparks rise on the right (fixed places, transform only) */
+const BITS = FLAKES.slice(0, 16).map((f, i) => {
+  const fire = i % 2 === 1;
+  return { ...f, fire, left: fire ? 62 + f.left * 0.36 : f.left * 0.36, drift: fire ? -Math.abs(f.drift) / 2 : f.drift / 2 };
+});
+
 /** Winter Season 02 intro: the owner's winter art (frosty D, the moon, the lantern, ice pieces), falling snow
  * and a gold bar that fills while the app gets ready (shown at least ~2.6 s). The art box keeps the picture's
  * proportions and covers the screen, so the bar always sits exactly where the picture has it. */
@@ -61,9 +67,10 @@ function WinterSplash() {
         </span>
       </div>
       <div className="spw-snow" aria-hidden="true">
-        {FLAKES.map((f, i) => (
+        {(isIceFire() ? BITS : FLAKES).map((f, i) => (
           <i
             key={i}
+            className={'fire' in f ? (f.fire ? 's3-spark' : 's3-shard') : undefined}
             style={{
               left: `${f.left}%`,
               width: f.size,

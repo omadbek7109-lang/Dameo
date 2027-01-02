@@ -1,6 +1,7 @@
 import { LuCrown } from 'react-icons/lu';
 import { Link } from '../router.tsx';
 import { Avatar } from './Avatar.tsx';
+import { isIceFire } from '../services/season.ts';
 import { useFrames } from '../cosmetics/FramesProvider.tsx';
 
 export interface PodiumEntry {
@@ -20,12 +21,12 @@ export function WinterPodium({ top }: { top: PodiumEntry[] }) {
     { p: top[2], n: 3, cls: 'wlb-pod-3' },
   ];
   return (
-    <section className="wlb-podium">
-      <img className="wlb-podium-img" src="winter/podium.webp" alt="" aria-hidden="true" />
+    <section className={`wlb-podium ${isIceFire() ? 's3-podium' : ''}`}>
+      <img className="wlb-podium-img" src={isIceFire() ? 's3/podium.webp' : 'winter/podium.webp'} alt="" aria-hidden="true" />
       {slots.map(({ p, n, cls }) => (
         <Link key={p.id} to={`/profile/${p.id}`} className={`wlb-pod ${cls}`}>
           {/* a frame has its own crown: the gold line crown is only for a #1 without one */}
-          {n === 1 && !frames?.frameOf(p.id) && <LuCrown className="wlb-pod-crown" aria-hidden="true" />}
+          {n === 1 && !isIceFire() && !frames?.frameOf(p.id) && <LuCrown className="wlb-pod-crown" aria-hidden="true" />}
           <Avatar userId={p.id} name={p.username} seed={p.avatar ?? undefined} size={n === 1 ? 62 : 50} ring={n === 1 ? 'gold' : n === 2 ? 'silver' : 'bronze'} />
           <span className="wlb-pod-plate">
             <span className="wlb-pod-name">{p.username}</span>

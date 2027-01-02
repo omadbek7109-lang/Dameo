@@ -17,9 +17,9 @@ import { demoLiveMatches } from '../services/demoData.ts';
 import { fetchLeaderboard } from '../services/leaderboard.ts';
 import { Link } from '../router.tsx';
 import { MissionsHomeCard } from './Missions.tsx';
-import { PassHomeCard } from './Pass.tsx';
+import { PassHomeCard, PassTile } from './Pass.tsx';
 import { db } from '../services/supabase.ts';
-import { isWinter } from '../services/season.ts';
+import { isIceFire, isWinter } from '../services/season.ts';
 import type { LiveMatch } from '../types/models.ts';
 
 async function loadLive(): Promise<LiveMatch[]> {
@@ -83,24 +83,30 @@ export function Home({ notices }: { notices?: any } = {}) {
           <img className="wn-find-go" src="winter/play.webp" alt="" width={56} height={57} />
         </Link>
 
-        <nav className="wn-tiles" aria-label={t('home.modes')}>
+        <nav className={`wn-tiles ${isIceFire() ? 's3-tiles' : ''}`} aria-label={t('home.modes')}>
           {/* Arena chat has its own card further down — this slot invites friends */}
           <Link to="/referral" className="wn-tile">
             <img src="winter/ic-invite.webp" alt="" width={40} height={40} />
             <span>{t('wn.invite')}</span>
           </Link>
-          <Link to="/pass" className="wn-tile">
-            <img src="winter/ic-pass.webp" alt="" width={48} height={30} />
-            <span>Pass</span>
-          </Link>
+          {isIceFire() ? (
+            <PassTile />
+          ) : (
+            <Link to="/pass" className="wn-tile">
+              <img src="winter/ic-pass.webp" alt="" width={48} height={30} />
+              <span>Pass</span>
+            </Link>
+          )}
           <Link to="/missions" className="wn-tile">
             <img src="winter/ic-tasks.webp" alt="" width={38} height={40} />
             <span>{t('wn.tasks')}</span>
           </Link>
-          <Link to="/shop" className="wn-tile">
-            <img src="winter/ic-shop.webp" alt="" width={40} height={39} />
-            <span>{t('wn.shop')}</span>
-          </Link>
+          {!isIceFire() && (
+            <Link to="/shop" className="wn-tile">
+              <img src="winter/ic-shop.webp" alt="" width={40} height={39} />
+              <span>{t('wn.shop')}</span>
+            </Link>
+          )}
         </nav>
 
         {signedIn && me && (

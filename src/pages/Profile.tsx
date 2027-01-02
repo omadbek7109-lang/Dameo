@@ -1,9 +1,10 @@
+import { isIceFire } from '../services/season.ts';
 import { WeekKing } from '../components/WeekKing.tsx';
 import { kingTimes, useWeekKing } from '../services/eventWeek.ts';
 import { useEffect, useState, type FormEvent } from 'react';
 import { backendConfigured } from '../services/config.ts';
 import { BadgeArt, NameEmoji, PassFrame, ProfileBg, TitleTag, useWorn } from '../components/PassArt.tsx';
-import { LuCamera, LuChartColumn, LuCheck, LuChevronDown, LuChevronRight, LuCrown, LuGamepad2, LuHistory, LuImage, LuLayers, LuLoader, LuPencil, LuSettings, LuShare2, LuShieldCheck, LuTrophy, LuUsers, LuX, LuFootprints } from 'react-icons/lu';
+import { LuCamera, LuChartColumn, LuCheck, LuChevronRight, LuCrown, LuGamepad2, LuHistory, LuImage, LuLayers, LuLoader, LuPencil, LuSettings, LuShare2, LuShieldCheck, LuTrophy, LuUsers, LuX, LuFootprints } from 'react-icons/lu';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { Avatar, LevelBadge, isPhoto } from '../components/Avatar.tsx';
 import { Modal } from '../components/Modal.tsx';
@@ -86,6 +87,9 @@ function weekDelta(rating: number, history: RatingPoint[]): number | undefined {
   if (base === null) base = history[0].rating;
   return rating - base;
 }
+
+/** Season 03 tile pictures that carry another name in public/s3 */
+const S3_TILE: Record<string, string> = { inv: 's3/menu/inventory.webp', friends: 's3/profile/rivals.webp', titles: 's3/profile/legend.webp' };
 
 function ProfileView({ view }: { view: View }) {
   const { t, num, relative, lang } = useI18n();
@@ -220,7 +224,7 @@ function ProfileView({ view }: { view: View }) {
       {!isMod && <section className="pf2-strip-card" aria-label={t('common.rating')}>
       <div className="pf2-strip">
         <div className="pf2-strip-cell">
-          <img className="pf2-strip-ico" src="boards/v6/trophy.webp" alt="" width={24} height={24} />
+          <img className="pf2-strip-ico" src={isIceFire() ? 's3/profile/ach.webp' : 'boards/v6/trophy.webp'} alt="" width={24} height={24} />
           <span className="pf2-strip-main">
             <span className="pf2-strip-val">{num(p.rating)}</span>
             <span className="pf2-strip-lbl">
@@ -229,7 +233,7 @@ function ProfileView({ view }: { view: View }) {
           </span>
         </div>
         <div className="pf2-strip-cell">
-          <LuChartColumn className="pf2-strip-ico pf2-violet" />
+          {isIceFire() ? <img className="pf2-strip-ico" src="s3/profile/stats.webp" alt="" width={24} height={24} /> : <LuChartColumn className="pf2-strip-ico pf2-violet" />}
           <span className="pf2-strip-main">
             <span className="pf2-strip-val">{rank ? `#${num(rank)}` : '—'}</span>
             <span className="pf2-strip-lbl">{t('common.rank')}</span>
@@ -245,7 +249,7 @@ function ProfileView({ view }: { view: View }) {
         <nav className="pf2-tiles" aria-label={t('nav.profile')}>
           {tiles.map((x) => (
             <button key={x.key} type="button" className={`pf2-tile ${x.key === 'stats' ? 'is-hi' : ''}`} onClick={x.go}>
-              <x.icon className="pf2-tile-ico" />
+              {isIceFire() ? <img className="pf2-tile-art" src={S3_TILE[x.key] ?? `s3/profile/${x.key}.webp`} alt="" width={40} height={40} decoding="async" /> : <x.icon className="pf2-tile-ico" />}
               <span>{x.label}</span>
             </button>
           ))}
@@ -256,13 +260,14 @@ function ProfileView({ view }: { view: View }) {
         <div className="pf2-card-head">
           <LuChartColumn className="pf2-card-ico pf2-violet" />
           <h2 className="pf2-card-title">{t('pf.statsTitle')}</h2>
-          <label className="pf2-select">
-            <select value={period} onChange={(e) => setPeriod(e.target.value as Period)} aria-label={t('pf.period')}>
-              <option value="week">{t('pf.period.week')}</option>
-              <option value="all">{t('pf.period.all')}</option>
-            </select>
-            <LuChevronDown aria-hidden="true" />
-          </label>
+          {/* our own two buttons: a <select> opens the phone's grey system window */}
+          <div className="pf2-period" role="group" aria-label={t('pf.period')}>
+            {(['week', 'all'] as Period[]).map((x) => (
+              <button key={x} type="button" className={period === x ? 'is-on' : ''} aria-pressed={period === x} onClick={() => setPeriod(x)}>
+                {t(x === 'week' ? 'pf.period.week' : 'pf.period.all')}
+              </button>
+            ))}
+          </div>
         </div>
         <div className="pf2-stats-body">
           <div className="pf2-donut" style={{ ['--pct' as string]: `${games ? rate : 0}` }} role="img" aria-label={`${rate}% ${t('pf.winShort')}`}>

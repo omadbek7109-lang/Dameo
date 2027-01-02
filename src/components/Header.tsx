@@ -16,6 +16,7 @@ import { openMainMenu, useMainMenuOpen } from './menuStore.ts';
 import { CoinBadge } from './ShopParts.tsx';
 import { useNyBadge } from './NewYearCover.tsx';
 import { nyBoxSeason } from '../services/newYearBox.ts';
+import { isIceFire } from '../services/season.ts';
 import { useCosmetics } from '../cosmetics/CosmeticsProvider.tsx';
 
 export const NAV: Array<{ to: string; key: TKey; short?: TKey; icon: IconType; match: (p: string) => boolean; menu?: boolean }> = [
@@ -32,7 +33,8 @@ export const NAV: Array<{ to: string; key: TKey; short?: TKey; icon: IconType; m
 
 /** until 3 January the bottom bar shows the New Year box in the Shop's place (the Shop keeps its tile on the Arena) */
 const NY_TAB: (typeof NAV)[number] = { to: '/quti', key: 'nyb.tab', icon: LuMail, match: (p) => p.startsWith('/quti') };
-const bottomNav = () => (nyBoxSeason() ? NAV.map((n) => (n.to === '/shop' ? NY_TAB : n)) : NAV);
+// Season 03: the Arena has no Shop tile any more, so the Shop is back here; the box stays on the Arena banner
+const bottomNav = () => (nyBoxSeason() && !isIceFire() ? NAV.map((n) => (n.to === '/shop' ? NY_TAB : n)) : NAV);
 
 export function Header() {
   const { t, lang, setLang, relative } = useI18n();

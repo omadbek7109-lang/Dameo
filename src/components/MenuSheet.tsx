@@ -18,7 +18,7 @@ import { buyRatingReset, RATING_RESET_PRICE, RATING_RESET_TARGET } from '../serv
 import { useTheme } from '../theme/ThemeProvider.tsx';
 import { useAuthDialog } from './AuthDialog.tsx';
 import { Avatar, LevelBadge } from './Avatar.tsx';
-import { isWinter } from '../services/season.ts';
+import { isIceFire, isWinter } from '../services/season.ts';
 import { closeMainMenu, useMainMenuOpen } from './menuStore.ts';
 import { useToast } from './Toast.tsx';
 
@@ -177,13 +177,13 @@ export function MenuSheet() {
                   <li key={i.to}>
                     {i.soon ? (
                       <button type="button" className={`menu-tile menu-tile-soon ${winter && ART[i.to] ? 'menu-tile-art' : ''}`} onClick={() => toast('info', t('menu.soonToast'))}>
-                        {winter && ART[i.to] ? <img src={`winter/menu/${ART[i.to]}.webp`} alt="" width={52} height={52} decoding="async" /> : <i.icon />}
+                        {winter && ART[i.to] ? <img src={`${isIceFire() ? 's3' : 'winter'}/menu/${ART[i.to]}.webp`} alt="" width={52} height={52} decoding="async" /> : <i.icon />}
                         <span>{t(i.key)}</span>
                         <em className="menu-soon">{t('menu.soon')}</em>
                       </button>
                     ) : (
                       <Link to={i.to} className={`menu-tile ${winter && ART[i.to] ? 'menu-tile-art' : ''}`} onClick={onClose}>
-                        {winter && ART[i.to] ? <img src={`winter/menu/${ART[i.to]}.webp`} alt="" width={52} height={52} decoding="async" /> : <i.icon />}
+                        {winter && ART[i.to] ? <img src={`${isIceFire() ? 's3' : 'winter'}/menu/${ART[i.to]}.webp`} alt="" width={52} height={52} decoding="async" /> : <i.icon />}
                         <span>{t(i.key)}</span>
                       </Link>
                     )}

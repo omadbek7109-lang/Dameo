@@ -1,4 +1,4 @@
-import { isWinter } from './services/season.ts';
+import { isIceFire, isWinter } from './services/season.ts';
 import { useEffect, useState } from 'react';
 import { useAuth } from './auth/AuthProvider.tsx';
 import { Header, BottomNav } from './components/Header.tsx';
@@ -56,6 +56,7 @@ export function App() {
   // Winter Season 02 look (1 Dec – 10 Jan); outside the dates the usual purple DAMEO
   useEffect(() => {
     document.documentElement.classList.toggle('theme-winter', isWinter());
+    document.documentElement.classList.toggle('theme-s3', isIceFire());
   }, []);
 
   const route = useRoute();
@@ -77,7 +78,7 @@ export function App() {
     if (isWinter()) {
       const im = new Image();
       im.onload = im.onerror = () => setArtReady(true);
-      im.src = '/winter/splash.webp';
+      im.src = isIceFire() ? '/s3/splash.webp' : '/winter/splash.webp';
       if (im.complete) setArtReady(true);
       cap = window.setTimeout(() => setArtReady(true), Math.max(0, 6000 - performance.now()));
     }
