@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { answersMe, unseenReplies, type ArenaMsg } from './arenaChat.ts';
+import { KEEP, answersMe, mergeMessages, unseenReplies, type ArenaMsg } from './arenaChat.ts';
 
 const m = (id: number, userId: string, to?: string): ArenaMsg => ({ id: String(id), kind: 'text', userId, name: userId, rating: 1200, body: 'x', at: id, replyTo: to ? { name: to, body: 'y' } : null });
 const me = { id: 'me', username: 'Ali' };
@@ -17,4 +17,12 @@ test('an answer is mine by the account, even after a changed name', () => {
   const b = { ...m(2, 'a'), replyTo: { name: 'Ali', body: 'y', user_id: 'boshqa' } };
   expect(answersMe(a, me)).toBe(true);
   expect(answersMe(b, me)).toBe(false);
+});
+
+test('the chat keeps the newest 150 messages: a new one pushes the oldest out', () => {
+  const list = mergeMessages([], Array.from({ length: 160 }, (_, i) => m(i + 1, 'a')));
+  expect(KEEP).toBe(150);
+  expect([list.length, list[0].id, list[149].id]).toEqual([150, '11', '160']);
+  const next = mergeMessages(list, [m(161, 'b')]);
+  expect([next.length, next[0].id, next[149].id]).toEqual([150, '12', '161']);
 });

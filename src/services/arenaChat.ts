@@ -33,7 +33,8 @@ export interface ArenaMsg {
 
 export const SLOW_MS = 10_000;
 export const MAX_LEN = 200;
-const KEEP = 100;
+/** the chat shows this many of the newest messages; older ones are only in the moderators' history (0100) */
+export const KEEP = 150;
 const REPORTED_KEY = 'dameo.arenaChat.reported';
 
 const LINK = /(https?:\/\/|www\.|t\.me\/|\b[a-z0-9-]+\.(uz|com|ru|net|org|me|io|app|xyz)\b|@[a-z0-9_]{4,})/i;
@@ -77,7 +78,7 @@ const fromServer = (m: ServerMsg): ArenaMsg => ({
 });
 
 export async function loadRecent(after = 0): Promise<ArenaMsg[]> {
-  const rows = await db.rpc<ServerMsg[]>('arena_chat_recent', { p_after: after, p_limit: 60 });
+  const rows = await db.rpc<ServerMsg[]>('arena_chat_recent', { p_after: after, p_limit: KEEP });
   return (rows ?? []).filter(Boolean).map(fromServer);
 }
 
