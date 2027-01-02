@@ -214,11 +214,12 @@ function OnlineGame({ matchId }: { matchId: string }) {
   const resync = useCallback(async (loadMoves: (m: Array<{ from: number; path: number[] }>) => void) => {
     const before = gRef.current.game.history.length;
     const moves = await getMoves(matchId);
-    const { history, result: res } = gRef.current.game;
+    const { history } = gRef.current.game;
     // a move was made or arrived while the list was on its way: this copy is older than the screen, don't go back to it
     if (history.length > before && moves.length < history.length) return;
-    // nothing new: keep the running animation and the selected piece
-    if (res.status === 'playing' && moves.length === history.length && moves.every((m, i) => m.from === history[i].from && m.path.join() === history[i].path.join())) return;
+    // nothing new: keep the running animation, the selected piece, and the end of the game (a resignation or a lost clock is
+    // not in the list of moves, so building the board again would show the finished game as still running)
+    if (moves.length === history.length && moves.every((m, i) => m.from === history[i].from && m.path.join() === history[i].path.join())) return;
     loadMoves(moves);
   }, [matchId]);
 
@@ -538,6 +539,14 @@ function OnlineGame({ matchId }: { matchId: string }) {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [match]);
+  // a finished game stays finished on the board, also when late moves were loaded after the line above
+  const endedAs = match?.status === 'finished' ? `${match.result}:${match.reason}` : null;
+  useEffect(() => {
+    if (!endedAs || g.game.result.status !== 'playing') return;
+    const [who, why] = endedAs.split(':');
+    g.finishExternal(who === 'white' ? 'w' : who === 'black' ? 'b' : null, why === 'resign' ? 'resign' : 'no-moves');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [endedAs, g.game]);
   const [achPop, setAchPop] = useState<Array<{ code: StreakCode; reward: number }> | null>(null);
 
   // fill in rating numbers once the refreshed history contains this match
@@ -872,6 +881,24 @@ function GameScreen({ g, kind, rated, humanColor, top, bottom, canRestart, canUn
           <div className={`turn-pill ${over ? 'turn-over' : ''}`}>
             {(g.thinking || serverThinking) && <LuLoader className="spin" />} {turnText}
           </div>
+          {/* the game is over and its window is closed: the ways on stand right under the board */}
+          {over && result && !resultOpen && (
+            <div className="game-after">
+              <button className="btn btn-primary" onClick={onPlayAgain}>
+                <LuSwords /> {t('game.playAgain')}
+              </button>
+              <div>
+                {onRematch && (
+                  <button className="btn btn-secondary" onClick={onRematch}>
+                    <LuRotateCcw /> {t('chat.rematch')}
+                  </button>
+                )}
+                <button className="btn btn-secondary" onClick={onExit}>
+                  <LuArrowLeft /> {t('game.back')}
+                </button>
+              </div>
+            </div>
+          )}
           <div className="game-actions">
             {can3d && (
               <button
@@ -963,18 +990,6 @@ function GameScreen({ g, kind, rated, humanColor, top, bottom, canRestart, canUn
       {overlay}
       {result && <ResultDialog trial={trial} passXp={trial ? null : gameXp} victory={worn.victory} open={resultOpen} onClose={() => setResultOpen(false)} result={result} onPlayAgain={onPlayAgain} onExit={onExit} kind={kind} onRematch={onRematch ? () => { setResultOpen(false); onRematch(); } : undefined} />}
       {over && !result && kind === 'online' && <div className="notice"><LuLoader className="spin" /> {t('online.finalizing')}</div>}
-      {over && result && !resultOpen && (
-        <div className="row-actions center">
-          {onRematch && (
-            <button className="btn btn-secondary" onClick={onRematch}>
-              <LuRotateCcw /> {t('chat.rematch')}
-            </button>
-          )}
-          <button className="btn btn-primary" onClick={onPlayAgain}>
-            <LuSwords /> {t('game.playAgain')}
-          </button>
-        </div>
-      )}
     </div>
   );
 }
