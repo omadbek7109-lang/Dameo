@@ -1372,6 +1372,7 @@ export const en: Record<TKey, string> = {
   "gk.title": "Game keyboard",
   "gk.phone": "Use the phone keyboard",
   "gk.game": "Use the game keyboard",
+  'gk.line': 'New line',
   "gk.hide": "Hide the keyboard",
   "gk.back": "Delete",
   "gk.shift": "Capital letter",

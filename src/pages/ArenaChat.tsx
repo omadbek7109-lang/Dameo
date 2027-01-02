@@ -19,6 +19,8 @@ import {
   loadSeen, reportMessage, reportedIds, saveSeen, sendMessage, sendTyping, unseenReplies, type ArenaMsg, type SeenReplies, type SendError,
 } from '../services/arenaChat.ts';
 import { adminMe } from '../services/admin.ts';
+import { CHALLENGE_TTL_MS, cancelChallenge, sendChallenge, watchSentChallenges } from '../services/online.ts';
+import { SbError } from '../services/supabase.ts';
 import { MODE_TITLE } from './EventRoom.tsx';
 
 /** the author's real frame and badge (cached per player) */
@@ -248,9 +250,7 @@ export function ArenaChat() {
   const [gameOn, setGame] = useState(() => readString(KB_KEY) !== 'phone' && window.matchMedia('(pointer: coarse)').matches);
   /** read by the focus handler, which may run before the render */
   const gameNow = useRef(gameOn);
-  // long messages need line breaks: those accounts write with the phone's keyboard
-  const game = gameOn && !long;
-  if (long) gameNow.current = false;
+  const game = gameOn;
   const [kbPage, setKbPage] = useState<KbPage>('abc');
   const [kbOpen, setKbOpen] = useState(false);
   const page = useRef<HTMLDivElement>(null);
@@ -432,7 +432,10 @@ export function ArenaChat() {
     const el = input.current;
     if (el && caret.current !== null) {
       el.setSelectionRange(caret.current, caret.current);
-      if (caret.current === text.length) el.scrollLeft = el.scrollWidth;
+      if (caret.current === text.length) {
+        el.scrollLeft = el.scrollWidth;
+        el.scrollTop = el.scrollHeight;
+      }
     }
     caret.current = null;
     if (!text) setCapital(true);
@@ -463,7 +466,7 @@ export function ArenaChat() {
     if (id && from && list.current) {
       const r = from.getBoundingClientRect();
       const l = list.current.getBoundingClientRect();
-      setMenuUp(r.bottom + 170 > l.bottom);
+      setMenuUp(r.bottom + 220 > l.bottom);
     }
     setMenuId(id);
   };
@@ -589,6 +592,65 @@ export function ArenaChat() {
     },
   });
 
+  /* ---------------- "O'yinga taklif": the same live invite as in the lobby (60 s, rated, 3 minutes each) */
+  const [sent, setSent] = useState<{ id: string; name: string; to: string; at: number } | null>(null);
+  const sentNow = useRef(sent);
+  sentNow.current = sent;
+  const [inviting, setInviting] = useState(false);
+  const [now, setNow] = useState(Date.now());
+  const left = sent ? Math.max(0, Math.ceil((CHALLENGE_TTL_MS - (now - sent.at)) / 1000)) : 0;
+  useEffect(() => {
+    if (!me || !signedIn) return;
+    return watchSentChallenges(me.id, (row) => {
+      const cur = sentNow.current;
+      if (!cur || cur.id !== row.id || row.status === 'pending') return;
+      sentNow.current = null;
+      setSent(null);
+      if (row.status === 'accepted' && row.match_id) {
+        haptic('win');
+        navigate(`/game?online=${row.match_id}`);
+      } else if (row.status === 'declined') {
+        haptic('error');
+        toast('info', t('lobby.declined', { name: cur.name }));
+      }
+    });
+  }, [me?.id, signedIn, t, toast]);
+  useEffect(() => {
+    if (!sent) return;
+    const id = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [sent]);
+  const withdraw = () => {
+    const cur = sentNow.current;
+    sentNow.current = null;
+    setSent(null);
+    if (cur) void cancelChallenge(cur.id).catch(() => undefined);
+  };
+  useEffect(() => {
+    if (!sent || left > 0) return;
+    toast('info', t('lobby.expired', { name: sent.name }));
+    withdraw();
+  }, [sent, left]);
+  // leaving the chat takes the invite back: nobody should accept a game that I would not see start
+  useEffect(() => () => withdraw(), []);
+  const invite = async (m: ArenaMsg) => {
+    setMenu(null);
+    if (!m.userId || inviting) return;
+    setInviting(true);
+    try {
+      const r = await sendChallenge(m.userId);
+      setNow(Date.now());
+      setSent({ id: r.challenge_id, name: m.name, to: m.userId, at: Date.now() });
+      haptic('move');
+    } catch (e) {
+      const msg = e instanceof SbError ? e.message : '';
+      haptic('error');
+      toast('error', t(/offline/.test(msg) ? 'lobby.err.offline' : /too many/.test(msg) ? 'lobby.err.tooFast' : 'lobby.err.send'));
+    } finally {
+      setInviting(false);
+    }
+  };
+
   const joinRoom = (m: ArenaMsg) => {
     setMenu(null);
     if (m.invite) navigate(`/event/room?code=${m.invite.code}`);
@@ -708,7 +770,7 @@ export function ArenaChat() {
                   )}
                   <div className="achat-bubble-wrap" {...swipe(m)}>
                     {canWrite && <LuCornerUpLeft className="achat-swipe" aria-hidden="true" />}
-                    {/* a tap opens the actions: answer, profile, report */}
+                    {/* a tap opens the actions: answer, invite to a game, profile, report */}
                     <button
                       type="button"
                       className="achat-bubble"
@@ -729,6 +791,12 @@ export function ArenaChat() {
                         {canWrite && (
                           <button role="menuitem" onClick={() => startReply(m)}>
                             <LuCornerUpLeft /> {t('achat.reply')}
+                          </button>
+                        )}
+                        {/* not to a moderator: his account does not show whether he is online */}
+                        {canWrite && m.userId && !m.mod && (
+                          <button role="menuitem" disabled={inviting || sent?.to === m.userId} onClick={() => void invite(m)}>
+                            <LuSwords /> {t('achat.invite')}
                           </button>
                         )}
                         {m.userId && (
@@ -753,7 +821,7 @@ export function ArenaChat() {
             </Fragment>
           );
         });
-  }, [msgs, hidden, menu, menuUp, me, canWrite, editing, mod, clock, t]);
+  }, [msgs, hidden, menu, menuUp, me, canWrite, editing, mod, clock, inviting, sent?.to, t]);
   const status = typers.length === 0 ? null
     : typers.length === 1 ? t('achat.typing1', { a: typers[0].name })
     : typers.length === 2 ? t('achat.typing2', { a: typers[0].name, b: typers[1].name })
@@ -838,6 +906,15 @@ export function ArenaChat() {
             )}
           </div>
         )}
+        {sent && (
+          <div className="achat-replying achat-wait" role="status">
+            <LuSwords aria-hidden="true" />
+            <span>{t('lobby.waitingFor', { name: sent.name, n: left })}</span>
+            <button type="button" className="achat-wait-x" onMouseDown={keep} onClick={withdraw}>
+              {t('lobby.withdraw')}
+            </button>
+          </div>
+        )}
         {editing && (
           <div className="achat-replying">
             <LuPencil aria-hidden="true" />
@@ -914,6 +991,9 @@ export function ArenaChat() {
                   if (blocked) setBlocked(null);
                 }}
                 placeholder={wait > 0 ? t('achat.wait', { n: Math.ceil(wait / 1000) }) : t('achat.placeholder')}
+                inputMode={game ? 'none' : 'text'}
+                onSelect={lookCaret}
+                autoComplete="off"
               />
             ) : (
               <input
@@ -934,7 +1014,7 @@ export function ArenaChat() {
                 autoComplete="off"
               />
             )}
-            {!game && !long && typing && (
+            {!game && typing && (
               <button type="button" className="achat-emoji-btn" onMouseDown={keep} onClick={() => switchKeyboard(true)} aria-label={t('gk.game')}>
                 <LuKeyboard />
               </button>
@@ -956,6 +1036,7 @@ export function ArenaChat() {
           capital={capital}
           canSend={canSend}
           saving={!!editing}
+          onLine={long ? () => edit((v, from, to) => insertAt(v, from, to, '\n', max)) : undefined}
           phrases={QUICK_TEXT.map((k) => t(k))}
           onText={(x) => edit((v, from, to) => insertAt(v, from, to, x, max))}
           onPhrase={(x) => edit((v, from, to) => insertAt(v, from, to, from > 0 && v[from - 1] !== ' ' ? ` ${x}` : x, max))}

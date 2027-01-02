@@ -3,7 +3,7 @@
  * messages; the phone's keyboard resizes the whole Mini App in one jump. Keys work on touch-down.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { LuArrowBigUp, LuCheck, LuChevronDown, LuDelete, LuSend, LuSmartphone } from 'react-icons/lu';
+import { LuArrowBigUp, LuCheck, LuChevronDown, LuCornerDownLeft, LuDelete, LuSend, LuSmartphone } from 'react-icons/lu';
 import { useI18n } from '../i18n/index.tsx';
 import { EMOJI, LAYOUT, type KbPage, type Key } from '../services/gameKeys.ts';
 import { haptic } from '../services/telegram.ts';
@@ -18,6 +18,8 @@ interface Props {
   /** a message is being edited: the send key saves it */
   saving: boolean;
   phrases: string[];
+  /** a new line, for the accounts that may write long messages */
+  onLine?: () => void;
   onText: (s: string) => void;
   onPhrase: (s: string) => void;
   onBack: () => void;
@@ -136,6 +138,11 @@ export function GameKeyboard(p: Props) {
             </button>
           ))}
         </div>
+        {p.onLine && (
+          <button type="button" className="gk-tool" tabIndex={-1} onClick={p.onLine} aria-label={t('gk.line')}>
+            <LuCornerDownLeft />
+          </button>
+        )}
         <button type="button" className="gk-tool" tabIndex={-1} onClick={p.onPhone} aria-label={t('gk.phone')}>
           <LuSmartphone />
         </button>

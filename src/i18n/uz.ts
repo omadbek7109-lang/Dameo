@@ -1370,6 +1370,7 @@ export const uz = {
   "gk.title": "O'yin klaviaturasi",
   "gk.phone": "Telefon klaviaturasiga o'tish",
   "gk.game": "O'yin klaviaturasiga o'tish",
+  'gk.line': 'Yangi qator',
   "gk.hide": "Klaviaturani yopish",
   "gk.back": "O'chirish",
   "gk.shift": "Katta harf",
