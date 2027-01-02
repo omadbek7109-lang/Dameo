@@ -3186,12 +3186,6 @@ html.in-telegram body {
   align-items: center;
   gap: 10px;
 }
-.edit-photo-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  justify-content: center;
-}
 .file-btn {
   position: relative;
   overflow: hidden;

@@ -24,7 +24,7 @@ import { fetchLeaderboard } from '../services/leaderboard.ts';
 import { validateUsername } from '../services/localProfile.ts';
 import { levelOf } from '../services/levels.ts';
 import { prepareAvatar, uploadAvatar } from '../services/profiles.ts';
-import { botUsername, openTelegramUrl, tg } from '../services/telegram.ts';
+import { botUsername, openTelegramUrl } from '../services/telegram.ts';
 import { loadPublicProfile } from '../services/profiles.ts';
 import { SbError } from '../services/supabase.ts';
 import type { MatchSummary, Player, RatingPoint } from '../types/models.ts';
@@ -372,7 +372,6 @@ function EditProfile({ open, onClose, player }: { open: boolean; onClose: () => 
   const [preview, setPreview] = useState<string | null>(null);
   const [err, setErr] = useState<TKey | null>(null);
   const [busy, setBusy] = useState(false);
-  const tgPhoto = tg?.initDataUnsafe?.user && (tg.initDataUnsafe.user as { photo_url?: string }).photo_url;
 
   useEffect(() => {
     if (open) {
@@ -431,14 +430,7 @@ function EditProfile({ open, onClose, player }: { open: boolean; onClose: () => 
       <form onSubmit={submit} className="form" noValidate>
         <div className="edit-photo">
           <Avatar name={name || '?'} seed={shown} size={88} />
-          <div className="edit-photo-actions">
-            {/* Own photo upload was removed (Dec 2026): Telegram photo or a colour; photos uploaded earlier stay. */}
-            {tgPhoto && /^https:\/\/t\.me\/i\/userpic\//.test(tgPhoto) && (
-              <button type="button" className="btn btn-ghost btn-sm" onClick={() => (setFile(null), setPreview(null), setAvatar(tgPhoto))}>
-                {t('profile.useTelegramPhoto')}
-              </button>
-            )}
-          </div>
+          {/* No picture can be set here for now (Jan 2027): only a colour. Pictures set earlier stay until the player picks a colour. */}
         </div>
         <fieldset className="fieldset">
           <legend>{t('profile.orColor')}</legend>
