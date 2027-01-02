@@ -15,7 +15,7 @@ import { readString, writeString } from '../services/localStore.ts';
 import { haptic } from '../services/telegram.ts';
 import { levelOf } from '../services/levels.ts';
 import {
-  MAX_LEN, SLOW_MS, TYPING_TTL, canEdit, deleteMessage, editMessage, hasCardNumber, hasLink, hasUrl, hideMessage, inviteOpen, loadRecent, mergeMessages, myLimit, onChat, onlineCount,
+  MAX_LEN, SLOW_MS, TYPING_TTL, answersMe, canEdit, deleteMessage, editMessage, hasCardNumber, hasLink, hasUrl, hideMessage, inviteOpen, loadRecent, mergeMessages, myLimit, onChat, onlineCount,
   loadSeen, reportMessage, reportedIds, saveSeen, sendMessage, sendTyping, unseenReplies, type ArenaMsg, type SeenReplies, type SendError,
 } from '../services/arenaChat.ts';
 import { adminMe } from '../services/admin.ts';
@@ -624,7 +624,7 @@ export function ArenaChat() {
           /** continues the same player's previous message: no second avatar and name */
           const more = !newDay && prev.userId === m.userId && prev.name === m.name && m.at - prev.at < GROUP_MS;
           const quote = m.replyTo && (
-            <span className={`achat-quote ${!mine && me && m.replyTo.name === me.username ? 'achat-quote-me' : ''}`}>
+            <span className={`achat-quote ${me && answersMe(m, me) ? 'achat-quote-me' : ''}`}>
               <b>{m.replyTo.name}</b> {m.replyTo.body}
             </span>
           );

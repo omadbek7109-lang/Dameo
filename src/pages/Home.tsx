@@ -1,7 +1,7 @@
 import { WeekKing } from '../components/WeekKing.tsx';
-import { LuArrowRight, LuBot, LuChartColumn, LuFlame, LuGift, LuGraduationCap, LuStar, LuTrophy, LuUsers, LuZap } from 'react-icons/lu';
+import { LuArrowRight, LuAtSign, LuBot, LuChartColumn, LuFlame, LuGift, LuGraduationCap, LuStar, LuTrophy, LuUsers, LuZap } from 'react-icons/lu';
 import { useEffect, useRef, useState } from 'react';
-import { loadLast, onChat, onlineCount, type ArenaMsg } from '../services/arenaChat.ts';
+import { answersMe, loadLast, onChat, onlineCount, unseenAnswerIds, type ArenaMsg } from '../services/arenaChat.ts';
 import { useToast } from '../components/Toast.tsx';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { Avatar } from '../components/Avatar.tsx';
@@ -47,6 +47,10 @@ export function Home({ notices }: { notices?: any } = {}) {
   const [chatOnline, setChatOnline] = useState(0);
   // the newest Arena chat message on the card: people see the chat is alive and come in to read it
   const [chatLast, setChatLast] = useState<ArenaMsg | null>(null);
+  /** answers to me in the chat that I have not seen: "@" on the card until I open them */
+  const [answers, setAnswers] = useState<string[]>([]);
+  const meNow = useRef(me);
+  meNow.current = me;
   const chatLastId = useRef<string | null>(null);
   chatLastId.current = chatLast?.id ?? null;
   useEffect(() => {
@@ -54,10 +58,21 @@ export function Home({ notices }: { notices?: any } = {}) {
     let alive = true;
     void onlineCount().then((n) => alive && setChatOnline(n));
     const reload = () => void loadLast().then((m) => alive && setChatLast(m));
-    reload();
+    void loadLast().then(async (m) => {
+      if (!alive) return;
+      setChatLast(m);
+      if (!signedIn) return;
+      const ids = await unseenAnswerIds(m?.id ?? null);
+      if (alive) setAnswers((l) => [...new Set([...ids, ...l])]);
+    });
     const sub = onChat(
-      (m) => alive && setChatLast(m),
+      (m) => {
+        if (!alive) return;
+        setChatLast(m);
+        if (meNow.current && answersMe(m, meNow.current)) setAnswers((l) => (l.includes(m.id) ? l : [...l, m.id]));
+      },
       (id) => {
+        if (alive) setAnswers((l) => l.filter((x) => x !== id));
         if (alive && chatLastId.current === id) reload(); // deleted / hidden → show the one before it
       },
       undefined,
@@ -68,7 +83,7 @@ export function Home({ notices }: { notices?: any } = {}) {
       alive = false;
       sub.close();
     };
-  }, [mode]);
+  }, [mode, signedIn]);
   if (isWinter()) {
     // Winter Season 02 Arena — the realistic winter mockup: banner, search plate, 4 tiles, player row, level row
     return (
@@ -161,6 +176,11 @@ export function Home({ notices }: { notices?: any } = {}) {
               <span className="wn-chat-sub">{t('home.chatSub')}</span>
             )}
           </span>
+          {answers.length > 0 && (
+            <span className="wn-chat-at" aria-label={t('achat.toAnswer', { n: answers.length })}>
+              <LuAtSign aria-hidden="true" /> {answers.length > 99 ? '99+' : answers.length}
+            </span>
+          )}
           <LuArrowRight className="wn-chat-go" aria-hidden="true" />
         </Link>
       </div>

@@ -22,7 +22,7 @@ export interface ArenaMsg {
   mod?: boolean;
   body: string;
   at: number;
-  replyTo?: { name: string; body: string } | null;
+  replyTo?: { name: string; body: string; user_id?: string } | null;
   /** the author changed the text later */
   edited?: boolean;
   /** an Event room invite attached by the author */
@@ -57,7 +57,7 @@ interface ServerMsg {
   invite_code: string | null;
   invite_mode: string | null;
   invite_open?: boolean | null;
-  reply: { name: string; body: string } | null;
+  reply: { name: string; body: string; user_id?: string } | null;
 }
 const fromServer = (m: ServerMsg): ArenaMsg => ({
   id: String(m.id),
@@ -152,11 +152,26 @@ export const saveSeen = (s: SeenReplies): SeenReplies => {
   writeJSON(SEEN_KEY, kept);
   return kept;
 };
+/** an answer to my message (by the account; by the name while the server does not send it, before 0098) */
+export const answersMe = (m: ArenaMsg, me: { id: string; username: string }): boolean =>
+  !!m.replyTo && m.userId !== me.id && (m.replyTo.user_id ? m.replyTo.user_id === me.id : m.replyTo.name === me.username);
 /** the answers to me that I have not seen yet, oldest first */
 export const unseenReplies = (list: ArenaMsg[], me: { id: string; username: string } | null | undefined, seen: SeenReplies | null): string[] =>
   !me || !seen
     ? []
-    : list.filter((m) => m.userId !== me.id && m.replyTo?.name === me.username && Number(m.id) > seen.base && !seen.ids.includes(m.id)).map((m) => m.id);
+    : list.filter((m) => answersMe(m, me) && Number(m.id) > seen.base && !seen.ids.includes(m.id)).map((m) => m.id);
+
+/** ids of unseen answers for the Arena home card; the first time everything up to `newest` counts as old */
+export async function unseenAnswerIds(newest: string | null): Promise<string[]> {
+  const seen = loadSeen();
+  if (!seen) {
+    if (newest) saveSeen({ base: Number(newest), ids: [] });
+    return [];
+  }
+  const hidden = reportedIds();
+  const ids = await db.rpc<number[]>('arena_chat_answers', { p_after: seen.base }).catch(() => []);
+  return (ids ?? []).map(String).filter((id) => !seen.ids.includes(id) && !hidden.has(id));
+}
 
 export const reportedIds = () => new Set(readJSON<string[]>(REPORTED_KEY, []));
 export async function reportMessage(id: string): Promise<void> {

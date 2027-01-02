@@ -11968,3 +11968,5 @@ html.theme-winter.theme-winter.theme-winter body:has(.page-achat) .header::befor
 .page-achat .achat-list { overflow-x: hidden; }
 .achat-swipe { position: absolute; left: 100%; top: 50%; width: 30px; height: 30px; margin: -15px 0 0 14px; padding: 7px; border-radius: 50%; background: rgba(60, 150, 225, 0.5); color: #fff; opacity: var(--sw, 0); pointer-events: none; }
 .achat-row[data-id] { border-radius: 16px; }
+/* Arena home card: somebody answered me in the chat */
+.wn-chat-at { flex: none; display: inline-flex; align-items: center; gap: 3px; min-height: 30px; padding: 0 10px; border-radius: 999px; background: linear-gradient(135deg, #ff8f3f, #d1491a); border: 1px solid #ffc08a; color: #fff; font-weight: 800; font-size: 0.86rem; }
